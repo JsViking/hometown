@@ -211,9 +211,11 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
         if (ch === 'S') {
           (b.style === 'white' ? porches : porchesBlue).push(place(mx, 0, mz, yaw));
           // local +x of the porch, and a bench on that side of the path, facing it
-          const rx = nz, rz = -nx, bx = mx + rx * 3.1 + nx * 5.2, bz = mz + rz * 3.1 + nz * 5.2;
-          benches.push(place(bx, 0, bz, yaw - Math.PI / 2));
-          col.box(bx, bz, 1, 0.3, yaw - Math.PI / 2, 0.9);
+          // (2 к1 has its pavement closer to the wall, so there it stands on the lawn, facing the drive)
+          const tight = b.num === '2 к1', a = tight ? 5.6 : 3.1, o = tight ? 2.8 : 5.2, face = tight ? yaw : yaw - Math.PI / 2;
+          const rx = nz, rz = -nx, bx = mx + rx * a + nx * o, bz = mz + rz * a + nz * o;
+          benches.push(place(bx, 0, bz, face));
+          col.box(bx, bz, 1, 0.3, face, 0.9);
           for (const o of [2.6, -2.75]) col.box(mx + rx * o + nx * 1.25, mz + rz * o + nz * 1.25, 0.15, 1.25, yaw, 3);
         }
       }

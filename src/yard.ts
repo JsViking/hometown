@@ -1,6 +1,6 @@
-// The yard of 2 к2, set out by hand from street panoramas and aerial photos (used as reference only).
+// The yard of 2 к2 and its neighbours, set out by hand from street panoramas and aerial photos (used as reference only).
 import * as THREE from 'three/webgpu';
-import { town, rng, type P2 } from './map';
+import { town, rng, inside, isCarRoad, type P2 } from './map';
 import { box, cyl, merge, painted, instanced, place, sign, noiseTexture, T } from './util';
 import type { Collision } from './collision';
 
@@ -37,17 +37,61 @@ const move = (pts: P2[], from: P2, to: P2) => { for (const p of pts) if (Math.hy
 for (const r of town.roads) { move(r.pts, HOUSE.at(-11.6, 13.2), HOUSE.at(-11.6, KERB + 3.2)); if (r.kind === 'service') move(r.pts, HOUSE.at(137.4, 16.6), HOUSE.at(134, KERB + 3.2)); }
 for (const f of town.barriers) { move(f.pts, HOUSE.at(53, 19.4), HOUSE.at(50, FENCE)); move(f.pts, HOUSE.at(105.7, 20.1), HOUSE.at(107, FENCE)); }
 
+/*
+ * The neighbouring yards, measured the same way. Each strip starts at a building corner or a drive; `out` as noted.
+ */
+const strip = (a: P2, b: P2, left: boolean) => {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), d: P2 = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+  return new Strip(a, d, left ? [d[1], -d[0]] : [-d[1], d[0]]);
+};
+/** Yard side of 2 к1, metres from the wall: lawn, pavement 3.8–6.2, cars along the kerb, drive, bays 12.9–17.9. */
+const BLUE_YARD = strip([-130.1, 65.7], [-30.9, 151.9], true);
+/** Outer side of 2 к1, metres from the wall: lawn, cars along the kerb from 8.3, drive to 14.7. */
+const BLUE_BACK = strip([-141.6, 78.8], [-38.8, 168.2], false);
+/** Drive behind 2 к2, metres from its middle, away from the house. */
+const EAST = strip([8.51, -51.42], [49.41, 86.44], true);
+/** Drive between house 4 and 2 к1, metres from its middle towards house 4. */
+const FOUR = strip([-97.26, 10.31], [-136.73, 54.68], false);
+/** Court west of house 4, metres from the mapped line, north-eastwards. */
+const COURT = strip([-210.87, 4.7], [-167.34, 41.5], true);
+/** Car park by the sports field, metres from the drive's middle. */
+const FIELD = strip([-192.12, -77.63], [-151.05, -41.09], false);
+const BLUE_DOORS = [10.9, 32.8, 54.7, 76.6, 98.5, 120.5];
+/** Asphalt around the transformer house of 2 к2. */
+const LOT: P2[] = [[-37, -56], [-52, -39.5], [-43, -30], [-29.5, -18.5], HOUSE.at(30, 22), HOUSE.at(0, 20), HOUSE.at(-5, 15)];
+for (const r of town.roads) {
+  if (isCarRoad(r)) {
+    move(r.pts, [-136.73, 54.68], FOUR.at(53.7, 0)); move(r.pts, [-68.67, 111.67], BLUE_YARD.at(76.5, 9.7)); move(r.pts, [-35.05, 139.82], BLUE_YARD.at(120.4, 9.7));
+    move(r.pts, [-135.18, 98.96], BLUE_BACK.at(18.2, 11.5)); move(r.pts, [-94.1, 133.74], BLUE_BACK.at(72, 11.5)); move(r.pts, [-92.34, 135.23], BLUE_BACK.at(74.4, 11.5));
+    move(r.pts, [-188.92, 23.23], COURT.at(28.7, -3));
+  } else {
+    move(r.pts, [-68.67, 111.67], BLUE_YARD.at(83, 13)); move(r.pts, [-92.34, 135.23], BLUE_BACK.at(74.4, 14.9));
+    move(r.pts, [32.95, -28.43], [29, -29]); move(r.pts, [23.75, -43.16], [21.5, -41]);
+  }
+}
+const NEAR_ASPHALT: P2[][] = [
+  BLUE_YARD.quad(-4, 124, 6.2, 13), BLUE_YARD.quad(22, 82, 12.9, 17.9), BLUE_YARD.quad(84, 104, 12.9, 17.9), BLUE_YARD.quad(22, 45, 17, 27.2), BLUE_YARD.quad(-12, 27.5, 22, 31), BLUE_YARD.quad(1.5, 7.5, 12.8, 16.2),
+  BLUE_BACK.quad(18, 50, 14, 29), BLUE_BACK.quad(138, 157, 1.5, 9),
+  EAST.quad(4, 124, -5.2, 0), EAST.quad(16, 24, 0, 8.2), EAST.quad(50, 74, 0, 8.2), EAST.quad(78, 86, 0, 8.2),
+  FOUR.quad(24, 92, 0, 5.2), FOUR.quad(66, 82, -8.4, 0),
+  COURT.quad(6, 52, -7.6, 0.5), COURT.quad(31, 45, 0, 6.6), COURT.quad(20.5, 26.5, 0, 4.4),
+  FIELD.quad(11.5, 32, 0, 18), FIELD.quad(32, 55, 0, 9.5), LOT,
+];
+const nearOwn = (x: number, z: number) => BLUE_YARD.has(x, z, -13, 126, 3, 32) || BLUE_BACK.has(x, z, -2, 160, 1, 30) || EAST.has(x, z, 2, 130, -7, 9)
+  || FOUR.has(x, z, 20, 94, -9, 7) || COURT.has(x, z, 5, 53, -9, 8) || FIELD.has(x, z, 9, 56, -5, 19) || inside(x, z, LOT);
+
 const between = [-12, ...ISLANDS.flat(), 131];
 export const YARD = {
-  asphalt: [HOUSE.quad(-12, 134, KERB, BAY), ...[0, 2, 4, 6, 8].map((i) => HOUSE.quad(between[i], between[i + 1], KERB, BACK)), SOUTH.quad(7, 65, 1, 8.6)],
+  asphalt: [HOUSE.quad(-12, 134, KERB, BAY), ...[0, 2, 4, 6, 8].map((i) => HOUSE.quad(between[i], between[i + 1], KERB, BACK)), SOUTH.quad(7, 65, 1, 8.6), ...NEAR_ASPHALT],
   /** Asphalt pavement along the kerb and the paths to the entrances, behind a kerb. */
-  walks: [HOUSE.quad(-11.6, 129, 8.4, KERB + 0.1), ...ENTRANCES.map((e) => HOUSE.quad(e.s - 2.5, e.s + 2.5, 1, KERB))],
+  walks: [HOUSE.quad(-11.6, 129, 8.4, KERB + 0.1), ...ENTRANCES.map((e) => HOUSE.quad(e.s - 2.5, e.s + 2.5, 1, KERB)),
+    BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.3, s + 2.3, 1, 6.2)), BLUE_BACK.quad(0, 134, 0.6, 2.2)],
   /** Kept free of random trees; the lawn and the islands are planted by hand. */
-  noTrees: [HOUSE.quad(-14, 136, 0, FENCE + 0.8), SOUTH.quad(6, 66, 0, 10), SAND],
+  noTrees: [HOUSE.quad(-14, 136, 0, FENCE + 0.8), SOUTH.quad(6, 66, 0, 10), SAND, BLUE_YARD.quad(-5, 125, 0, 18.6), BLUE_BACK.quad(-2, 160, 0, 15.4), ...NEAR_ASPHALT],
   /** Porches, their paths and benches: no bushes here. */
-  porch: (x: number, z: number) => ENTRANCES.some((e) => HOUSE.has(x, z, e.s - 4, e.s + 5, -1, 11)),
+  porch: (x: number, z: number) => ENTRANCES.some((e) => HOUSE.has(x, z, e.s - 4, e.s + 5, -1, 11)) || BLUE_DOORS.some((s) => BLUE_YARD.has(x, z, s - 8.5, s + 8.5, -1, 7)),
   /** Places where cars and lamps are set by hand. */
-  own: (x: number, z: number) => HOUSE.has(x, z, -13, 136, 3, 25) || SOUTH.has(x, z, 6, 66, 1, 10),
+  own: (x: number, z: number) => HOUSE.has(x, z, -13, 136, 3, 25) || SOUTH.has(x, z, 6, 66, 1, 10) || nearOwn(x, z),
 };
 
 /** Parked cars: along the kerb by the house, and nose to the drive in the bays. */
@@ -58,12 +102,24 @@ export function yardCars() {
     if (r() < 0.1 || ENTRANCES.some((e) => Math.abs(e.s - s) < 4)) continue;
     put(HOUSE.at(s, KERB + 1.12), HOUSE.yaw + (r() < 0.3 ? Math.PI : 0), false);
   }
-  const bays = (strip: Strip, s0: number, s1: number, mid: number) => {
-    const nose = Math.atan2(-strip.n[0], -strip.n[1]), n = Math.floor((s1 - s0) / 2.6), w = (s1 - s0) / n;
+  // `side` is where the drive lies from the bays: -1 towards the strip's line, 1 away from it
+  const bays = (strip: Strip, s0: number, s1: number, mid: number, side = -1) => {
+    const nose = Math.atan2(strip.n[0] * side, strip.n[1] * side), n = Math.floor((s1 - s0) / 2.6), w = (s1 - s0) / n;
     for (let i = 0; i < n; i++) if (r() > 0.1) put(strip.at(s0 + w * (i + 0.5), mid + (r() - 0.5) * 0.3), nose + (r() < 0.25 ? Math.PI : 0), true);
   };
   for (const [s0, s1] of [[0, 13], [21, 51.2], [55.6, 83.8], [87.2, 110.2], [121.4, 129.6]]) bays(HOUSE, s0, s1, 20.4);
   bays(SOUTH, 18.6, 64, 6);
+  const kerbside = (strip: Strip, s0: number, s1: number, o: number, gaps: number[] = [], empty = 0.15) => {
+    for (let s = s0; s < s1; s += 5.6) if (r() > empty && !gaps.some((g) => Math.abs(g - s) < 4)) put(strip.at(s, o), strip.yaw + (r() < 0.3 ? Math.PI : 0), false);
+  };
+  kerbside(BLUE_YARD, 2, 120, 7.3, BLUE_DOORS);
+  bays(BLUE_YARD, 22.5, 81.5, 15.4); bays(BLUE_YARD, 84.5, 103.5, 15.4); bays(BLUE_YARD, 8, 21, 28.4);
+  kerbside(BLUE_BACK, 4, 130, 9.4); bays(BLUE_BACK, 20, 47, 18.7, 1); bays(BLUE_BACK, 139.5, 155.5, 4.6, 1);
+  kerbside(EAST, 8, 122, -4.1, [], 0.3); bays(EAST, 50.5, 73.5, 5.7); bays(EAST, 78.4, 85.6, 5.7); bays(EAST, 16.4, 23.6, 5.7);
+  kerbside(FOUR, 28, 90, 4.1); bays(FOUR, 66.5, 81.5, -5.8, 1);
+  bays(COURT, 31.5, 44.5, 4); kerbside(COURT, 11, 50, -6.5, [], 0.3);
+  bays(FIELD, 12.8, 31.5, 7.3); bays(FIELD, 21, 31.5, 15.3);
+  bays(HOUSE, 0, 13, 26.6, 1);
   return out;
 }
 
@@ -77,6 +133,7 @@ export function yardTrees() {
     out.push([p[0], p[1], i % 2 && j === 0 ? 2 : kind, k * (0.92 + ((i + j) % 3) * 0.07)]);
   }));
   for (const [s, o, kind] of [[-7, 6, 3], [54.2, 20.8, 0], [85.9, 21, 2]]) { const p = HOUSE.at(s, o); out.push([p[0], p[1], kind, 0.95]); }
+  BLUE_DOORS.forEach((m, i) => [-8.8, 9.6].forEach((o, j) => { const p = BLUE_YARD.at(m + o, 2.9); if ((i + j) % 4 < 3) out.push([p[0], p[1], (i + j) % 2 ? 2 : 0, 0.7]); }));
   return out;
 }
 
@@ -169,7 +226,7 @@ export function buildYard(scene: THREE.Scene, col: Collision) {
   }
 
   // rubbish shelters
-  for (const [strip, s, o, roof, len] of [[HOUSE, 16, 19.4, GREY, 5], [HOUSE, 113.8, 19.4, GREY, 5], [SOUTH, 12.6, 5.9, 0xe2c21c, 8]] as const) {
+  for (const [strip, s, o, roof, len] of [[HOUSE, 16, 19.4, GREY, 5], [HOUSE, 113.8, 19.4, GREY, 5], [SOUTH, 12.6, 5.9, 0xe2c21c, 8], [BLUE_YARD, 4.4, 14.6, 0xe2c21c, 5], [COURT, 23.5, 2.8, 0xe2c21c, 5]] as const) {
     const [x, z] = strip.at(s, o), yaw = Math.atan2(-strip.n[0], -strip.n[1]);
     const m = new THREE.Mesh(binShelter(roof, len), mat);
     m.position.set(x, 0, z); m.rotation.y = yaw; m.castShadow = m.receiveShadow = true;
@@ -184,9 +241,11 @@ export function buildYard(scene: THREE.Scene, col: Collision) {
   // lamps stand on the islands, and behind the bays on the south drive
   const lamp = merge([cyl(0.15, 0.1, 7.6, 0, 3.8, 0, 0xa09c93), cyl(0.2, 0.18, 1.1, 0, 0.55, 0, 0xe4e2dc), box(0.06, 0.06, 1.7, 0, 7.6, 0.8, 0x8d9194), box(0.26, 0.12, 0.6, 0, 7.6, 1.8, 0x3a3e41)]);
   const posts: THREE.Matrix4[] = [];
-  for (const [strip, s, o] of [[HOUSE, 19.8, 19], [HOUSE, 52.4, 19], [HOUSE, 85, 19], [HOUSE, 119.6, 19], [SOUTH, 32, 9], [SOUTH, 60, 9]] as const) {
+  // a lamp leans over its strip's line, or away from it when `turn` is set
+  for (const [strip, s, o, turn] of [[HOUSE, 19.8, 19], [HOUSE, 52.4, 19], [HOUSE, 85, 19], [HOUSE, 119.6, 19], [SOUTH, 32, 9], [SOUTH, 60, 9], [BLUE_YARD, 14, 14], [BLUE_YARD, 60, 18.7], [BLUE_YARD, 105.5, 14.4], [BLUE_BACK, 60, 15.5], [BLUE_BACK, 92, 15.5], [BLUE_BACK, 124, 15.5],
+    [EAST, 34, 4], [EAST, 98, 4], [FOUR, 44, 6], [FOUR, 78, 6], [COURT, 28, -8.3, 1], [FIELD, 26, -4.2, 1]] as [Strip, number, number, number?][]) {
     const [x, z] = strip.at(s, o);
-    posts.push(place(x, 0, z, Math.atan2(-strip.n[0], -strip.n[1]))); col.disc(x, z, 0.16);
+    posts.push(place(x, 0, z, Math.atan2(-strip.n[0], -strip.n[1]) + (turn ? Math.PI : 0))); col.disc(x, z, 0.16);
   }
   scene.add(instanced(lamp, mat, posts));
 
