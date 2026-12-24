@@ -1,3 +1,4 @@
+import { YARD, yardCars } from './yard';
 import * as THREE from 'three/webgpu';
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { town, inPlay, along, isCarRoad, lineDist, segDist, rng } from './map';
@@ -157,20 +158,21 @@ export class Cars {
     const r = rng(77);
     const add = (x: number, z: number, yaw: number, type: number) => this.list.push({ shape: SHAPES[type], type, x, z, yaw, vx: 0, vz: 0, steer: 0, roll: 0, lean: 0, dirty: true, color: new THREE.Color(), frame: new THREE.Matrix4(), wheels: [0, 1, 2, 3].map(() => new THREE.Matrix4()) });
     add(spawn.x, spawn.z, spawn.yaw, SHAPES.indexOf(XTRAIL));
+    const kind = () => { const t = r(); return t < 0.42 ? 0 : t < 0.66 ? 1 : t < 0.92 ? 2 : 3; };
+    for (const p of yardCars(spawn)) add(p.x, p.z, p.yaw, kind());
     for (const road of town.roads) {
       if (road.kind !== 'service') continue;
       const side = r() < 0.5 ? 1 : -1;
       along(road.pts, 6.1, 4, (x, z, dx, dz) => {
         if (r() < 0.3) return;
         const o = side * (road.width / 2 - 0.95), X = x - dz * o, Z = z + dx * o;
-        if (!inPlay(X, Z, 10)) return;
+        if (!inPlay(X, Z, 10) || YARD.own(X, Z)) return;
         // keep junctions, entrances and walls clear
         if (town.roads.some((q) => q !== road && !q.tunnel && lineDist(X, Z, q.pts) < (isCarRoad(q) ? q.width / 2 + 4 : 2.4))) return;
         if (town.buildings.some((b) => lineDist(X, Z, [...b.outer, b.outer[0]]) < 1.6)) return;
         if (this.list.some((c) => Math.hypot(c.x - X, c.z - Z) < 5.6)) return;
         if (Math.hypot(X - spawn.x, Z - spawn.z) < 15) return; // room to pull out
-        const t = r();
-        add(X, Z, Math.atan2(dx, dz) + (r() < 0.5 ? Math.PI : 0) + (r() - 0.5) * 0.05, t < 0.42 ? 0 : t < 0.66 ? 1 : t < 0.92 ? 2 : 3);
+        add(X, Z, Math.atan2(dx, dz) + (r() < 0.5 ? Math.PI : 0) + (r() - 0.5) * 0.05, kind());
       });
     }
   }

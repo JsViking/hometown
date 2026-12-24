@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { town, REGION, PLAY, isCarRoad, isStreet, along, segDist, type P2 } from './map';
 import { T, noiseTexture } from './util';
+import { YARD } from './yard';
 
 const N = 4096, S = N / REGION.size;
 const px = (p: P2): P2 => [(p[0] - REGION.x) * S, (p[1] - REGION.z) * S];
@@ -30,10 +31,13 @@ export function buildGround(scene: THREE.Scene): Ground {
   for (const r of town.rails) { trace(g, r); g.lineWidth = 4.2 * S; g.stroke(); }
   g.strokeStyle = '#0f0';
   for (const r of town.roads) if (!isCarRoad(r) && !r.tunnel) { trace(g, r.pts); g.lineWidth = r.width * S; g.stroke(); }
+  g.fillStyle = '#0f0';
+  for (const p of YARD.paving) { trace(g, p, true); g.fill(); }
   // pavements beside the streets
   for (const r of town.roads) if (isStreet(r) && r.kind !== 'residential') { trace(g, r.pts); g.lineWidth = (r.width + 4.4) * S; g.stroke(); }
   g.strokeStyle = g.fillStyle = '#f00';
   for (const a of town.areas) if (a.kind === 'parking') { trace(g, a.pts, true); g.fill(); }
+  for (const p of YARD.asphalt) { trace(g, p, true); g.fill(); }
   for (const r of town.roads) if (isCarRoad(r)) { trace(g, r.pts); g.lineWidth = r.width * S; g.stroke(); }
   const before = g.getImageData(0, 0, N, N).data;
   scene.add(kerbs(before));

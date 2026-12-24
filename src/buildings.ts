@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { town, inPlay, centroid, rng, type Building, type P2 } from './map';
 import { T, noiseTexture, box, merge, place, painted, instanced, sign } from './util';
 import type { Collision } from './collision';
+import { yardBench } from './yard';
 
 /** How one bay (a vertical strip of wall) looks. */
 const PLAIN = 0, TILED = 1, STAIR = 2, SMOOTH = 3;
@@ -19,7 +20,7 @@ const S = (s: Partial<Style>): Style => ({
   win: [1.5, 1.45], loggia: 0xd9d9d6, seams: 1, street: 'W', yard: 'W', end: '_W_', ...s,
 });
 const STYLES: Record<string, Style> = {
-  white: S({ yard: 'WWWSWWW', street: 'LWWLWWL', accent: 0xe3ab2c }),
+  white: S({ yard: 'WWWSWWW', street: 'LWWLWWL', accent: 0xc4820f, base: 0xc2b9a3, plinth: 1.2, plinthColor: 0x2b2c2e }),
   blue: S({ base: 0xd3d4d0, accent: 0x5b93b5, loggia: 0xb9b2a2, street: 'LAAAL', yard: 'LAASAAL', end: '____', win: [1.45, 1.45], plinth: 1.1 }),
   tower: S({ base: 0xc9ccca, accent: 0xa8adae, loggia: 0xb8b2a6, street: 'LWWL', yard: 'LWWL', end: 'W_LW', top: 1.6 }),
   brickYellow: S({ base: 0xd9b777, accent: 0xe0c48e, fh: 3.2, bay: 3, seams: 0, win: [1.3, 1.75], plinth: 0.8, top: 0.5, end: 'W' }),
@@ -62,8 +63,10 @@ function wallMaterial() {
   c = c.mul(streak.b.mul(0.2).add(0.88));
   // painted windows for buildings in the distance
   const wx = smoothstep(0.24, 0.22, abs(s.sub(0.5))), wy = smoothstep(0.27, 0.25, abs(cell.sub(0.55)));
-  const farWin = wx.mul(wy).mul(grid.w).mul(above);
+  const farWin = wx.mul(wy).mul(grid.w.max(0)).mul(above);
   c = mix(c, vec3(0.1, 0.13, 0.17), farWin);
+  // whitewashed ground floor
+  c = mix(c, vec3(0.8, 0.8, 0.77).mul(n.r.mul(0.14).add(0.9)).mul(seam.mul(0.2).add(0.8)), step(grid.w, -0.5).mul(step(f, 1)));
   mat.colorNode = mix(plinthC.mul(n.a.mul(0.3).add(0.8)), c, step(grid.y, y));
   mat.roughnessNode = mix(float(0.9), float(0.25), farWin);
   return mat;
@@ -104,16 +107,19 @@ function loggiaGeo(w: number, fh: number) {
   return { solid: merge(solid), glass: new THREE.PlaneGeometry(W, fh - sill).translate(0, (fh + sill) / 2, d) };
 }
 function porchGeo(accent: number) {
-  // canopy, side walls, door block and steps in front of a stairwell
-  const g = [box(5.4, 0.28, 2.9, 0, 3.05, 1.35, 0xa7abae), box(5.6, 0.1, 3.1, 0, 3.23, 1.35, 0x85898c), box(0.25, 2.9, 2.2, 2.45, 1.45, 1.1, accent),
-    box(1.5, 2.9, 0.3, -1.9, 1.45, 0.2, accent), box(1.15, 2.2, 0.12, -0.35, 1.5, 0.22, 0x3f4447), box(0.08, 0.5, 0.06, 0.1, 1.5, 0.32, 0xc9ccce),
-    box(1.9, 2.6, 0.1, 1.35, 1.6, 0.2, 0x55595c), box(5.4, 0.4, 2.6, 0, 0.2, 1.3, 0x8b8a86), box(5.4, 0.2, 0.4, 0, 0.1, 2.8, 0x96958f),
-    box(0.09, 2.9, 0.09, -2.5, 1.7, 2.5, 0xe4e4e2)];
+  // concrete canopy, a side wall on the right, a grille on the left, double door, tiled platform with painted steps
+  const tile = 0x9a5a47, paint = 0xe0b01e, bars = 0x7d8a76, dark = 0x4a4f53;
+  const g = [box(6.6, 0.42, 3, 0, 3.27, 1.4, 0xa4a6a4), box(6.8, 0.07, 3.15, 0, 3.5, 1.4, 0x7d8082), box(0.3, 2.75, 2.5, 2.6, 1.7, 1.25, accent),
+    box(1.5, 2.75, 0.25, -0.55, 1.7, 0.12, accent), box(0.55, 2.75, 0.25, 2.2, 1.7, 0.12, accent), box(1.75, 0.5, 0.25, 1.05, 2.82, 0.12, accent),
+    box(1.75, 2.25, 0.1, 1.05, 1.47, 0.14, dark), box(0.03, 2.2, 0.12, 1.05, 1.47, 0.15, 0x2c3033), box(0.05, 0.4, 0.07, 1.22, 1.4, 0.22, 0xc9ccce), box(0.13, 0.2, 0.05, 0.02, 1.55, 0.27, 0x9fa5a8),
+    box(0.6, 0.85, 0.05, -0.6, 1.85, 0.27, 0xb52a22), box(0.5, 0.66, 0.02, -0.6, 1.83, 0.3, 0xe9e6da),
+    box(6, 0.36, 2.7, 0, 0.18, 1.35, tile), box(6.1, 0.1, 0.16, 0, 0.32, 2.7, paint), box(0.16, 0.1, 2.7, -3, 0.32, 1.35, paint), box(0.16, 0.1, 2.7, 3, 0.32, 1.35, paint),
+    box(4.4, 0.18, 0.4, 0, 0.09, 2.95, tile), box(4.4, 0.05, 0.42, 0, 0.17, 2.96, paint)];
+  for (let i = 0; i <= 6; i++) g.push(box(0.05, 2.7, 0.05, -2.75, 1.7, 0.2 + i * 0.38, bars));
+  for (const y of [0.75, 1.5, 2.25]) g.push(box(0.05, 0.05, 2.4, -2.75, y, 1.3, bars));
+  for (let i = 0; i <= 3; i++) g.push(box(0.05, 2.7, 0.05, -2.7 + i * 0.38, 1.7, 2.5, bars));
+  g.push(box(1.2, 0.05, 0.05, -2.15, 1.5, 2.5, bars), box(1.2, 0.05, 0.05, -2.15, 2.25, 2.5, bars));
   return merge(g);
-}
-function benchGeo() {
-  return merge([box(1.8, 0.06, 0.45, 0, 0.45, 0, 0x9c8a3c), box(1.8, 0.4, 0.06, 0, 0.78, -0.24, 0x9c8a3c), box(0.08, 0.45, 0.45, -0.75, 0.22, 0, 0x2f5c45), box(0.08, 0.45, 0.45, 0.75, 0.22, 0, 0x2f5c45),
-    box(0.4, 0.7, 0.4, 1.7, 0.35, 0, 0x1f5a48)]);
 }
 
 /** Drops points that lie on a straight line, so a facade split into sections becomes one wall. */
@@ -149,7 +155,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
   const winCache = new Map<string, ReturnType<typeof windowGeo>>();
   const attrs = { position: [] as number[], normal: [] as number[], face: [] as number[], grid: [] as number[], base: [] as number[], accent: [] as number[], plinthC: [] as number[] };
   const farAttrs = structuredClone(attrs);
-  const porch = porchGeo(0xe3ab2c), porchBlue = porchGeo(0x9aa6ad), porches: THREE.Matrix4[] = [], porchesBlue: THREE.Matrix4[] = [], benches: THREE.Matrix4[] = [];
+  const porch = porchGeo(0xdfae82), porchBlue = porchGeo(0x9aa6ad), porches: THREE.Matrix4[] = [], porchesBlue: THREE.Matrix4[] = [], benches: THREE.Matrix4[] = [];
   const C = new THREE.Color();
 
   for (const b of town.buildings) {
@@ -185,7 +191,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
         const x0 = p[0] + dx * w * k, z0 = p[1] + dz * w * k, x1 = x0 + dx * w, z1 = z0 + dz * w;
         for (const [X, Y, Z, U] of [[x0, 0, z0, 0], [x0, H, z0, 0], [x1, H, z1, w], [x0, 0, z0, 0], [x1, H, z1, w], [x1, 0, z1, w]]) {
           out.position.push(X, Y, Z); out.normal.push(nx, 0, nz); out.face.push(U, Y, w, kind);
-          out.grid.push(st.fh, st.plinth, st.seams, !near && ch !== '_' ? 1 : 0);
+          out.grid.push(st.fh, st.plinth, st.seams, !near && ch !== '_' ? 1 : b.num === '2 к2' && yard && long ? -1 : 0);
           out.base.push(...base); out.accent.push(...accent); out.plinthC.push(...plinthC);
         }
         if (!near || ch === '_') continue;
@@ -204,9 +210,11 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
         }
         if (ch === 'S') {
           (b.style === 'white' ? porches : porchesBlue).push(place(mx, 0, mz, yaw));
-          benches.push(place(mx - dx * 4.6 + nx * 2.6, 0, mz - dz * 4.6 + nz * 2.6, yaw));
-          col.box(mx + dx * 2.45 + nx * 1.1, mz + dz * 2.45 + nz * 1.1, 0.15, 1.1, yaw, 3);
-          col.box(mx - dx * 4.6 + nx * 2.6, mz - dz * 4.6 + nz * 2.6, 0.9, 0.3, yaw, 0.9);
+          // local +x of the porch, and a bench on that side of the path, facing it
+          const rx = nz, rz = -nx, bx = mx + rx * 3.1 + nx * 5.2, bz = mz + rz * 3.1 + nz * 5.2;
+          benches.push(place(bx, 0, bz, yaw - Math.PI / 2));
+          col.box(bx, bz, 1, 0.3, yaw - Math.PI / 2, 0.9);
+          for (const o of [2.6, -2.75]) col.box(mx + rx * o + nx * 1.25, mz + rz * o + nz * 1.25, 0.15, 1.25, yaw, 3);
         }
       }
       // house number plates near the corners
@@ -278,5 +286,5 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
     m.castShadow = near; m.receiveShadow = true;
     scene.add(m);
   }
-  scene.add(instanced(porch, solidMat, porches), instanced(porchBlue, solidMat, porchesBlue), instanced(benchGeo(), solidMat, benches));
+  scene.add(instanced(porch, solidMat, porches), instanced(porchBlue, solidMat, porchesBlue), instanced(yardBench(), solidMat, benches));
 }

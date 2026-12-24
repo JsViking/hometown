@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { town, REGION, inPlay, isCarRoad, inside, rng, type P2 } from './map';
 import { T, noiseTexture, paint, merge, place } from './util';
+import { YARD, yardTrees } from './yard';
 import type { Ground } from './ground';
 import type { Collision } from './collision';
 import { LAYER, type View } from './view';
@@ -173,6 +174,7 @@ export class Foliage {
     for (const b of town.barriers) { path(b.pts, false); g.lineWidth = 2; g.stroke(); }
     const ways = g.getImageData(0, 0, N, N).data.slice();
     for (const b of town.buildings) { path(b.outer, true); g.fill(); g.lineWidth = b.levels > 3 ? 9 : 6; g.stroke(); }
+    for (const p of YARD.noTrees) { path(p, true); g.fill(); }
     const all = g.getImageData(0, 0, N, N).data;
     const busy = (d: Uint8ClampedArray, x: number, z: number) => { const i = Math.round(x - REGION.x), j = Math.round(z - REGION.z); return i < 1 || j < 1 || i >= N - 1 || j >= N - 1 || d[(j * N + i) * 4] > 60; };
     const r = rng(99), woods = town.areas.filter((a) => a.kind === 'wood');
@@ -182,6 +184,7 @@ export class Foliage {
     };
     const pick = () => { const t = r(); return t < 0.2 ? 0 : t < 0.38 ? 1 : t < 0.68 ? 2 : t < 0.94 ? 3 : 4; };
     for (const [x, z] of town.trees) if (ground.sample(x, z, 0) < 60) add(pick(), x, z, 0.9 + r() * 0.3);
+    for (const [x, z, s, k] of yardTrees()) add(s, x, z, k);
     const step = 6.2;
     for (let x = REGION.x + 4; x < REGION.x + N - 4; x += step) for (let z = REGION.z + 4; z < REGION.z + N - 4; z += step) {
       const X = x + (r() - 0.5) * step * 0.9, Z = z + (r() - 0.5) * step * 0.9;
@@ -204,7 +207,7 @@ export class Foliage {
         for (let t = 1.5; t < L - 1; t += 1.5 + r() * 1.3) {
           if (r() < 0.38) continue;
           const o = 2.7 + r() * 1.5, X = p[0] + dx * t + dz * o, Z = p[1] + dz * t - dx * o;
-          if (!busy(ways, X, Z) && ground.sample(X, Z, 0) < 30 && ground.sample(X, Z, 1) < 30) add(5, X, Z, 0.8 + r() * 0.6);
+          if (!YARD.porch(X, Z) && !busy(ways, X, Z) && ground.sample(X, Z, 0) < 30 && ground.sample(X, Z, 1) < 30) add(5, X, Z, 0.8 + r() * 0.6);
         }
       });
     }

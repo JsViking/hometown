@@ -66,7 +66,7 @@ async function boot() {
   buildBuildings(scene, col); buildProps(scene, col);
   hud.progress('Сажаю деревья…'); await tick();
   const foliage = new Foliage(scene, ground, col);
-  const cars = new Cars(scene, col, { x: -12.6, z: 2, yaw: 0.305 });
+  const cars = new Cars(scene, col, { x: -13.6, z: 2.3, yaw: 0.305 });
   const player = new Player();
 
   // ---- rendering: normals + depth first, then ambient occlusion feeds the lit pass
@@ -178,7 +178,7 @@ async function boot() {
   const eye = new THREE.Vector3(), target = new THREE.Vector3();
   const offroad = (x: number, z: number) => ground.sample(x, z, 0) < 90 && ground.sample(x, z, 1) < 90;
   const clampPlay = (o: { x: number; z: number }) => { o.x = Math.max(PLAY.x0, Math.min(PLAY.x1, o.x)); o.z = Math.max(PLAY.z0, Math.min(PLAY.z1, o.z)); };
-  let shownDist = dist;
+  let shownDist = dist, lift = 0;
   const step = (dt: number) => {
     const fwd = axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']), side = axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']);
     if (driving) { cars.step(driving, { throttle: fwd, steer: side, handbrake: keys.has('Space') }, dt, offroad); clampPlay(driving); return; }
@@ -215,7 +215,16 @@ async function boot() {
     const clear = col.ray(target.x, target.z, target.x + sx * (want + 0.4), target.z + sz * (want + 0.4), 1.95) * (want + 0.4) - 0.4;
     const d = Math.max(0.6, Math.min(want, clear));
     shownDist = d < shownDist ? d : shownDist + (d - shownDist) * Math.min(1, dt * 4);
-    eye.set(target.x + sx * shownDist, Math.max(0.35, target.y + Math.sin(look.pitch) * shownDist), target.z + sz * shownDist);
+    let y = Math.max(0.35, target.y + Math.sin(look.pitch) * shownDist);
+    if (driving) {
+      // with a wall right behind there is no room outside the car, so look down from above the roof instead of from inside
+      const { hw, half, stations } = driving.shape, a = look.yaw - driving.yaw;
+      const edge = Math.min(hw / Math.max(1e-3, Math.abs(Math.sin(a))), half / Math.max(1e-3, Math.abs(Math.cos(a)))) + 0.5;
+      const over = Math.max(0, Math.min(1, (edge - shownDist * cp) / 0.4)) * Math.max(0, stations[3][4] + 2.2 - y);
+      lift = over > lift ? over : lift + (over - lift) * Math.min(1, dt * 4);
+      y += lift;
+    }
+    eye.set(target.x + sx * shownDist, y, target.z + sz * shownDist);
     camera.position.copy(eye); camera.lookAt(target);
   };
 

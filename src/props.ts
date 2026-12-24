@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { town, inPlay, along, isCarRoad, isStreet, lineDist, segDist, centroid, rng, type P2 } from './map';
 import { box, cyl, merge, painted, instanced, place, sign } from './util';
 import type { Collision } from './collision';
+import { YARD, buildYard } from './yard';
 
 const PANEL = 2.5;
 
@@ -52,7 +53,7 @@ function lamps(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
     const big = isStreet(r) && r.width >= 7;
     along(r.pts, big ? 32 : 38, 9, (x, z, dx, dz) => {
       const o = r.width / 2 + 0.8, X = x - dz * o, Z = z + dx * o;
-      if (!inPlay(X, Z, 40) || spots.some((s) => Math.hypot(s[0] - X, s[1] - Z) < 22)) return;
+      if (!inPlay(X, Z, 40) || YARD.own(X, Z) || spots.some((s) => Math.hypot(s[0] - X, s[1] - Z) < 22)) return;
       if (town.roads.some((q) => lineDist(X, Z, q.pts) < q.width / 2 + 0.35)) return;
       if (town.buildings.some((b) => lineDist(X, Z, [...b.outer, b.outer[0]]) < 1.5)) return;
       spots.push([X, Z]);
@@ -93,7 +94,7 @@ function playgrounds(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
   const r = rng(12);
   for (const a of town.areas) {
     const [x, z] = centroid(a.pts);
-    if (!inPlay(x, z, 60)) continue;
+    if (!inPlay(x, z, 60) || a.sport === 'yard') continue;
     const e = a.pts.map((p, i) => [p, a.pts[(i + 1) % a.pts.length]] as const).sort((m, n) => Math.hypot(n[1][0] - n[0][0], n[1][1] - n[0][1]) - Math.hypot(m[1][0] - m[0][0], m[1][1] - m[0][1]))[0];
     const yaw = Math.atan2(-(e[1][1] - e[0][1]), e[1][0] - e[0][0]), c = Math.cos(yaw), s = Math.sin(yaw);
     const at = (i: number, u: number, v: number, turn = 0, hx = 1.6, hz = 0.5) => {
@@ -143,5 +144,5 @@ function stops(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
 
 export function buildProps(scene: THREE.Scene, col: Collision) {
   const mat = painted();
-  fences(scene, col, mat); lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col, mat); stops(scene, col, mat);
+  fences(scene, col, mat); lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col, mat); stops(scene, col, mat); buildYard(scene, col);
 }
