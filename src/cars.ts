@@ -6,6 +6,7 @@ import { box, cyl, merge, paint, painted } from './util';
 import type { Collision } from './collision';
 import { ARCH, section, smooth, type Shape, type Station } from './carbody';
 import type { View } from './view';
+import type { Surface } from './surface';
 import { XTRAIL, xtrailGeo } from './xtrail';
 
 const SEDAN: Shape = {
@@ -113,13 +114,21 @@ function wheelGeo(fine: boolean) {
 export interface Car {
   shape: Shape; type: number;
   x: number; z: number; yaw: number; vx: number; vz: number;
-  steer: number; roll: number; lean: number; dirty: boolean;
+  steer: number; roll: number; dirty: boolean;
+  /** Pedals 0..1, engine speed, gear (-1 reverse) and the pauses while changing gear or direction. */
+  gas: number; brake: number; rpm: number; gear: number; shift: number; wait: number;
+  /** Body on its springs: height, nose-down angle, lean, their speeds, wheel heights and felt acceleration. */
+  y: number; vy: number; dive: number; vdive: number; lean: number; vlean: number; wheelY: number[]; push: number; calm: boolean; rest: number;
+  /** For sound and camera: tyre slip 0..1, last knock from the road, last hit against something (m/s). */
+  skid: number; jolt: number; hit: number;
   color: THREE.Color; frame: THREE.Matrix4; wheels: THREE.Matrix4[];
 }
 export interface Drive { throttle: number; steer: number; handbrake: boolean }
 
 const COLORS = [0xf2f2f0, 0xf2f2f0, 0xe6e7e8, 0x15161a, 0x15161a, 0x2a2d31, 0x83888d, 0xa9adb1, 0x5c6166, 0x142a52, 0x1f4f94, 0x6e1218, 0x8f8676, 0x20402f, 0xf0b400];
 const CIRCLES = [-0.68, 0, 0.68];
+/** Engine power over mass by car type, W/kg, and engine revs per m/s in each gear. */
+const POWER = [44, 42, 48, 30, 54], RPM = [540, 310, 205, 148, 112];
 
 export class Cars {
   list: Car[] = [];
@@ -161,7 +170,7 @@ export class Cars {
 
   private park(spawn: { x: number; z: number; yaw: number }) {
     const r = rng(77);
-    const add = (x: number, z: number, yaw: number, type: number) => this.list.push({ shape: SHAPES[type], type, x, z, yaw, vx: 0, vz: 0, steer: 0, roll: 0, lean: 0, dirty: true, color: new THREE.Color(), frame: new THREE.Matrix4(), wheels: [0, 1, 2, 3].map(() => new THREE.Matrix4()) });
+    const add = (x: number, z: number, yaw: number, type: number) => this.list.push({ shape: SHAPES[type], type, x, z, yaw, vx: 0, vz: 0, steer: 0, roll: 0, dirty: true, gas: 0, brake: 0, rpm: 780, gear: 1, shift: 0, wait: 0, y: 0, vy: 0, dive: 0, vdive: 0, lean: 0, vlean: 0, wheelY: [0, 0, 0, 0], push: 0, calm: true, rest: 0, skid: 0, jolt: 0, hit: 0, color: new THREE.Color(), frame: new THREE.Matrix4(), wheels: [0, 1, 2, 3].map(() => new THREE.Matrix4()) });
     add(spawn.x, spawn.z, spawn.yaw, SHAPES.indexOf(XTRAIL));
     const kind = () => { const t = r(); return t < 0.42 ? 0 : t < 0.66 ? 1 : t < 0.92 ? 2 : 3; };
     for (const p of yardCars()) add(p.x, p.z, p.yaw, p.bay ? kind() % 3 : kind()); // vans are too long for a bay
@@ -207,33 +216,82 @@ export class Cars {
 
   speed(c: Car) { return c.vx * Math.sin(c.yaw) + c.vz * Math.cos(c.yaw); }
 
-  step(active: Car | null, d: Drive, dt: number, offroad: (x: number, z: number) => boolean) {
+  step(active: Car | null, d: Drive, dt: number, ground: Surface) {
     for (const c of this.list) {
-      if (c !== active && Math.abs(c.vx) + Math.abs(c.vz) < 0.02) continue;
+      if (c !== active && c.calm && Math.abs(c.vx) + Math.abs(c.vz) < 0.02) continue;
       const mine = c === active, s = Math.sin(c.yaw), k = Math.cos(c.yaw);
       let f = c.vx * s + c.vz * k, l = c.vx * k - c.vz * s;
-      const grass = offroad(c.x, c.z), wb = c.shape.axles[1] - c.shape.axles[0];
-      if (mine) {
-        const limit = grass ? 9 : c.type === 3 ? 27 : 36, th = d.throttle;
-        if (th * f < -0.1) f += Math.sign(th) * 11 * dt; // braking
-        else if (th > 0) f += 5.6 * Math.max(0, 1 - f / limit) * dt;
-        else if (th < 0) f -= 3.5 * Math.max(0, 1 + f / 8) * dt;
-        const maxSteer = 0.58 / (1 + Math.abs(f) * 0.075);
-        c.steer += (d.steer * maxSteer - c.steer) * Math.min(1, dt * 7);
-      }
-      const drag = 0.25 + Math.abs(f) * 0.012 + (grass ? 1.6 : 0) + (mine ? 0 : 5);
-      f -= Math.sign(f) * Math.min(Math.abs(f), drag * dt);
-      if (mine && d.handbrake) f -= Math.sign(f) * Math.min(Math.abs(f), 5.5 * dt);
-      l *= Math.exp(-(mine && d.handbrake ? 1.7 : grass ? 4.5 : 9) * dt);
-      const turn = (f / wb) * Math.tan(c.steer) * (mine && d.handbrake ? 1.5 : 1);
+      const was = f, grass = ground.grass(c.x, c.z), wb = c.shape.axles[1] - c.shape.axles[0], hand = mine && d.handbrake;
+      if (mine) f = this.drive(c, d, f, wb, grass, dt);
+      else { c.gas = c.brake = 0; f -= Math.sign(f) * Math.min(Math.abs(f), 5 * dt); }
+      if (hand) f -= Math.sign(f) * Math.min(Math.abs(f), 5.5 * dt);
+
+      // tyres pull the car back in line, but only as hard as they grip
+      const grip = (hand ? 3.2 : grass ? 5 : 8.8) * dt;
+      l -= Math.max(-grip, Math.min(grip, l * Math.min(1, 10 * dt)));
+      const turn = (f / wb) * Math.tan(c.steer) * (hand ? 1.45 : 1);
       c.yaw += turn * dt;
-      c.lean += (-turn * f * 0.006 - c.lean) * Math.min(1, dt * 6);
+      c.skid += (Math.min(1, Math.max(0, Math.abs(l) - 1.1) * 0.45 + (hand && Math.abs(f) > 2 ? 0.5 : 0)) - c.skid) * Math.min(1, dt * 12);
       c.vx = f * s + l * k; c.vz = f * k - l * s;
       c.x += c.vx * dt; c.z += c.vz * dt;
-      c.roll += (f * dt) / c.shape.wheel;
+      c.roll += hand ? 0 : (f * dt) / c.shape.wheel;
       this.collide(c);
+      c.push += ((f - was) / dt - c.push) * Math.min(1, dt * 14);
+      this.suspension(c, turn * f, ground, dt);
       c.dirty = true;
     }
+  }
+
+  /** Pedals, engine, gearbox and steering of the car being driven; returns the new forward speed. */
+  private drive(c: Car, d: Drive, f: number, wb: number, grass: boolean, dt: number) {
+    const v = Math.abs(f), th = d.throttle, ease = (x: number, to: number, up: number, down: number) => x + Math.max(-down * dt, Math.min(up * dt, to - x));
+    // S brakes first; reverse engages after a short stop, and the same the other way round
+    const braking = th !== 0 && th * f < -0.25;
+    if (braking) c.wait = 0.22; else c.wait = Math.max(0, c.wait - dt);
+    c.gas = ease(c.gas, braking || c.wait > 0 ? 0 : Math.abs(th), 2.6, 6);
+    c.brake = ease(c.brake, braking ? 1 : 0, 4.5, 9);
+
+    if (th < 0 && f < 0.3 && c.wait === 0) c.gear = -1; else if (c.gear < 0 && th > 0 && f > -0.3) c.gear = 1;
+    const ratio = RPM[Math.max(0, c.gear - 1)];
+    c.shift = Math.max(0, c.shift - dt);
+    if (c.gear > 0 && c.shift === 0) {
+      if (c.gear < RPM.length && v * ratio > 2300 + 3300 * c.gas) { c.gear++; c.shift = 0.28; }
+      else if (c.gear > 1 && v * RPM[c.gear - 2] < 1500 + 2900 * c.gas) { c.gear--; c.shift = 0.2; }
+    }
+    // the torque converter lets the engine rev above wheel speed when pulling away
+    const rev = Math.max(780 + c.gas * 1500 * Math.max(0, 1 - v / 7), v * RPM[Math.max(0, c.gear - 1)]);
+    c.rpm += (Math.min(6300, rev) - c.rpm) * Math.min(1, dt * 9);
+
+    const power = POWER[c.type] * (c.shift > 0 ? 0.45 : 1), pull = c.gas * Math.min(4.3, power / Math.max(3, v)) * (grass ? 0.6 : 1);
+    if (th >= 0 && c.gear > 0) f += pull * dt; else if (c.gear < 0) f -= pull * 0.7 * Math.max(0, 1 + f / 7) * dt;
+    const drag = 0.12 + (1 - c.gas) * Math.min(1, v / 2) * (0.35 + v * 0.02) + v * v * 0.00055 + (grass ? 1.1 + v * 0.12 : 0) + c.brake * (grass ? 5 : 8.4);
+    f -= Math.sign(f) * Math.min(Math.abs(f), drag * dt);
+
+    // wheels turn less at speed: never more than the tyres can hold
+    const lock = Math.min(0.6, Math.atan(((grass ? 4.2 : 7.4) * wb) / Math.max(1, v * v))), want = d.steer * lock;
+    const rate = (Math.abs(want) < Math.abs(c.steer) || want * c.steer < 0 ? 2.6 : 1.5) / (1 + v * 0.07);
+    c.steer = Math.max(-lock - 0.02, Math.min(lock + 0.02, ease(c.steer, want, rate, rate)));
+    return f;
+  }
+
+  /** Body on springs over four wheels that follow kerbs and bumps. */
+  private suspension(c: Car, side: number, ground: Surface, dt: number) {
+    const s = Math.sin(c.yaw), k = Math.cos(c.yaw), [rear, front] = c.shape.axles, w = c.shape.hw - 0.115;
+    let kick = 0;
+    [rear, front].forEach((a, i) => [-1, 1].forEach((o, j) => {
+      const n = i * 2 + j, to = ground.height(c.x + s * a + k * o * w, c.z + k * a - s * o * w), dh = (to - c.wheelY[n]) * Math.min(1, dt * 28);
+      c.wheelY[n] += dh; kick = Math.max(kick, Math.abs(dh / dt));
+    }));
+    const [bl, br, fl, fr] = c.wheelY, y = (bl + br + fl + fr) / 4;
+    const dive = -c.push * 0.0052 - (fl + fr - bl - br) / 2 / (front - rear), lean = -side * 0.0068 + (br + fr - bl - fl) / 2 / (2 * w);
+    const spring = (x: number, v: number, to: number, w0: number, damp: number) => v + ((to - x) * w0 * w0 - 2 * damp * w0 * v) * dt;
+    c.vy = spring(c.y, c.vy, y, 13, 0.42); c.y += c.vy * dt;
+    c.vdive = spring(c.dive, c.vdive, dive, 9.5, 0.4); c.dive += c.vdive * dt;
+    c.vlean = spring(c.lean, c.vlean, lean, 9, 0.45); c.lean += c.vlean * dt;
+    // sharp knocks, once per wheel strike
+    c.rest = Math.max(0, c.rest - dt);
+    if (kick > 0.6 && c.rest === 0) { c.jolt = Math.min(1.4, kick * 0.35 * Math.min(1, 0.25 + Math.hypot(c.vx, c.vz) / 9)); c.rest = 0.09; }
+    c.calm = Math.abs(c.vy) + Math.abs(c.vdive) + Math.abs(c.vlean) + Math.abs(c.dive - dive) + Math.abs(c.lean - lean) + Math.abs(c.push) * 0.01 < 0.003;
   }
 
   private collide(c: Car) {
@@ -243,6 +301,7 @@ export class Cars {
       const bump = (nx: number, nz: number, px: number, pz: number, share: number) => {
         c.x += px * share; c.z += pz * share;
         const vn = c.vx * nx + c.vz * nz;
+        c.hit = Math.max(c.hit, -vn);
         if (vn < 0) { c.vx -= vn * 1.2 * nx * share; c.vz -= vn * 1.2 * nz * share; }
         c.yaw += (k * nx - s * nz) * Math.min(0.02, Math.hypot(px, pz) * 0.12);
         return vn;
@@ -271,11 +330,11 @@ export class Cars {
     for (const c of this.list) {
       if (!c.dirty) continue;
       c.dirty = false; any = true;
-      c.frame.compose(this.p.set(c.x, 0, c.z), this.q.setFromEuler(this.e.set(0, c.yaw, c.lean)), this.sc.set(1, 1, 1));
+      c.frame.compose(this.p.set(c.x, c.y, c.z), this.q.setFromEuler(this.e.set(c.dive, c.yaw, c.lean)), this.sc.set(1, 1, 1));
       this.m.compose(this.p.set(c.x, 0, c.z), this.q.setFromEuler(this.e.set(0, c.yaw, 0)), this.sc);
       c.shape.axles.forEach((a, k) => [-1, 1].forEach((s, j) => {
         const r = c.shape.wheel;
-        c.wheels[k * 2 + j].compose(this.p.set(s * (c.shape.hw - 0.115), r, a), this.q.setFromEuler(this.e.set(c.roll, k ? c.steer : 0, 0)), this.sc.set(r * 0.98, r, r)).premultiply(this.m);
+        c.wheels[k * 2 + j].compose(this.p.set(s * (c.shape.hw - 0.115), r + c.wheelY[k * 2 + j], a), this.q.setFromEuler(this.e.set(c.roll, k ? c.steer : 0, 0)), this.sc.set(r * 0.98, r, r)).premultiply(this.m);
       }));
     }
     if (!any) return;

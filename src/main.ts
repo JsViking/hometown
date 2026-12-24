@@ -12,6 +12,8 @@ import { buildProps } from './props';
 import { Foliage, SKYLIGHT, SUN_DIR } from './foliage';
 import { Cars, type Car } from './cars';
 import { Player } from './player';
+import { Sound } from './sound';
+import { buildBumps, surface } from './surface';
 import { Hud } from './hud';
 import { LAYER, View } from './view';
 import { PLAY } from './map';
@@ -66,6 +68,8 @@ async function boot() {
   buildBuildings(scene, col); buildProps(scene, col);
   hud.progress('Сажаю деревья…'); await tick();
   const foliage = new Foliage(scene, ground, col);
+  buildBumps(scene);
+  const under = surface(ground), sound = new Sound();
   const cars = new Cars(scene, col, { x: -17.4, z: -0.6, yaw: 0.309 }, (x, z) => ground.sample(x, z, 0) > 128 && ground.sample(x, z, 1) < 128);
   const player = new Player();
 
@@ -151,8 +155,9 @@ async function boot() {
       if (e.code === 'KeyE') enter();
       if (e.code === 'KeyV' && driving) first = !first;
       if (e.code === 'KeyM') hud.toggleMap();
+      if (e.code === 'KeyN') hud.toast(sound.toggle() ? 'Звук выключен' : 'Звук включён');
       if (e.code === 'KeyQ') { setQuality((quality + 1) % 3); hud.toast(`Графика: ${['быстрая', 'обычная', 'высокая'][quality]}`); }
-      if (e.code === 'KeyR' && driving) { driving.vx = driving.vz = 0; const h = col.resolve(driving.x, driving.z, 1.6); driving.x = h.x; driving.z = h.z; driving.dirty = true; }
+      if (e.code === 'KeyR' && driving) { driving.vx = driving.vz = driving.gas = 0; const h = col.resolve(driving.x, driving.z, 1.6); driving.x = h.x; driving.z = h.z; driving.dirty = true; }
     }
     keys.add(e.code);
   });
@@ -171,18 +176,17 @@ async function boot() {
   });
   addEventListener('wheel', (e) => { dist = Math.max(2.2, Math.min(11, dist * (1 + e.deltaY * 0.001))); }, { passive: true });
   let settle = 0;
-  const start = () => { playing = true; settle = performance.now() + 2500; hud.start(); lock(); };
+  const start = () => { playing = true; settle = performance.now() + 2500; hud.start(); sound.start(); lock(); };
 
   // ---- simulation
   const axis = (a: string[], b: string[]) => (a.some((k) => keys.has(k)) ? 1 : 0) - (b.some((k) => keys.has(k)) ? 1 : 0);
   const eye = new THREE.Vector3(), target = new THREE.Vector3();
-  const offroad = (x: number, z: number) => ground.sample(x, z, 0) < 90 && ground.sample(x, z, 1) < 90;
   const clampPlay = (o: { x: number; z: number }) => { o.x = Math.max(PLAY.x0, Math.min(PLAY.x1, o.x)); o.z = Math.max(PLAY.z0, Math.min(PLAY.z1, o.z)); };
-  let shownDist = dist, lift = 0;
+  let shownDist = dist, lift = 0, lag = 0, shake = 0;
   const step = (dt: number) => {
     const fwd = axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']), side = axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']);
-    if (driving) { cars.step(driving, { throttle: fwd, steer: side, handbrake: keys.has('Space') }, dt, offroad); clampPlay(driving); return; }
-    cars.step(null, { throttle: 0, steer: 0, handbrake: false }, dt, offroad);
+    if (driving) { cars.step(driving, { throttle: fwd, steer: side, handbrake: keys.has('Space') }, dt, under); clampPlay(driving); return; }
+    cars.step(null, { throttle: 0, steer: 0, handbrake: false }, dt, under);
     // the camera sits at +look.yaw from the player, so forward points the other way
     const s = -Math.sin(look.yaw), c = -Math.cos(look.yaw), l = Math.hypot(fwd, side) || 1;
     player.step((s * fwd + c * side) / l, (c * fwd - s * side) / l, keys.has('ShiftLeft') || keys.has('ShiftRight'), keys.has('Space'), dt, col, cars);
@@ -199,11 +203,16 @@ async function boot() {
       }
       if (first) {
         const s = Math.sin(c.yaw), k = Math.cos(c.yaw), h = c.shape.stations[3][4] - 0.2;
-        eye.set(c.x + s * 1.25, h + 0.05, c.z + k * 1.25);
-        target.set(eye.x - Math.sin(look.yaw), eye.y - Math.sin(look.pitch - 0.14), eye.z - Math.cos(look.yaw));
-        camera.position.copy(eye); camera.lookAt(target); return;
+        // the driver's head moves with the body
+        eye.set(c.x + s * 1.25, h + 0.05 + c.y - c.dive * 1.25, c.z + k * 1.25);
+        const ahead = -Math.cos(look.yaw - c.yaw);
+        target.set(eye.x - Math.sin(look.yaw), eye.y - Math.sin(look.pitch - 0.14 + c.dive * ahead * 0.7), eye.z - Math.cos(look.yaw));
+        camera.position.copy(eye); camera.lookAt(target); camera.rotateZ(c.lean * ahead * 0.6); return;
       }
-      target.set(c.x, 1.35, c.z); want = dist + 2.6 + Math.abs(v) * 0.045;
+      // the camera falls behind under power and catches up under braking
+      lag += (c.push * 0.085 - lag) * Math.min(1, dt * 3.5);
+      shake = Math.max(shake * Math.exp(-dt * 9), Math.min(1, c.jolt * 0.35 + Math.max(0, c.hit - 0.7) * 0.16));
+      target.set(c.x, 1.35 + c.y * 0.4 + Math.sin(performance.now() * 0.055) * shake * 0.05, c.z); want = dist + 2.6 + Math.abs(v) * 0.045 + lag;
       camera.fov = 62 + Math.min(12, Math.abs(v) * 0.4); camera.updateProjectionMatrix();
     } else {
       if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); }
@@ -232,7 +241,11 @@ async function boot() {
   const frame = (dt: number) => {
     acc = Math.min(acc + dt, 0.1);
     while (acc >= 1 / 120) { step(1 / 120); acc -= 1 / 120; }
-    view(dt); draw();
+    view(dt);
+    const c = driving;
+    if (playing) sound.update(c, c ? cars.speed(c) : 0, !!c && under.grass(c.x, c.z), first, keys.has('KeyH'));
+    for (const q of cars.list) q.jolt = q.hit = 0; // heard and seen once
+    draw();
   };
   const draw = () => {
     const moved = visible.update(camera);
@@ -271,7 +284,7 @@ async function boot() {
   hud.ready(start, isGPU);
   if (import.meta.env.DEV) {
     const { attachDev } = await import('./dev');
-    attachDev({ SKYLIGHT, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
+    attachDev({ SKYLIGHT, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
       get driving() { return driving; }, get fps() { return fps; }, get res() { return res; }, set dist(v: number) { dist = v; },
       renderFrom(p: [number, number, number], t: [number, number, number]) { camera.position.set(...p); camera.lookAt(...t); draw(); } });
   }
