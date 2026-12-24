@@ -3,10 +3,8 @@ import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeomet
 import { town, inPlay, along, isCarRoad, lineDist, segDist, rng } from './map';
 import { box, cyl, merge, paint, painted } from './util';
 import type { Collision } from './collision';
-
-/** One cross-section of the body: position along the car, floor, half width, belt line, roof line, roof half width. */
-type Station = [z: number, low: number, hw: number, belt: number, roof: number, rw: number];
-interface Shape { name: string; stations: Station[]; glassFrom: number; glassTo: number; pillars: number[]; wheel: number; axles: [number, number]; half: number; hw: number }
+import { ARCH, section, smooth, type Shape, type Station } from './carbody';
+import { XTRAIL, xtrailGeo } from './xtrail';
 
 const SEDAN: Shape = {
   name: 'седан', half: 2.25, hw: 0.88, wheel: 0.32, axles: [-1.32, 1.38], glassFrom: -0.95, glassTo: 0.42, pillars: [-0.25],
@@ -24,39 +22,8 @@ const VAN: Shape = {
   name: 'фургон', half: 2.75, hw: 1.0, wheel: 0.36, axles: [-1.75, 1.75], glassFrom: 0.75, glassTo: 1.55, pillars: [],
   stations: [[-2.75, 0.45, 0.95, 1.2, 2.3, 0.84], [-2.7, 0.35, 1.0, 1.22, 2.42, 0.88], [0.75, 0.32, 1.0, 1.22, 2.42, 0.88], [1.55, 0.32, 1.0, 1.16, 2.2, 0.82], [2.15, 0.34, 0.99, 1.08, 1.14, 0.86], [2.62, 0.4, 0.94, 0.9, 0.95, 0.78], [2.75, 0.52, 0.84, 0.74, 0.76, 0.68]],
 };
-const SHAPES = [SEDAN, HATCH, SUV, VAN];
-
-/** Body outline from sill to roof centre, right half. Quads between points 5-6 are side glass, 8-10 the screens. */
-function section(sh: Shape, s: Station) {
-  const [z, low, hw, belt, roof, rw] = s, h = belt - low;
-  let arch = 0;
-  for (const a of sh.axles) {
-    const R = sh.wheel + ARCH, d = Math.abs(z - a);
-    if (d <= R) arch = Math.max(arch, sh.wheel + Math.sqrt(Math.max(0, R * R - d * d)));
-  }
-  const bx = hw * 0.955, ex = rw, ey = roof - 0.05, mix = (t: number): [number, number] => [bx + (ex - bx) * t, belt + (ey - belt) * t];
-  const half: [number, number][] = [[hw * 0.86, low], [hw * 0.975, low + 0.05], [hw * 0.995, low + h * 0.36], [hw, low + h * 0.7], [bx, belt], mix(0.08), mix(0.9), [ex, ey], [rw * 0.93, roof - 0.014], [rw * 0.55, roof + 0.012], [0, roof + 0.025]];
-  for (let i = 0; i < 4; i++) half[i][1] = Math.max(half[i][1], arch);
-  return [...half, ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y] as [number, number])].map(([x, y]) => [x, y, z]);
-}
-const ARCH = 0.055;
-
-/** Monotone cubic through the hand-placed stations: smooth curves without bulges. */
-function smooth(st: Station[]) {
-  const n = st.length, slope = (i: number, k: number) => (st[i + 1][k] - st[i][k]) / (st[i + 1][0] - st[i][0]);
-  const tan = st.map((_, i) => st[0].map((__, k) => {
-    if (i === 0) return slope(0, k);
-    if (i === n - 1) return slope(n - 2, k);
-    const a = slope(i - 1, k), b = slope(i, k);
-    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
-  }));
-  return (z: number): Station => {
-    let i = 0;
-    while (i < n - 2 && st[i + 1][0] < z) i++;
-    const h = st[i + 1][0] - st[i][0], t = Math.max(0, Math.min(1, (z - st[i][0]) / h)), t2 = t * t, t3 = t2 * t;
-    return st[i].map((v, k) => (k === 0 ? z : (2 * t3 - 3 * t2 + 1) * v + (t3 - 2 * t2 + t) * h * tan[i][k] + (3 * t2 - 2 * t3) * st[i + 1][k] + (t3 - t2) * h * tan[i + 1][k])) as Station;
-  };
-}
+/** The last type is the player's own car and is never parked around the district. */
+const SHAPES = [SEDAN, HATCH, SUV, VAN, XTRAIL];
 
 function carGeo(sh: Shape, fine: boolean) {
   const src = [...sh.stations].sort((a, b) => a[0] - b[0]).map((q) => [...q] as Station);
@@ -166,16 +133,17 @@ export class Cars {
     const trimMat = painted(); trimMat.roughness = 0.35; trimMat.side = THREE.DoubleSide;
     for (const [m, k] of [[paintMat, 0.3], [glassMat, 0.6]] as const) { m.envMap = scene.environment; m.envMapIntensity = k; }
     const r = rng(21);
-    for (const c of this.list) c.color.setHex(c === this.list[0] ? 0x1f4f94 : c.type === 3 ? 0xeeeeec : COLORS[(r() * COLORS.length) | 0]);
+    for (const c of this.list) c.color.setHex(c === this.list[0] ? 0x858b90 : c.type === 3 ? 0xeeeeec : COLORS[(r() * COLORS.length) | 0]);
     const add = (g: THREE.BufferGeometry, m: THREE.Material, n: number, cast: boolean) => {
       const mesh = new THREE.InstancedMesh(g, m, Math.max(1, n));
       mesh.castShadow = cast; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0;
       scene.add(mesh);
       return mesh;
     };
+    let own: ReturnType<typeof xtrailGeo> | undefined;
     for (const lod of [0, 1]) {
       SHAPES.forEach((s, t) => {
-        const g = carGeo(s, lod === 0), n = this.list.filter((c) => c.type === t).length, body = add(g.body, paintMat, n, true);
+        const g = s === XTRAIL ? (own ??= xtrailGeo()) : carGeo(s, lod === 0), n = this.list.filter((c) => c.type === t).length, body = add(g.body, paintMat, n, true);
         body.setColorAt(0, new THREE.Color());
         this.parts[lod].push({ body, glass: add(g.glass, glassMat, n, true), trim: add(g.trim, trimMat, n, lod === 0) });
       });
@@ -186,7 +154,7 @@ export class Cars {
   private park(spawn: { x: number; z: number; yaw: number }) {
     const r = rng(77);
     const add = (x: number, z: number, yaw: number, type: number) => this.list.push({ shape: SHAPES[type], type, x, z, yaw, vx: 0, vz: 0, steer: 0, roll: 0, lean: 0, dirty: true, color: new THREE.Color(), frame: new THREE.Matrix4(), wheels: [0, 1, 2, 3].map(() => new THREE.Matrix4()) });
-    add(spawn.x, spawn.z, spawn.yaw, 0);
+    add(spawn.x, spawn.z, spawn.yaw, SHAPES.indexOf(XTRAIL));
     for (const road of town.roads) {
       if (road.kind !== 'service') continue;
       const side = r() < 0.5 ? 1 : -1;
