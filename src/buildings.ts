@@ -1,0 +1,275 @@
+import * as THREE from 'three/webgpu';
+import { town, inPlay, centroid, rng, type Building, type P2 } from './map';
+import { T, noiseTexture, box, merge, place, painted, instanced, sign } from './util';
+import type { Collision } from './collision';
+
+/** How one bay (a vertical strip of wall) looks. */
+const PLAIN = 0, TILED = 1, STAIR = 2, SMOOTH = 3;
+
+interface Style {
+  fh: number; bay: number; plinth: number; top: number;
+  base: number; accent: number; plinthColor: number;
+  win: [number, number]; loggia: number; seams: number;
+  /** Letters repeat along the facade: W window, A window in an accent panel, L loggia, S stairwell, _ blank. */
+  street: string; yard: string; end: string;
+}
+const S = (s: Partial<Style>): Style => ({
+  fh: 2.8, bay: 3.3, plinth: 0.9, top: 0.9, base: 0xe6e5e0, accent: 0xe0b23a, plinthColor: 0x6f6e6c,
+  win: [1.5, 1.45], loggia: 0xd9d9d6, seams: 1, street: 'W', yard: 'W', end: '_W_', ...s,
+});
+const STYLES: Record<string, Style> = {
+  white: S({ yard: 'WWWSWWW', street: 'LWWLWWL', accent: 0xe3ab2c }),
+  blue: S({ base: 0xd3d4d0, accent: 0x5b93b5, loggia: 0xb9b2a2, street: 'LAAAL', yard: 'LAASAAL', end: '____', win: [1.45, 1.45], plinth: 1.1 }),
+  tower: S({ base: 0xc9ccca, accent: 0xa8adae, loggia: 0xb8b2a6, street: 'LWWL', yard: 'LWWL', end: 'W_LW', top: 1.6 }),
+  brickYellow: S({ base: 0xd9b777, accent: 0xe0c48e, fh: 3.2, bay: 3, seams: 0, win: [1.3, 1.75], plinth: 0.8, top: 0.5, end: 'W' }),
+  school: S({ base: 0xe4e6e6, accent: 0x5f95c6, fh: 3.4, bay: 3.6, win: [2.7, 1.9], street: 'WAAW', yard: 'WAAW', end: 'WA', plinth: 0.6 }),
+  kinder: S({ base: 0xd9a821, accent: 0xb3b2bd, fh: 3.2, bay: 3.4, win: [2.2, 1.7], street: 'WWAW', yard: 'WWAW', end: 'AW', plinth: 0.5 }),
+  market: S({ base: 0xe7e7e4, fh: 4.6, bay: 5, win: [3.6, 2.2], seams: 0, plinth: 0.4, top: 1, street: 'W_', yard: '_', end: 'W_' }),
+  retail: S({ base: 0x5c4438, fh: 3.2, bay: 3.4, win: [2.7, 1.9], seams: 0, plinth: 0.3, top: 0.4, street: 'W', yard: 'W_', end: 'W' }),
+  cottage: S({ base: 0xc9b797, fh: 2.9, bay: 3.4, win: [1.2, 1.35], seams: 0, plinth: 0.5, top: 0, street: 'W', yard: 'W', end: 'W' }),
+  industrial: S({ base: 0xa9acad, fh: 3.6, bay: 6, win: [4.2, 1.2], street: 'W', yard: 'W_', end: '_W', plinth: 0.5 }),
+  service: S({ base: 0xd8d8d4, accent: 0x3c6aa0, fh: 2.9, bay: 4, seams: 0, plinth: 0.3, top: 0.2, street: '_', yard: '_', end: '_', win: [1, 1] }),
+  veranda: S({ base: 0xb98a4a, fh: 2.5, bay: 3, seams: 0, plinth: 0.3, top: 0.1, street: '_', yard: '_', end: '_' }),
+};
+
+export const heightOf = (b: Building) => { const s = STYLES[b.style]; return s.plinth + b.levels * s.fh + s.top; };
+
+function wallMaterial() {
+  const { attribute, texture, mix, smoothstep, fract, abs, step, vec2, vec3, float, min, positionWorld } = T;
+  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.88 });
+  // face: metres from the bay's left edge, height, bay width, kind; grid: floor height, plinth, seams, far windows
+  const face = attribute('face', 'vec4'), grid = attribute('grid', 'vec4');
+  const base = attribute('base', 'vec3'), accent = attribute('accent', 'vec3'), plinthC = attribute('plinthC', 'vec3');
+  const u = face.x, y = face.y, w = face.z, kind = face.w;
+  const f = y.sub(grid.y).div(grid.x), cell = fract(f), s = u.div(w);
+  const n = texture(noiseTexture(), vec2(positionWorld.x.add(positionWorld.z), y).mul(0.045));
+  const streak = texture(noiseTexture(), vec2(positionWorld.x.add(positionWorld.z).mul(0.16), y.mul(0.012)));
+  const edge = min(min(s, s.oneMinus()).mul(w), min(cell, cell.oneMinus()).mul(grid.x));
+  const seam = smoothstep(0.012, 0.035, edge);
+  const inCell = smoothstep(0.1, 0.13, edge);
+  const tiles = fract(vec2(u.div(0.3), y.div(0.3))), tj = min(min(tiles.x, tiles.y), min(tiles.x.oneMinus(), tiles.y.oneMinus()));
+  const tiled = mix(accent.mul(1.35), accent, smoothstep(0.02, 0.1, tj)).mul(n.g.mul(0.3).add(0.85));
+  // stairwell: accent field with light vertical ribs and a cross rib on every floor
+  const rib = smoothstep(0.42, 0.45, abs(fract(s.mul(3)).sub(0.5))).max(smoothstep(0.455, 0.47, abs(cell.sub(0.5))));
+  const stair = mix(accent, vec3(0.8), rib);
+  const is = (k: number) => step(abs(kind.sub(k)), 0.5);
+  const above = smoothstep(0, 0.01, f);
+  let c = base.mul(n.r.mul(0.12).add(0.94));
+  c = mix(c, tiled, is(TILED).mul(inCell).mul(above));
+  c = mix(c, stair, is(STAIR).mul(step(1, f)));
+  c = c.mul(mix(float(1), seam.mul(0.38).add(0.62), grid.z.mul(is(STAIR).oneMinus())));
+  c = c.mul(streak.b.mul(0.2).add(0.88));
+  // painted windows for buildings in the distance
+  const wx = smoothstep(0.24, 0.22, abs(s.sub(0.5))), wy = smoothstep(0.27, 0.25, abs(cell.sub(0.55)));
+  const farWin = wx.mul(wy).mul(grid.w).mul(above);
+  c = mix(c, vec3(0.1, 0.13, 0.17), farWin);
+  mat.colorNode = mix(plinthC.mul(n.a.mul(0.3).add(0.8)), c, step(grid.y, y));
+  mat.roughnessNode = mix(float(0.9), float(0.25), farWin);
+  return mat;
+}
+
+function glassMaterial() {
+  const { mix, step, vec3, hash, instanceIndex, float, positionGeometry, fract, smoothstep, abs, texture, positionWorld } = T;
+  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.06, metalness: 0.55 });
+  const h = hash(instanceIndex), h2 = hash(instanceIndex.add(911));
+  // some windows have curtains or blinds behind the pane
+  const curtain = step(0.52, h).mul(step(0.18, abs(positionGeometry.x).add(h2.mul(0.35))));
+  const folds = texture(noiseTexture(), positionWorld.xz.mul(1.7)).r.mul(0.35).add(0.7);
+  const cloth = mix(vec3(0.62, 0.6, 0.55), vec3(0.42, 0.45, 0.5), h2).mul(folds);
+  mat.colorNode = mix(vec3(0.3, 0.36, 0.42).mul(h2.mul(0.5).add(0.6)), cloth, curtain.mul(0.75));
+  mat.metalnessNode = mix(float(0.65), float(0.12), curtain);
+  return mat;
+}
+
+const FRAME = 0xf0f0ee;
+function windowGeo(w: number, h: number) {
+  const t = 0.07, d = 0.07, parts = [
+    box(w, t, d, 0, h / 2, 0.02, FRAME), box(w, t, d, 0, -h / 2, 0.02, FRAME),
+    box(t, h, d, -w / 2, 0, 0.02, FRAME), box(t, h, d, w / 2, 0, 0.02, FRAME),
+    box(w + 0.16, 0.035, 0.2, 0, -h / 2 - 0.05, 0.07, 0xb9bcbe),
+  ];
+  const cuts = w > 2.4 ? [-w / 6, w / 6] : w > 1.1 ? [w * 0.12] : [];
+  for (const x of cuts) parts.push(box(0.06, h, d, x, 0, 0.02, FRAME));
+  return { solid: merge(parts), glass: new THREE.PlaneGeometry(w, h).translate(0, 0, 0.022) };
+}
+function loggiaGeo(w: number, fh: number) {
+  const d = 1.1, sill = 1.05, W = w - 0.12, solid = [
+    box(w, 0.16, d + 0.06, 0, 0.08, d / 2, 0xb4b3ae), // slab
+    box(W, sill - 0.16, 0.08, 0, sill / 2 + 0.08, d, 0xffffff), // parapet, tinted per building
+    box(0.1, fh, d, -w / 2 + 0.05, fh / 2, d / 2, 0xffffff), box(0.1, fh, d, w / 2 - 0.05, fh / 2, d / 2, 0xffffff),
+    box(W, 0.06, 0.08, 0, sill, d, FRAME), box(W, 0.08, 0.08, 0, fh - 0.04, d, FRAME),
+  ];
+  for (let i = 0; i <= 3; i++) solid.push(box(0.06, fh - sill, 0.07, -W / 2 + (W * i) / 3, (fh + sill) / 2, d, FRAME));
+  return { solid: merge(solid), glass: new THREE.PlaneGeometry(W, fh - sill).translate(0, (fh + sill) / 2, d) };
+}
+function porchGeo(accent: number) {
+  // canopy, side walls, door block and steps in front of a stairwell
+  const g = [box(5.4, 0.28, 2.9, 0, 3.05, 1.35, 0xa7abae), box(5.6, 0.1, 3.1, 0, 3.23, 1.35, 0x85898c), box(0.25, 2.9, 2.2, 2.45, 1.45, 1.1, accent),
+    box(1.5, 2.9, 0.3, -1.9, 1.45, 0.2, accent), box(1.15, 2.2, 0.12, -0.35, 1.5, 0.22, 0x3f4447), box(0.08, 0.5, 0.06, 0.1, 1.5, 0.32, 0xc9ccce),
+    box(1.9, 2.6, 0.1, 1.35, 1.6, 0.2, 0x55595c), box(5.4, 0.4, 2.6, 0, 0.2, 1.3, 0x8b8a86), box(5.4, 0.2, 0.4, 0, 0.1, 2.8, 0x96958f),
+    box(0.09, 2.9, 0.09, -2.5, 1.7, 2.5, 0xe4e4e2)];
+  return merge(g);
+}
+function benchGeo() {
+  return merge([box(1.8, 0.06, 0.45, 0, 0.45, 0, 0x9c8a3c), box(1.8, 0.4, 0.06, 0, 0.78, -0.24, 0x9c8a3c), box(0.08, 0.45, 0.45, -0.75, 0.22, 0, 0x2f5c45), box(0.08, 0.45, 0.45, 0.75, 0.22, 0, 0x2f5c45),
+    box(0.4, 0.7, 0.4, 1.7, 0.35, 0, 0x1f5a48)]);
+}
+
+/** Drops points that lie on a straight line, so a facade split into sections becomes one wall. */
+function simplify(ring: P2[]) {
+  return ring.filter((p, i) => {
+    const a = ring[(i + ring.length - 1) % ring.length], b = ring[(i + 1) % ring.length];
+    const ux = p[0] - a[0], uz = p[1] - a[1], vx = b[0] - p[0], vz = b[1] - p[1];
+    return Math.abs(ux * vz - uz * vx) > 0.04 * Math.hypot(ux, uz) * Math.hypot(vx, vz);
+  });
+}
+
+function hipRoof(b: Building, y: number, color: number, over = 0.5) {
+  const ring = simplify(b.outer);
+  let best = 0, ang = 0;
+  ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > best) { best = l; ang = Math.atan2(q[1] - p[1], q[0] - p[0]); } });
+  const c = Math.cos(ang), s = Math.sin(ang);
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const [x, z] of ring) { const u = x * c + z * s, v = -x * s + z * c; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  u0 -= over; u1 += over; v0 -= over; v1 += over;
+  const half = Math.min(u1 - u0, v1 - v0) / 2, h = half * 0.55, vm = (v0 + v1) / 2, inset = Math.min(half, (u1 - u0) / 2 - 0.2);
+  const P = (u: number, v: number, yy: number) => [u * c - v * s, yy, u * s + v * c];
+  const A = P(u0, v0, y), B = P(u1, v0, y), C = P(u1, v1, y), D = P(u0, v1, y), R0 = P(u0 + inset, vm, y + h), R1 = P(u1 - inset, vm, y + h);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([A, R1, B, A, R0, R1, C, R0, D, C, R1, R0, B, R1, C, D, R0, A, A, B, C, A, C, D].flat(), 3));
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, new THREE.MeshStandardNodeMaterial({ color, roughness: 0.8, side: THREE.DoubleSide }));
+}
+
+export function buildBuildings(scene: THREE.Scene, col: Collision) {
+  const wallMat = wallMaterial(), glassMat = glassMaterial(), solidMat = painted();
+  const roofMat = new THREE.MeshStandardNodeMaterial({ color: 0x4a4a4c, roughness: 0.95 });
+  const winCache = new Map<string, ReturnType<typeof windowGeo>>();
+  const attrs = { position: [] as number[], normal: [] as number[], face: [] as number[], grid: [] as number[], base: [] as number[], accent: [] as number[], plinthC: [] as number[] };
+  const farAttrs = structuredClone(attrs);
+  const porch = porchGeo(0xe3ab2c), porchBlue = porchGeo(0x9aa6ad), porches: THREE.Matrix4[] = [], porchesBlue: THREE.Matrix4[] = [], benches: THREE.Matrix4[] = [];
+  const C = new THREE.Color();
+
+  for (const b of town.buildings) {
+    const st = STYLES[b.style], [cx, cz] = centroid(b.outer), near = inPlay(cx, cz, 40), H = heightOf(b), rand = rng(b.id);
+    const out = near ? attrs : farAttrs;
+    let baseHex = st.base, accentHex = st.accent;
+    if (b.style === 'cottage') baseHex = [0xc9b797, 0xb06a4a, 0xd9d3c2, 0x8a6b4f, 0xa9b3a0, 0xe0c890][(rand() * 6) | 0];
+    if (b.style === 'service') baseHex = [0xdcdcd8, 0xc3c7c9, 0x9fb1c4, 0xd5cbb6][(rand() * 4) | 0];
+    if (b.num === '2Б') baseHex = 0x1f6b4d;
+    if (b.num === '10 к2') { baseHex = 0xd9d6cc; accentHex = 0x86a9c4; }
+    const base = C.setHex(baseHex).toArray(), accent = C.setHex(accentHex).toArray(), plinthC = C.setHex(st.plinthColor).toArray();
+    const wins = new Map<string, THREE.Matrix4[]>(), logs = new Map<string, THREE.Matrix4[]>();
+    const put = (m: Map<string, THREE.Matrix4[]>, k: string, x: THREE.Matrix4) => (m.get(k) ?? m.set(k, []).get(k)!).push(x);
+
+    const rings = [simplify(b.outer), ...b.holes.map(simplify)];
+    if (inPlay(cx, cz, 120)) rings.forEach((r) => col.ring(r, H));
+    let labelled = 0;
+    rings.forEach((ring, ri) => ring.forEach((p, i) => {
+      const q = ring[(i + 1) % ring.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (L < 0.05) return;
+      const dx = (q[0] - p[0]) / L, dz = (q[1] - p[1]) / L, nx = dz, nz = -dx, yaw = Math.atan2(nx, nz);
+      const long = L > 20;
+      // the yard side of 2 к2 looks west; elsewhere it looks towards the block's middle
+      const yard = b.num === '2 к2' ? nx < 0 : (-120 - (p[0] + q[0]) / 2) * nx + (-20 - (p[1] + q[1]) / 2) * nz > 0;
+      const pat = !long && (b.style === 'white' || b.style === 'blue' || b.style === 'tower') ? st.end : yard ? st.yard : st.street;
+      let n = Math.max(1, Math.round(L / st.bay));
+      if (long && pat.length > 4) n = Math.max(1, Math.round(n / pat.length)) * pat.length;
+      if (L < 1.6) n = 1;
+      const w = L / n;
+      for (let k = 0; k < n; k++) {
+        const ch = L < 1.6 ? '_' : pat[k % pat.length];
+        const kind = ch === 'A' ? TILED : ch === 'S' ? STAIR : st.seams ? PLAIN : SMOOTH;
+        const x0 = p[0] + dx * w * k, z0 = p[1] + dz * w * k, x1 = x0 + dx * w, z1 = z0 + dz * w;
+        for (const [X, Y, Z, U] of [[x0, 0, z0, 0], [x0, H, z0, 0], [x1, H, z1, w], [x0, 0, z0, 0], [x1, H, z1, w], [x1, 0, z1, w]]) {
+          out.position.push(X, Y, Z); out.normal.push(nx, 0, nz); out.face.push(U, Y, w, kind);
+          out.grid.push(st.fh, st.plinth, st.seams, !near && ch !== '_' ? 1 : 0);
+          out.base.push(...base); out.accent.push(...accent); out.plinthC.push(...plinthC);
+        }
+        if (!near || ch === '_') continue;
+        const mx = x0 + (dx * w) / 2, mz = z0 + (dz * w) / 2;
+        for (let f = 0; f < b.levels; f++) {
+          const y = st.plinth + f * st.fh;
+          if (ch === 'L') { put(logs, w.toFixed(2), place(mx, y, mz, yaw)); continue; }
+          if (ch === 'S') {
+            if (f === 0) continue;
+            for (const o of [-1, 1]) put(wins, '0.75x0.9', place(mx + dx * o * w * 0.17 + nx * 0.02, y + st.fh * 0.5, mz + dz * o * w * 0.17 + nz * 0.02, yaw));
+            continue;
+          }
+          const ww = Math.min(st.win[0], w - 0.7);
+          if (ww < 0.5) continue;
+          put(wins, `${ww.toFixed(1)}x${st.win[1]}`, place(mx + nx * 0.02, y + st.fh * 0.55, mz + nz * 0.02, yaw));
+        }
+        if (ch === 'S') {
+          (b.style === 'white' ? porches : porchesBlue).push(place(mx, 0, mz, yaw));
+          benches.push(place(mx - dx * 4.6 + nx * 2.6, 0, mz - dz * 4.6 + nz * 2.6, yaw));
+          col.box(mx + dx * 2.45 + nx * 1.1, mz + dz * 2.45 + nz * 1.1, 0.15, 1.1, yaw, 3);
+          col.box(mx - dx * 4.6 + nx * 2.6, mz - dz * 4.6 + nz * 2.6, 0.9, 0.3, yaw, 0.9);
+        }
+      }
+      // house number plates near the corners
+      if (near && ri === 0 && b.num && L > 12 && labelled < 4) {
+        labelled++;
+        const plate = sign(`Псковская ул., ${b.num}`, 2.6, 0.5, '#14408c', '#ffffff');
+        plate.position.set(p[0] + dx * 1.7 + nx * 0.06, Math.min(3.6, H - 0.7), p[1] + dz * 1.7 + nz * 0.06);
+        plate.rotation.y = yaw;
+        scene.add(plate);
+      }
+      if (b.style === 'market' && L > 15) {
+        const s = sign('', L - 0.4, 0.95, '#d3121b', '#ffffff');
+        s.position.set((p[0] + q[0]) / 2 + nx * 0.12, H - 0.65, (p[1] + q[1]) / 2 + nz * 0.12);
+        s.rotation.y = yaw;
+        const logo = sign('МАГНИТ', 7, 1.5, '#d3121b', '#ffffff');
+        logo.position.set(s.position.x + nx * 0.08, H - 0.3, s.position.z + nz * 0.08);
+        logo.rotation.y = yaw;
+        scene.add(s, logo);
+      }
+      if (b.num === '2А' && L > 9) {
+        const s = sign('ПЕКАРНЯ', 5, 0.7, '#3b2a22', '#f2dfb8');
+        s.position.set((p[0] + q[0]) / 2 + nx * 0.1, 3.2, (p[1] + q[1]) / 2 + nz * 0.1);
+        s.rotation.y = yaw;
+        scene.add(s);
+      }
+    }));
+
+    for (const [k, ms] of wins) {
+      if (!winCache.has(k)) { const [w, h] = k.split('x').map(Number); winCache.set(k, windowGeo(w, h)); }
+      const g = winCache.get(k)!;
+      scene.add(instanced(g.solid, solidMat, ms, false), instanced(g.glass, glassMat, ms, false));
+    }
+    for (const [k, ms] of logs) {
+      const g = loggiaGeo(+k, st.fh), tint = new THREE.Color(st.loggia);
+      scene.add(instanced(g.solid, solidMat, ms, true, ms.map(() => tint)), instanced(g.glass, glassMat, ms, false));
+    }
+
+    // roof slab, then a pitched roof or lift housings on top
+    const shape = new THREE.Shape(rings[0].map(([x, z]) => new THREE.Vector2(x, -z)));
+    rings.slice(1).forEach((h) => shape.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z)))));
+    const roof = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, H - 0.02, 0), roofMat);
+    roof.castShadow = near; roof.receiveShadow = true;
+    scene.add(roof);
+    if (b.style === 'brickYellow' || b.style === 'cottage' || b.style === 'veranda') {
+      const r = hipRoof(b, H, b.style === 'brickYellow' ? 0x7d3f34 : [0x6b3a30, 0x4d5358, 0x3f5a48, 0x7a4a3a][(rand() * 4) | 0], b.style === 'brickYellow' ? 0.7 : 0.4);
+      r.castShadow = near; r.receiveShadow = true;
+      scene.add(r);
+    }
+    if (b.levels >= 12) {
+      const g: THREE.BufferGeometry[] = [];
+      const ring = rings[0];
+      let bi = 0, bl = 0;
+      ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > bl) { bl = l; bi = i; } });
+      const p = ring[bi], q = ring[(bi + 1) % ring.length], dx = (q[0] - p[0]) / bl, dz = (q[1] - p[1]) / bl;
+      for (let s = 11.6; s < bl - 5; s += 23.2) g.push(box(5, 2.4, 4, 0, 0, 0, 0xc4c3be).rotateY(Math.atan2(dz, -dx)).translate(p[0] + dx * s - dz * 6, H + 1.2, p[1] + dz * s + dx * 6));
+      if (g.length) { const m = new THREE.Mesh(merge(g), solidMat); m.castShadow = near; scene.add(m); }
+    }
+  }
+
+  for (const [a, near] of [[attrs, true], [farAttrs, false]] as const) {
+    const geo = new THREE.BufferGeometry();
+    for (const [k, v] of Object.entries(a)) geo.setAttribute(k, new THREE.Float32BufferAttribute(v, k === 'face' || k === 'grid' ? 4 : 3));
+    const m = new THREE.Mesh(geo, wallMat);
+    m.castShadow = near; m.receiveShadow = true;
+    scene.add(m);
+  }
+  scene.add(instanced(porch, solidMat, porches), instanced(porchBlue, solidMat, porchesBlue), instanced(benchGeo(), solidMat, benches));
+}

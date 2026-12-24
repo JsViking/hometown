@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Лианозово, Псковская 2 к2</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#a9c3d8;color:#1d2529;font:16px/1.45 system-ui,sans-serif}
+canvas{display:block}
+#menu{position:fixed;inset:0;display:flex;align-items:flex-end;padding:clamp(20px,5vw,64px)}
+#card{background:#f7f5ee;padding:28px 30px;border-radius:6px;width:min(430px,100%)}
+h1{font-size:30px;line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}
+#card p{margin:0 0 18px;color:#4b565c}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 22px;font-size:14px}
+dt{font-weight:650}dd{margin:0;color:#4b565c}
+#go{width:100%;padding:13px;border:0;border-radius:4px;background:#e3a21a;color:#1d1400;font:650 17px system-ui;cursor:pointer}
+#go:disabled{background:#d9d5c8;color:#6b6a62;cursor:default}#go:not(:disabled):hover{background:#f0b22c}
+#go:focus-visible{outline:3px solid #14408c;outline-offset:2px}
+#status{font-size:13px;color:#4b565c;margin-top:10px;min-height:1.4em}
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 1px 3px #0009}
+#place{position:absolute;left:24px;top:20px;font-size:20px;font-weight:650}
+#fps{position:absolute;right:20px;top:20px;font-size:13px;font-variant-numeric:tabular-nums}
+#speed{position:absolute;right:28px;bottom:24px;font-size:40px;font-weight:700;font-variant-numeric:tabular-nums}
+#hint{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);font-size:18px;font-weight:600}
+#toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);background:#1d2529d9;padding:9px 16px;border-radius:4px;opacity:0;transition:opacity .2s;text-shadow:none}#toast.on{opacity:1}
+#mini{position:absolute;left:24px;bottom:24px;width:190px;height:190px;border-radius:6px;border:2px solid #fff}
+#mini.big{left:50%;bottom:50%;transform:translate(-50%,50%);width:min(86vmin,760px);height:min(86vmin,760px)}
+#osm{position:fixed;right:8px;bottom:4px;font-size:11px;color:#fff;text-shadow:0 1px 2px #000c}#osm a{color:inherit}
+</style>
+</head>
+<body>
+<div id="menu"><div id="card">
+  <h1>Лианозово</h1><p>Псковская улица, 2 к2. Солнечный день.</p>
+  <dl><dt>WASD</dt><dd>ехать</dd><dt>Пробел</dt><dd>ручник</dd><dt>Мышь</dt><dd>смотреть вокруг, колесо — ближе и дальше</dd><dt>E</dt><dd>выйти и пересесть в другую машину</dd><dt>V, M, Q</dt><dd>вид из машины, карта, качество графики</dd><dt>R</dt><dd>вытащить машину, если застряла</dd></dl>
+  <button id="go" disabled>Загрузка</button><div id="status" role="status">Запускаю графику…</div>
+</div></div>
+<div id="hud" hidden><div id="place"></div><div id="fps"></div><div id="speed"></div><div id="hint"></div><div id="toast" role="status"></div><canvas id="mini"></canvas></div>
+<div id="osm">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">участники OpenStreetMap</a></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

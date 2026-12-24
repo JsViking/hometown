@@ -1,0 +1,19 @@
+// Development helpers: free camera shots and frame timing from the browser console.
+export function attachDev(g: any) {
+  const w = window as any;
+  // render passes run once per animation tick, so advance the tick by hand when the loop is stopped
+  const tick = () => (g.renderer._nodes ?? g.renderer.nodes)?.nodeFrame.update();
+  w.game = g;
+  w.freeze = () => { g.renderer.setAnimationLoop(null); g.start(); document.exitPointerLock?.(); };
+  w.shot = (x: number, y: number, z: number, tx: number, ty: number, tz: number) => {
+    for (let i = 0; i < 2; i++) { tick(); g.renderFrom([x, y, z], [tx, ty, tz]); }
+  };
+  w.bench = async (n = 12) => {
+    const q = g.renderer.backend.device?.queue;
+    for (let i = 0; i < 3; i++) { tick(); g.frame(1 / 60); }
+    await q?.onSubmittedWorkDone();
+    const t = performance.now();
+    for (let i = 0; i < n; i++) { tick(); g.frame(1 / 60); await q?.onSubmittedWorkDone(); }
+    return +((performance.now() - t) / n).toFixed(1);
+  };
+}
