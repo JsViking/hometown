@@ -2,16 +2,18 @@ import * as THREE from 'three/webgpu';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { depthAwareBlur } from 'three/addons/tsl/display/depthAwareBlur.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { T } from './util';
 import { Collision } from './collision';
 import { buildGround } from './ground';
 import { buildBuildings } from './buildings';
 import { buildProps } from './props';
-import { Foliage, SUN_DIR } from './foliage';
+import { Foliage, SKYLIGHT, SUN_DIR } from './foliage';
 import { Cars, type Car } from './cars';
 import { Player } from './player';
 import { Hud } from './hud';
+import { LAYER, View } from './view';
 import { PLAY } from './map';
 
 const hud = new Hud();
@@ -29,6 +31,8 @@ async function boot() {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, 1, 0.15, 3000);
+  camera.layers.enable(LAYER.detail);
+  const visible = new View();
 
   // sky, sunlight and image-based ambient light from the same sky
   const sky = new SkyMesh();
@@ -41,10 +45,11 @@ async function boot() {
   scene.environment = pmrem.fromScene(skyScene, 0, 1, 5000).texture;
   scene.environmentIntensity = 0.26;
   scene.add(new THREE.HemisphereLight(0xfff6ea, 0xb39f7e, 0.85)); // sunlight bounced off walls and ground
-  sky.showSunDisc.value = 1; scene.add(sky);
+  sky.showSunDisc.value = 1; sky.renderOrder = 4; scene.add(sky); // drawn only where nothing else is
   const sun = new THREE.DirectionalLight(0xffeed6, 5.2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.layers.enable(LAYER.shadow);
   sun.shadow.camera.near = 1; sun.shadow.camera.far = 700;
   sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.06;
   const csm = new CSMShadowNode(sun, { cascades: 3, maxFar: 260, mode: 'practical', lightMargin: 160 });
@@ -66,33 +71,49 @@ async function boot() {
 
   // ---- rendering: normals + depth first, then ambient occlusion feeds the lit pass
   let quality = Number(localStorage.getItem('quality') ?? 1);
-  let pipeline: THREE.RenderPipeline;
+  let pipeline!: THREE.RenderPipeline;
   // when frames run late the resolution drops a little; choosing a quality level resets it
   let res = 1, capped = false, fpsAtFull = 0, wait = 0;
   const applyRes = () => renderer.setPixelRatio(Math.min(devicePixelRatio, [1, 1.25, 2][quality]) * res);
+  let slow = 0, good = 0, hold = 6, sinceRaise = 99; // all in readings, two per second
   const adapt = (fps: number) => {
     if (!document.hasFocus() || capped) return; // background tabs are throttled, not slow
+    sinceRaise++;
     if (wait-- > 0) return;
-    if (fps < 50) {
-      if (res === 1) fpsAtFull = fps;
-      // the limit is elsewhere (30 Hz display, power saving): keep the sharp picture and stop trying
-      if (res <= 0.8 && fps < fpsAtFull * 1.1) { res = 1; capped = true; applyRes(); return; }
-      if (res > 0.6) { res = Math.max(0.6, res - 0.1); wait = 2; applyRes(); }
+    if (fps >= 50) {
+      slow = 0;
+      if (res < 1 && fps > 56 && ++good >= hold) { good = 0; sinceRaise = 0; wait = 1; res = Math.min(1, +(res + 0.1).toFixed(1)); applyRes(); }
+      return;
     }
+    good = 0;
+    if (++slow < 3) return; // a single hitch is not a slow scene
+    slow = 0;
+    if (res === 1) fpsAtFull = fps;
+    // the limit is elsewhere (30 Hz display, power saving): keep the sharp picture and stop trying
+    if (res <= 0.8 && fps < fpsAtFull * 1.1) { res = 1; capped = true; applyRes(); return; }
+    if (sinceRaise < 10) hold = Math.min(120, hold * 2); // the last raise was too much: try again later
+    if (res > 0.6) { res = Math.max(0.6, +(res - 0.1).toFixed(1)); wait = 2; applyRes(); }
   };
   const setQuality = (q: number) => {
     quality = q; localStorage.setItem('quality', String(q));
-    res = 1; capped = false; wait = 0; applyRes();
+    visible.at.x = 1e9; // rebuild the plant lists for the new detail distance
+    res = 1; capped = false; wait = slow = good = 0; hold = 6; applyRes();
     pipeline?.dispose();
     pipeline = new THREE.RenderPipeline(renderer);
     const lit = T.pass(scene, camera, { samples: 4 });
     if (q > 0) {
       const pre = T.pass(scene, camera, { samples: 0 });
       pre.transparent = false;
+      pre.setLayers(new THREE.Layers()); // layer 0 only
       pre.setMRT(T.mrt({ output: T.normalView }));
       const occ = ao(pre.getTextureNode('depth'), pre.getTextureNode(), camera) as any;
-      occ.resolutionScale = q === 2 ? 1 : 0.5; occ.radius.value = 0.9;
-      lit.contextNode = T.builtinAOContext(occ.getTextureNode().sample(T.screenUV).r);
+      const scale = 0.5, depth = pre.getTextureNode('depth');
+      occ.resolutionScale = scale; occ.radius.value = 0.9; occ.samples.value = q === 2 ? 12 : 8;
+      // few samples leave a dither pattern; two short blurs that stop at depth edges remove it
+      const texel = T.vec2(1).div(T.screenSize), opts = { resolutionScale: scale, format: THREE.RedFormat, depthBuffer: false };
+      const across = T.rtt((depthAwareBlur as any)(occ.getTextureNode(), depth, T.vec2(texel.x, 0), camera), null, null, opts);
+      const smooth = T.rtt((depthAwareBlur as any)(across, depth, T.vec2(0, texel.y), camera), null, null, opts);
+      lit.contextNode = T.builtinAOContext(smooth.sample(T.screenUV).r);
     }
     const color = lit.getTextureNode();
     pipeline.outputNode = q > 0 ? color.add(bloom(color, 0.06, 0.4, 3) as any) : color;
@@ -205,9 +226,10 @@ async function boot() {
     view(dt); draw();
   };
   const draw = () => {
-    cars.sync(camera.position.x, camera.position.z);
+    const moved = visible.update(camera);
+    cars.sync(visible, moved);
     sun.target.position.copy(camera.position); sun.position.copy(camera.position).addScaledVector(SUN_DIR, 300);
-    foliage.update(camera.position.x, camera.position.z, quality === 2 ? 95 : quality === 1 ? 60 : 30);
+    if (moved) foliage.update(visible, quality === 2 ? 95 : quality === 1 ? 60 : 30);
     sky.position.copy(camera.position);
     pipeline.render();
   };
@@ -217,8 +239,20 @@ async function boot() {
       hint: driving ? (Math.abs(cars.speed(driving)) < 3 ? 'E — выйти' : '') : cars.nearest(player.x, player.z, 2.6) ? 'E — сесть в машину' : '', fps, gpu: isGPU });
   };
   // compile everything before showing the start button, so the first steps do not stutter
-  hud.progress('Готовлю материалы…'); await tick();
+  hud.progress('Готовлю графику. В первый раз это может занять до 20 секунд…'); await tick();
+  const hidden: (() => void)[] = [];
+  scene.traverse((o) => {
+    const m = o as THREE.InstancedMesh;
+    if (!m.isMesh) return;
+    const { visible: shown, frustumCulled, count } = m;
+    hidden.push(() => { m.visible = shown; m.frustumCulled = frustumCulled; if (m.isInstancedMesh) m.count = count; });
+    m.visible = true; m.frustumCulled = false; if (m.isInstancedMesh) m.count = Math.max(1, count);
+  });
+  camera.position.set(-16, 3, -6); camera.lookAt(-9, 1.4, 14); pipeline.render();
+  hidden.forEach((restore) => restore());
+  await tick();
   frame(1 / 60); refreshHud();
+  await (renderer.backend as any).device?.queue?.onSubmittedWorkDone();
   renderer.setAnimationLoop(() => {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
     last = now; frames++;
@@ -228,7 +262,7 @@ async function boot() {
   hud.ready(start, isGPU);
   if (import.meta.env.DEV) {
     const { attachDev } = await import('./dev');
-    attachDev({ scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
+    attachDev({ SKYLIGHT, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
       get driving() { return driving; }, get fps() { return fps; }, get res() { return res; }, set dist(v: number) { dist = v; },
       renderFrom(p: [number, number, number], t: [number, number, number]) { camera.position.set(...p); camera.lookAt(...t); draw(); } });
   }

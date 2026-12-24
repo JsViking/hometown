@@ -1,3 +1,4 @@
+import { LAYER } from './view';
 import * as THREE from 'three/webgpu';
 import { town, inPlay, centroid, rng, type Building, type P2 } from './map';
 import { T, noiseTexture, box, merge, place, painted, instanced, sign } from './util';
@@ -143,6 +144,7 @@ function hipRoof(b: Building, y: number, color: number, over = 0.5) {
 
 export function buildBuildings(scene: THREE.Scene, col: Collision) {
   const wallMat = wallMaterial(), glassMat = glassMaterial(), solidMat = painted();
+  const roofs: THREE.BufferGeometry[][] = [[], []], lifts: THREE.BufferGeometry[][] = [[], []]; // near the player, far away
   const roofMat = new THREE.MeshStandardNodeMaterial({ color: 0x4a4a4c, roughness: 0.95 });
   const winCache = new Map<string, ReturnType<typeof windowGeo>>();
   const attrs = { position: [] as number[], normal: [] as number[], face: [] as number[], grid: [] as number[], base: [] as number[], accent: [] as number[], plinthC: [] as number[] };
@@ -235,7 +237,9 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
     for (const [k, ms] of wins) {
       if (!winCache.has(k)) { const [w, h] = k.split('x').map(Number); winCache.set(k, windowGeo(w, h)); }
       const g = winCache.get(k)!;
-      scene.add(instanced(g.solid, solidMat, ms, false), instanced(g.glass, glassMat, ms, false));
+      const frames = instanced(g.solid, solidMat, ms, false), panes = instanced(g.glass, glassMat, ms, false);
+      frames.layers.set(LAYER.detail); panes.layers.set(LAYER.detail);
+      scene.add(frames, panes);
     }
     for (const [k, ms] of logs) {
       const g = loggiaGeo(+k, st.fh), tint = new THREE.Color(st.loggia);
@@ -245,25 +249,28 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
     // roof slab, then a pitched roof or lift housings on top
     const shape = new THREE.Shape(rings[0].map(([x, z]) => new THREE.Vector2(x, -z)));
     rings.slice(1).forEach((h) => shape.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z)))));
-    const roof = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, H - 0.02, 0), roofMat);
-    roof.castShadow = near; roof.receiveShadow = true;
-    scene.add(roof);
+    roofs[near ? 0 : 1].push(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, H - 0.02, 0));
     if (b.style === 'brickYellow' || b.style === 'cottage' || b.style === 'veranda') {
       const r = hipRoof(b, H, b.style === 'brickYellow' ? 0x7d3f34 : [0x6b3a30, 0x4d5358, 0x3f5a48, 0x7a4a3a][(rand() * 4) | 0], b.style === 'brickYellow' ? 0.7 : 0.4);
       r.castShadow = near; r.receiveShadow = true;
       scene.add(r);
     }
     if (b.levels >= 12) {
-      const g: THREE.BufferGeometry[] = [];
+      const g = lifts[near ? 0 : 1];
       const ring = rings[0];
       let bi = 0, bl = 0;
       ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > bl) { bl = l; bi = i; } });
       const p = ring[bi], q = ring[(bi + 1) % ring.length], dx = (q[0] - p[0]) / bl, dz = (q[1] - p[1]) / bl;
       for (let s = 11.6; s < bl - 5; s += 23.2) g.push(box(5, 2.4, 4, 0, 0, 0, 0xc4c3be).rotateY(Math.atan2(dz, -dx)).translate(p[0] + dx * s - dz * 6, H + 1.2, p[1] + dz * s + dx * 6));
-      if (g.length) { const m = new THREE.Mesh(merge(g), solidMat); m.castShadow = near; scene.add(m); }
     }
   }
 
+  for (const [sets, mat] of [[roofs, roofMat], [lifts, solidMat]] as const) sets.forEach((g, far) => {
+    if (!g.length) return;
+    const m = new THREE.Mesh(merge(g), mat);
+    m.castShadow = !far; m.receiveShadow = true;
+    scene.add(m);
+  });
   for (const [a, near] of [[attrs, true], [farAttrs, false]] as const) {
     const geo = new THREE.BufferGeometry();
     for (const [k, v] of Object.entries(a)) geo.setAttribute(k, new THREE.Float32BufferAttribute(v, k === 'face' || k === 'grid' ? 4 : 3));

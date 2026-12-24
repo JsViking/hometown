@@ -3,6 +3,7 @@ import { town, REGION, inPlay, isCarRoad, inside, rng, type P2 } from './map';
 import { T, noiseTexture, paint, merge, place } from './util';
 import type { Ground } from './ground';
 import type { Collision } from './collision';
+import { LAYER, type View } from './view';
 
 function leafTexture(kind: 'broad' | 'birch' | 'spruce') {
   const N = 256, c = document.createElement('canvas');
@@ -92,9 +93,11 @@ function woodMaterial(birch: boolean) {
   } else m.colorNode = mix(vec3(0.06, 0.045, 0.034), vec3(0.17, 0.135, 0.105), texture(noiseTexture(), vec2(around.mul(1.3), p.y.mul(0.16))).g);
   return m;
 }
+/** Sky light on matt foliage as two colours, from above and from below, plus a faint sheen: a lookup in the sky map for every leaf costs far more and looks the same. */
+export const SKYLIGHT = { up: T.uniform(new THREE.Color(0.46, 0.67, 0.85)), down: T.uniform(new THREE.Color(0.47, 0.77, 0.67)), sheen: T.uniform(new THREE.Color(0.007, 0.003, 0.0135)) };
 function leafMaterial(tex: THREE.Texture, a: number, b: number, sway: number) {
   const { texture, uv, attribute, mix, color, positionLocal, time, sin, vec3, vec4, float, normalView, positionViewDirection, cameraViewMatrix, uniform } = T;
-  const m = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.8, specularIntensity: 0.25, side: THREE.DoubleSide });
+  const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
   const t = texture(tex, uv()), tint = texture(noiseTexture(), positionLocal.xz.mul(0.021)).g;
   const c = mix(color(a), color(b), tint).mul(t.rgb).mul(attribute('shade', 'float'));
   m.colorNode = vec4(c, 1);
@@ -103,7 +106,8 @@ function leafMaterial(tex: THREE.Texture, a: number, b: number, sway: number) {
   // light shining through the crown when looking towards the sun
   const sunView = cameraViewMatrix.mul(vec4(uniform(SUN_DIR), 0)).xyz;
   const through = positionViewDirection.negate().dot(sunView).clamp(0, 1).pow(4).mul(0.9).add(0.1);
-  m.emissiveNode = c.mul(vec3(1.0, 1.05, 0.35)).mul(through).mul(float(0.55));
+  const skylight = mix(SKYLIGHT.down, SKYLIGHT.up, attribute('normal', 'vec3').y.mul(0.5).add(0.5));
+  m.emissiveNode = c.mul(vec3(1.0, 1.05, 0.35).mul(through).mul(float(0.55)).add(skylight)).add(SKYLIGHT.sheen);
   m.normalNode = normalView.mul(T.frontFacing.select(1, -1)); // cards share the crown's outward normal on both faces
   const p = positionLocal, ph = p.x.mul(0.31).add(p.z.mul(0.27));
   m.positionNode = p.add(vec3(sin(time.mul(1.3).add(ph)), sin(time.mul(2.1).add(ph.mul(3))).mul(0.4), sin(time.mul(1.1).add(ph.mul(1.7)))).mul(p.y.mul(0.006).min(0.08)).mul(sway));
@@ -111,13 +115,17 @@ function leafMaterial(tex: THREE.Texture, a: number, b: number, sway: number) {
 }
 export const SUN_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 43), THREE.MathUtils.degToRad(-52));
 
-interface Plant { s: number; m: THREE.Matrix4; x: number; z: number }
+interface Plant { s: number; m: THREE.Matrix4; x: number; z: number; h: number; d: number }
+interface Meshes { wood: THREE.InstancedMesh; near: THREE.InstancedMesh; far: THREE.InstancedMesh; tiny: THREE.InstancedMesh; woodShadow: THREE.InstancedMesh; leafShadow: THREE.InstancedMesh }
+/** Plant heights by species, for deciding what is in the picture. */
+const HEIGHT = [12, 15, 11, 14, 9, 1.6];
+/** Where the tip of a one-metre shadow falls. */
+const CAST = { x: -SUN_DIR.x / SUN_DIR.y, z: -SUN_DIR.z / SUN_DIR.y };
 
 export class Foliage {
   private species: Species[] = [];
   private lists: Plant[][] = [];
-  private meshes: { wood: THREE.InstancedMesh; near: THREE.InstancedMesh; far: THREE.InstancedMesh; tiny: THREE.InstancedMesh }[] = [];
-  private last = new THREE.Vector2(1e9, 0);
+  private meshes: Meshes[] = [];
 
   constructor(scene: THREE.Scene, ground: Ground, col: Collision) {
     const broadT = leafTexture('broad'), birchT = leafTexture('birch'), spruceT = leafTexture('spruce');
@@ -135,13 +143,17 @@ export class Foliage {
     this.scatter(ground, col);
     this.species.forEach((s, i) => {
       const n = Math.max(1, this.lists[i].length);
-      const mk = (g: THREE.BufferGeometry, m: THREE.Material, cast: boolean) => {
+      const mk = (g: THREE.BufferGeometry, m: THREE.Material, layer: number) => {
         const im = new THREE.InstancedMesh(g, m, n);
-        im.castShadow = cast; im.receiveShadow = true; im.frustumCulled = false;
+        im.castShadow = layer === LAYER.shadow; im.receiveShadow = true; im.frustumCulled = false;
+        im.layers.set(layer);
         scene.add(im);
         return im;
       };
-      this.meshes.push({ wood: mk(s.wood, s.woodMat, true), near: mk(s.near, s.leafMat, true), far: mk(s.far, s.leafMat, true), tiny: mk(s.tiny, s.leafMat, false) });
+      const set: Meshes = { wood: mk(s.wood, s.woodMat, 0), near: mk(s.near, s.leafMat, 0), far: mk(s.far, s.leafMat, LAYER.detail), tiny: mk(s.tiny, s.leafMat, LAYER.detail), woodShadow: mk(s.wood, s.woodMat, LAYER.shadow), leafShadow: mk(s.far, s.leafMat, LAYER.shadow) };
+      // crowns go last and from near to far, so most hidden leaves fail the depth test before they are shaded
+      set.near.renderOrder = 1; set.far.renderOrder = 2; set.tiny.renderOrder = 3;
+      this.meshes.push(set);
     });
     scene.add(grass(ground));
   }
@@ -165,7 +177,7 @@ export class Foliage {
     const busy = (d: Uint8ClampedArray, x: number, z: number) => { const i = Math.round(x - REGION.x), j = Math.round(z - REGION.z); return i < 1 || j < 1 || i >= N - 1 || j >= N - 1 || d[(j * N + i) * 4] > 60; };
     const r = rng(99), woods = town.areas.filter((a) => a.kind === 'wood');
     const add = (s: number, x: number, z: number, k: number) => {
-      this.lists[s].push({ s, x, z, m: place(x, 0, z, r() * 6.3, k * (0.9 + r() * 0.2), k, k * (0.9 + r() * 0.2)) });
+      this.lists[s].push({ s, x, z, h: HEIGHT[s] * k, d: 0, m: place(x, 0, z, r() * 6.3, k * (0.9 + r() * 0.2), k, k * (0.9 + r() * 0.2)) });
       if (s < 5 && inPlay(x, z, 60)) col.disc(x, z, 0.24 * k);
     };
     const pick = () => { const t = r(); return t < 0.2 ? 0 : t < 0.38 ? 1 : t < 0.68 ? 2 : t < 0.94 ? 3 : 4; };
@@ -198,21 +210,31 @@ export class Foliage {
     }
   }
 
-  /** Re-sorts plants into detailed and simple versions when the viewer has moved far enough. */
-  update(x: number, z: number, nearRadius: number) {
-    if (Math.hypot(x - this.last.x, z - this.last.y) < 10) return;
-    this.last.set(x, z);
+  /** Sorts the plants in the picture into detailed and simple versions, nearest first so hidden leaves are skipped cheaply. */
+  update(view: View, nearRadius: number) {
+    const { x, z } = view.at;
     this.lists.forEach((list, i) => {
-      const m = this.meshes[i];
-      let n = 0, f = 0, w = 0, t = 0;
+      const m = this.meshes[i], shown: Plant[] = [];
+      let ls = 0, ws = 0;
       for (const p of list) {
-        const d = Math.hypot(p.x - x, p.z - z);
-        if (p.s === 5 && d > 110) continue;
-        if (d < nearRadius) m.near.setMatrixAt(n++, p.m); else if (d < nearRadius + 75) m.far.setMatrixAt(f++, p.m); else m.tiny.setMatrixAt(t++, p.m);
-        if (d < 170) m.wood.setMatrixAt(w++, p.m);
+        p.d = Math.hypot(p.x - x, p.z - z);
+        if (p.s === 5 && p.d > 110) continue;
+        if (view.sees(p.x, p.h * 0.55, p.z, p.h * 0.6)) shown.push(p);
+        // a tree outside the picture can still throw its shadow into it
+        if (p.d < nearRadius + 75 && view.sees(p.x + CAST.x * p.h * 0.5, p.h * 0.4, p.z + CAST.z * p.h * 0.5, p.h * 0.95)) {
+          m.leafShadow.setMatrixAt(ls++, p.m);
+          if (p.s < 5) m.woodShadow.setMatrixAt(ws++, p.m);
+        }
       }
-      m.near.count = n; m.far.count = f; m.wood.count = w; m.tiny.count = t;
-      for (const k of [m.near, m.far, m.wood, m.tiny]) k.instanceMatrix.needsUpdate = true;
+      shown.sort((a, b) => a.d - b.d);
+      let n = 0, f = 0, w = 0, t = 0;
+      for (const p of shown) {
+        if (p.d < nearRadius) m.near.setMatrixAt(n++, p.m); else if (p.d < nearRadius + 75) m.far.setMatrixAt(f++, p.m); else m.tiny.setMatrixAt(t++, p.m);
+        if (p.d < 170) m.wood.setMatrixAt(w++, p.m);
+      }
+      for (const [k, count] of [[m.near, n], [m.far, f], [m.wood, w], [m.tiny, t], [m.leafShadow, ls], [m.woodShadow, ws]] as const) {
+        k.count = count; k.visible = count > 0; k.instanceMatrix.needsUpdate = true;
+      }
     });
   }
 }
@@ -228,7 +250,7 @@ function grass(ground: Ground) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-  const mat = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide, roughness: 0.9, specularIntensity: 0.2 });
+  const mat = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
   const h1 = hash(instanceIndex), h2 = hash(instanceIndex.add(70001)), h3 = hash(instanceIndex.add(140003));
   const cam = cameraPosition.xz, home = vec2(h1, h2).mul(SIZE);
   const base = mod(home.sub(cam), SIZE).sub(SIZE / 2).add(cam);
@@ -239,10 +261,12 @@ function grass(ground: Ground) {
   const H = free.mul(fade).mul(h3.mul(0.12).add(0.07)).mul(patch.r.mul(0.9).add(0.45));
   const g = positionGeometry, a = h3.mul(6.28), bend = sin(time.mul(1.7).add(base.x.mul(0.5)).add(base.y.mul(0.35))).mul(0.18).mul(g.y);
   mat.positionNode = vec3(base.x.add(g.x.mul(cos(a)).sub(g.z.mul(sin(a))).mul(free)).add(bend.mul(H)), g.y.mul(H).sub(0.005), base.y.add(g.x.mul(sin(a)).add(g.z.mul(cos(a))).mul(free)));
-  mat.colorNode = mix(vec3(0.05, 0.1, 0.02), mix(vec3(0.13, 0.22, 0.045), vec3(0.22, 0.28, 0.08), h1), T.varying(g.y)).mul(float(1));
+  const blade = mix(vec3(0.05, 0.1, 0.02), mix(vec3(0.13, 0.22, 0.045), vec3(0.22, 0.28, 0.08), h1), T.varying(g.y));
+  mat.colorNode = blade; mat.emissiveNode = blade.mul(SKYLIGHT.up).add(SKYLIGHT.sheen);
   mat.normalNode = T.transformNormalToView(vec3(0, 1, 0));
   const mesh = new THREE.Mesh(geo, mat) as THREE.Mesh & { count: number };
   mesh.count = COUNT;
   mesh.frustumCulled = false; mesh.receiveShadow = true;
+  mesh.layers.set(LAYER.detail);
   return mesh;
 }

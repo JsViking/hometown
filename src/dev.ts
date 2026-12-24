@@ -16,4 +16,14 @@ export function attachDev(g: any) {
     for (let i = 0; i < n; i++) { tick(); g.frame(1 / 60); await q?.onSubmittedWorkDone(); }
     return +((performance.now() - t) / n).toFixed(1);
   };
+  // median milliseconds per frame: script work alone, and script plus graphics card
+  w.cost = async (n = 24) => {
+    const q = g.renderer.backend.device?.queue, cpu: number[] = [], all: number[] = [];
+    for (let i = 0; i < n + 4; i++) {
+      const t = performance.now(); tick(); g.frame(1 / 60); const c = performance.now(); await q?.onSubmittedWorkDone();
+      if (i >= 4) { cpu.push(c - t); all.push(performance.now() - t); }
+    }
+    const mid = (a: number[]) => +a.sort((x, y) => x - y)[a.length >> 1].toFixed(1);
+    return { cpu: mid(cpu), all: mid(all) };
+  };
 }

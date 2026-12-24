@@ -4,6 +4,7 @@ import { town, inPlay, along, isCarRoad, lineDist, segDist, rng } from './map';
 import { box, cyl, merge, paint, painted } from './util';
 import type { Collision } from './collision';
 import { ARCH, section, smooth, type Shape, type Station } from './carbody';
+import type { View } from './view';
 import { XTRAIL, xtrailGeo } from './xtrail';
 
 const SEDAN: Shape = {
@@ -124,7 +125,6 @@ export class Cars {
   /** Meshes per detail level (0 close, 1 far), then per car type. */
   private parts: { body: THREE.InstancedMesh; glass: THREE.InstancedMesh; trim: THREE.InstancedMesh }[][] = [[], []];
   private wheels: THREE.InstancedMesh[] = [];
-  private seen = { x: 1e9, z: 0 };
 
   constructor(scene: THREE.Scene, private col: Collision, spawn: { x: number; z: number; yaw: number }) {
     this.park(spawn);
@@ -258,8 +258,9 @@ export class Cars {
   private m = new THREE.Matrix4(); private w = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(0, 0, 0, 'YXZ');
   private p = new THREE.Vector3(); private sc = new THREE.Vector3(1, 1, 1);
   /** Uploads car transforms, choosing the detail level by distance from the viewer. */
-  sync(x: number, z: number) {
-    let any = Math.hypot(x - this.seen.x, z - this.seen.z) > 4;
+  sync(view: View, moved: boolean) {
+    const { x, z } = view.at;
+    let any = moved;
     for (const c of this.list) {
       if (!c.dirty) continue;
       c.dirty = false; any = true;
@@ -271,17 +272,17 @@ export class Cars {
       }));
     }
     if (!any) return;
-    this.seen = { x, z };
     for (const lod of [0, 1]) { this.wheels[lod].count = 0; for (const p of this.parts[lod]) p.body.count = p.glass.count = p.trim.count = 0; }
     for (const c of this.list) {
       const d = Math.hypot(c.x - x, c.z - z);
-      if (d > 280) continue;
+      if (d > 280 || !view.sees(c.x, 0.8, c.z, 4.5)) continue; // the ball also covers the car's shadow
       const lod = d < 32 ? 0 : 1, p = this.parts[lod][c.type], i = p.body.count, w = this.wheels[lod];
       for (const m of [p.body, p.glass, p.trim]) { m.setMatrixAt(i, c.frame); m.count = i + 1; }
       p.body.setColorAt(i, c.color);
       for (const q of c.wheels) w.setMatrixAt(w.count++, q);
     }
     for (const lod of [0, 1]) for (const m of [this.wheels[lod], ...this.parts[lod].flatMap((p) => [p.body, p.glass, p.trim])]) {
+      m.visible = m.count > 0;
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
