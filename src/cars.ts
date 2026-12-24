@@ -155,6 +155,8 @@ export class Cars {
       const s = Math.sin(c.yaw), k = Math.cos(c.yaw), l = c.shape.half - 0.2, w = c.shape.hw - 0.15;
       return !i || [[l, w], [l, -w], [-l, w], [-l, -w]].filter(([a, b]) => !asphalt(c.x + s * a + k * b, c.z + k * a - s * b)).length < 2;
     });
+    // nor inside a fence
+    this.list = this.list.filter((c, i) => !i || ![-1.6, 0, 1.6].some((k) => col.resolve(c.x + Math.sin(c.yaw) * k, c.z + Math.cos(c.yaw) * k, 0.8).hit));
     // the three real models from the yard always wait next to the start
     const [own1, ...rest] = this.list, model = (sh: Shape, c?: Car) => { if (c) { c.shape = sh; c.type = SHAPES.indexOf(sh); } };
     rest.filter((c) => c.shape !== VAN).sort((a, b) => Math.hypot(a.x - own1.x, a.z - own1.z) - Math.hypot(b.x - own1.x, b.z - own1.z)).slice(0, 3).forEach((c, i) => model([JAZZ, PASSAT, SORENTO][i], c));

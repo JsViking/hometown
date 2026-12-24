@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { town, rng, inside, isCarRoad, type P2 } from './map';
 import { box, cyl, merge, painted, instanced, place, sign, noiseTexture, T } from './util';
 import type { Collision } from './collision';
+import { FORECOURTS } from './places';
 
 /** A strip along a line: `s` metres along it, `out` metres to one side. */
 class Strip {
@@ -82,16 +83,16 @@ const nearOwn = (x: number, z: number) => BLUE_YARD.has(x, z, -13, 126, 3, 32) |
 
 const between = [-12, ...ISLANDS.flat(), 131];
 export const YARD = {
-  asphalt: [HOUSE.quad(-12, 134, KERB, BAY), ...[0, 2, 4, 6, 8].map((i) => HOUSE.quad(between[i], between[i + 1], KERB, BACK)), SOUTH.quad(7, 65, 1, 8.6), ...NEAR_ASPHALT],
+  asphalt: [HOUSE.quad(-12, 134, KERB, BAY), ...[0, 2, 4, 6, 8].map((i) => HOUSE.quad(between[i], between[i + 1], KERB, BACK)), SOUTH.quad(7, 65, 1, 8.6), ...NEAR_ASPHALT, ...FORECOURTS.asphalt],
   /** Asphalt pavement along the kerb and the paths to the entrances, behind a kerb. */
   walks: [HOUSE.quad(-11.6, 129, 8.4, KERB + 0.1), ...ENTRANCES.map((e) => HOUSE.quad(e.s - 2.5, e.s + 2.5, 1, KERB)),
-    BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.3, s + 2.3, 1, 6.2)), BLUE_BACK.quad(0, 134, 0.6, 2.2)],
+    BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.3, s + 2.3, 1, 6.2)), BLUE_BACK.quad(0, 134, 0.6, 2.2), ...FORECOURTS.walks],
   /** Kept free of random trees; the lawn and the islands are planted by hand. */
-  noTrees: [HOUSE.quad(-14, 136, 0, FENCE + 0.8), SOUTH.quad(6, 66, 0, 10), SAND, BLUE_YARD.quad(-5, 125, 0, 18.6), BLUE_BACK.quad(-2, 160, 0, 15.4), ...NEAR_ASPHALT],
+  noTrees: [HOUSE.quad(-14, 136, 0, FENCE + 0.8), SOUTH.quad(6, 66, 0, 10), SAND, BLUE_YARD.quad(-5, 125, 0, 18.6), BLUE_BACK.quad(-2, 160, 0, 15.4), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, ...FORECOURTS.walks],
   /** Porches, their paths and benches: no bushes here. */
   porch: (x: number, z: number) => ENTRANCES.some((e) => HOUSE.has(x, z, e.s - 4, e.s + 5, -1, 11)) || BLUE_DOORS.some((s) => BLUE_YARD.has(x, z, s - 8.5, s + 8.5, -1, 7)),
   /** Places where cars and lamps are set by hand. */
-  own: (x: number, z: number) => HOUSE.has(x, z, -13, 136, 3, 25) || SOUTH.has(x, z, 6, 66, 1, 10) || nearOwn(x, z),
+  own: (x: number, z: number) => HOUSE.has(x, z, -13, 136, 3, 25) || SOUTH.has(x, z, 6, 66, 1, 10) || nearOwn(x, z) || [...FORECOURTS.asphalt, ...FORECOURTS.walks].some((p) => inside(x, z, p)),
 };
 
 /** Parked cars: along the kerb by the house, and nose to the drive in the bays. */
@@ -120,6 +121,7 @@ export function yardCars() {
   bays(COURT, 31.5, 44.5, 4); kerbside(COURT, 11, 50, -6.5, [], 0.3);
   bays(FIELD, 12.8, 31.5, 7.3); bays(FIELD, 21, 31.5, 15.3);
   bays(HOUSE, 0, 13, 26.6, 1);
+  out.push(...FORECOURTS.cars);
   return out;
 }
 

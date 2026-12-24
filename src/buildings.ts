@@ -14,19 +14,26 @@ interface Style {
   win: [number, number]; loggia: number; seams: number;
   /** Letters repeat along the facade: W window, A window in an accent panel, L loggia, S stairwell, _ blank. */
   street: string; yard: string; end: string;
+  /** Walls up to this length take the `end` letters. */
+  endMax: number;
 }
 const S = (s: Partial<Style>): Style => ({
   fh: 2.8, bay: 3.3, plinth: 0.9, top: 0.9, base: 0xe6e5e0, accent: 0xe0b23a, plinthColor: 0x6f6e6c,
-  win: [1.5, 1.45], loggia: 0xd9d9d6, seams: 1, street: 'W', yard: 'W', end: '_W_', ...s,
+  win: [1.5, 1.45], loggia: 0xd9d9d6, seams: 1, street: 'W', yard: 'W', end: '_W_', endMax: 0, ...s,
 });
 const STYLES: Record<string, Style> = {
-  white: S({ yard: 'WWWSWWW', street: 'LWWLWWL', accent: 0xc4820f, base: 0xc2b9a3, plinth: 1.2, plinthColor: 0x2b2c2e }),
-  blue: S({ base: 0xd3d4d0, accent: 0x5b93b5, loggia: 0xb9b2a2, street: 'LAAAL', yard: 'LAASAAL', end: '____', win: [1.45, 1.45], plinth: 1.1 }),
-  tower: S({ base: 0xc9ccca, accent: 0xa8adae, loggia: 0xb8b2a6, street: 'LWWL', yard: 'LWWL', end: 'W_LW', top: 1.6 }),
-  brickYellow: S({ base: 0xd9b777, accent: 0xe0c48e, fh: 3.2, bay: 3, seams: 0, win: [1.3, 1.75], plinth: 0.8, top: 0.5, end: 'W' }),
-  school: S({ base: 0xe4e6e6, accent: 0x5f95c6, fh: 3.4, bay: 3.6, win: [2.7, 1.9], street: 'WAAW', yard: 'WAAW', end: 'WA', plinth: 0.6 }),
-  kinder: S({ base: 0xd9a821, accent: 0xb3b2bd, fh: 3.2, bay: 3.4, win: [2.2, 1.7], street: 'WWAW', yard: 'WWAW', end: 'AW', plinth: 0.5 }),
-  market: S({ base: 0xe7e7e4, fh: 4.6, bay: 5, win: [3.6, 2.2], seams: 0, plinth: 0.4, top: 1, street: 'W_', yard: '_', end: 'W_' }),
+  white: S({ endMax: 20, yard: 'WWWSWWW', street: 'LWWLWWL', accent: 0xc4820f, base: 0xc2b9a3, plinth: 1.2, plinthColor: 0x2b2c2e }),
+  blue: S({ endMax: 20, base: 0xd3d4d0, accent: 0x5b93b5, loggia: 0xb9b2a2, street: 'LAAAL', yard: 'LAASAAL', end: '____', win: [1.45, 1.45], plinth: 1.1 }),
+  slab: S({ endMax: 20, base: 0xd3d5d3, loggia: 0xe6e5e0, bay: 3.06, street: 'LLLLLLLLLLLL', yard: 'WWWWWLLWWWWW', end: '_W__W', win: [1.9, 1.5], plinth: 1.2, plinthColor: 0x25272a, top: 1.4 }),
+  tower: S({ endMax: 20, base: 0xc9ccca, accent: 0xa8adae, loggia: 0xb8b2a6, street: 'LWWL', yard: 'LWWL', end: 'W_LW', top: 1.6 }),
+  brickYellow: S({ base: 0xe2d2a4, accent: 0xe0c48e, plinthColor: 0x7e2f27, fh: 3.2, bay: 3, seams: 0, win: [1.3, 1.75], plinth: 0.8, top: 0.5, end: 'W' }),
+  school: S({ base: 0xe4e6e6, accent: 0x9dbccb, fh: 3.4, bay: 3.6, win: [2.7, 1.9], street: 'WAAW', yard: 'WAAW', end: 'WA', plinth: 0.6 }),
+  nursery: S({ base: 0xe6e8e7, accent: 0xa6cbd6, fh: 3.2, bay: 3.4, win: [2.2, 1.7], street: 'WAW', yard: 'WAW', end: '_', endMax: 9, plinth: 0.5 }),
+  kinder: S({ endMax: 10, base: 0xd8caa6, accent: 0xc3b48c, fh: 3.2, bay: 3.4, win: [2.2, 1.7], street: 'WWAW', yard: 'WWAW', end: '_', plinth: 0.5 }),
+  market: S({ base: 0xe7e7e4, fh: 4.6, bay: 5, win: [3.6, 2.2], seams: 0, plinth: 0.4, top: 1, street: '_', yard: '_', end: '_' }),
+  pavilion: S({ base: 0xd9d0b0, fh: 3.2, bay: 3.4, win: [1.8, 1.4], seams: 0, plinth: 0.3, top: 0.4, street: '_', yard: 'W_', end: '_' }),
+  lodge: S({ base: 0xdcc23c, plinthColor: 0x59514b, fh: 2.9, bay: 3.4, seams: 0, plinth: 0.5, top: 0, street: '_', yard: '_', end: '_' }),
+  kiosk: S({ base: 0x3a3c3e, fh: 2.6, bay: 3, seams: 0, plinth: 0.2, top: 0.2, street: '_', yard: '_', end: '_' }),
   retail: S({ base: 0x5c4438, fh: 3.2, bay: 3.4, win: [2.7, 1.9], seams: 0, plinth: 0.3, top: 0.4, street: 'W', yard: 'W_', end: 'W' }),
   cottage: S({ base: 0xc9b797, fh: 2.9, bay: 3.4, win: [1.2, 1.35], seams: 0, plinth: 0.5, top: 0, street: 'W', yard: 'W', end: 'W' }),
   industrial: S({ base: 0xa9acad, fh: 3.6, bay: 6, win: [4.2, 1.2], street: 'W', yard: 'W_', end: '_W', plinth: 0.5 }),
@@ -161,12 +168,10 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
   for (const b of town.buildings) {
     const st = STYLES[b.style], [cx, cz] = centroid(b.outer), near = inPlay(cx, cz, 40), H = heightOf(b), rand = rng(b.id);
     const out = near ? attrs : farAttrs;
-    let baseHex = st.base, accentHex = st.accent;
+    let baseHex = st.base;
     if (b.style === 'cottage') baseHex = [0xc9b797, 0xb06a4a, 0xd9d3c2, 0x8a6b4f, 0xa9b3a0, 0xe0c890][(rand() * 6) | 0];
     if (b.style === 'service') baseHex = [0xdcdcd8, 0xc3c7c9, 0x9fb1c4, 0xd5cbb6][(rand() * 4) | 0];
-    if (b.num === '2Б') baseHex = 0x1f6b4d;
-    if (b.num === '10 к2') { baseHex = 0xd9d6cc; accentHex = 0x86a9c4; }
-    const base = C.setHex(baseHex).toArray(), accent = C.setHex(accentHex).toArray(), plinthC = C.setHex(st.plinthColor).toArray();
+    const base = C.setHex(baseHex).toArray(), accent = C.setHex(st.accent).toArray(), plinthC = C.setHex(st.plinthColor).toArray();
     const wins = new Map<string, THREE.Matrix4[]>(), logs = new Map<string, THREE.Matrix4[]>();
     const put = (m: Map<string, THREE.Matrix4[]>, k: string, x: THREE.Matrix4) => (m.get(k) ?? m.set(k, []).get(k)!).push(x);
 
@@ -180,7 +185,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
       const long = L > 20;
       // the yard side of 2 к2 looks west; elsewhere it looks towards the block's middle
       const yard = b.num === '2 к2' ? nx < 0 : (-120 - (p[0] + q[0]) / 2) * nx + (-20 - (p[1] + q[1]) / 2) * nz > 0;
-      const pat = !long && (b.style === 'white' || b.style === 'blue' || b.style === 'tower') ? st.end : yard ? st.yard : st.street;
+      const pat = L <= st.endMax ? st.end : yard ? st.yard : st.street;
       let n = Math.max(1, Math.round(L / st.bay));
       if (long && pat.length > 4) n = Math.max(1, Math.round(n / pat.length)) * pat.length;
       if (L < 1.6) n = 1;
@@ -227,21 +232,6 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
         plate.rotation.y = yaw;
         scene.add(plate);
       }
-      if (b.style === 'market' && L > 15) {
-        const s = sign('', L - 0.4, 0.95, '#d3121b', '#ffffff');
-        s.position.set((p[0] + q[0]) / 2 + nx * 0.12, H - 0.65, (p[1] + q[1]) / 2 + nz * 0.12);
-        s.rotation.y = yaw;
-        const logo = sign('МАГНИТ', 7, 1.5, '#d3121b', '#ffffff');
-        logo.position.set(s.position.x + nx * 0.08, H - 0.3, s.position.z + nz * 0.08);
-        logo.rotation.y = yaw;
-        scene.add(s, logo);
-      }
-      if (b.num === '2А' && L > 9) {
-        const s = sign('ПЕКАРНЯ', 5, 0.7, '#3b2a22', '#f2dfb8');
-        s.position.set((p[0] + q[0]) / 2 + nx * 0.1, 3.2, (p[1] + q[1]) / 2 + nz * 0.1);
-        s.rotation.y = yaw;
-        scene.add(s);
-      }
     }));
 
     for (const [k, ms] of wins) {
@@ -261,7 +251,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
     rings.slice(1).forEach((h) => shape.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z)))));
     roofs[near ? 0 : 1].push(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, H - 0.02, 0));
     if (b.style === 'brickYellow' || b.style === 'cottage' || b.style === 'veranda') {
-      const r = hipRoof(b, H, b.style === 'brickYellow' ? 0x7d3f34 : [0x6b3a30, 0x4d5358, 0x3f5a48, 0x7a4a3a][(rand() * 4) | 0], b.style === 'brickYellow' ? 0.7 : 0.4);
+      const r = hipRoof(b, H, b.style === 'brickYellow' ? (b.num === '8' ? 0x8d9599 : 0x8a4c40) : [0x6b3a30, 0x4d5358, 0x3f5a48, 0x7a4a3a][(rand() * 4) | 0], b.style === 'brickYellow' ? 0.7 : 0.4);
       r.castShadow = near; r.receiveShadow = true;
       scene.add(r);
     }

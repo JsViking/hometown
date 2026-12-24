@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { town, REGION, inPlay, isCarRoad, inside, rng, type P2 } from './map';
+import { town, lineDist, REGION, inPlay, isCarRoad, inside, rng, type P2 } from './map';
 import { T, noiseTexture, paint, merge, place } from './util';
 import { YARD, yardTrees } from './yard';
 import type { Ground } from './ground';
@@ -192,7 +192,8 @@ export class Foliage {
       const park = (1.52 * X + Z > 192 && Z > 52 + 0.71 * (X - 92)) || woods.some((a) => inside(X, Z, a.pts));
       const industrial = Z > -20 + 0.91 * (X + 400);
       const belt = X > 28 && X < 95 && Z < 60;
-      const p = park ? 0.62 : industrial ? 0.06 : belt ? 0.55 : inPlay(X, Z) ? 0.4 : 0.22;
+      const byRails = inPlay(X, Z) && Math.min(...town.rails.map((l) => lineDist(X, Z, l))) < 17;
+      const p = byRails ? 0.75 : park ? 0.62 : industrial ? 0.06 : belt ? 0.55 : inPlay(X, Z) ? 0.4 : 0.22;
       if (r() > p || busy(all, X, Z)) continue;
       add(pick(), X, Z, 0.75 + r() * 0.5);
     }
