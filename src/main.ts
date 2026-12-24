@@ -15,6 +15,7 @@ import { Player } from './player';
 import { Sound } from './sound';
 import { buildBumps, surface } from './surface';
 import { Hud } from './hud';
+import { waitForGPU } from './gpu';
 import { LAYER, View } from './view';
 import { PLAY } from './map';
 
@@ -22,8 +23,12 @@ const hud = new Hud();
 
 async function boot() {
   const query = new URLSearchParams(location.search);
+  if (!query.has('webgl')) await waitForGPU(undefined, () => hud.progress('Видеокарта пока не отвечает, пробую ещё раз…'));
   const renderer = new THREE.WebGPURenderer({ antialias: false, forceWebGL: query.has('webgl'), powerPreference: 'high-performance' });
-  await renderer.init();
+  try { await renderer.init(); } catch (e) {
+    console.error(e);
+    throw new Error('браузер не дал доступ к видеокарте. Подождите пару минут и обновите страницу. Если не поможет, полностью перезапустите браузер.');
+  }
   const isGPU = (renderer.backend as any).isWebGPUBackend === true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.5;
