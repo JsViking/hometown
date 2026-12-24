@@ -66,7 +66,7 @@ async function boot() {
   buildBuildings(scene, col); buildProps(scene, col);
   hud.progress('Сажаю деревья…'); await tick();
   const foliage = new Foliage(scene, ground, col);
-  const cars = new Cars(scene, col, { x: -13.6, z: 2.3, yaw: 0.305 });
+  const cars = new Cars(scene, col, { x: -17.4, z: -0.6, yaw: 0.309 }, (x, z) => ground.sample(x, z, 0) > 128 && ground.sample(x, z, 1) < 128);
   const player = new Player();
 
   // ---- rendering: normals + depth first, then ambient occlusion feeds the lit pass
@@ -271,7 +271,7 @@ async function boot() {
   hud.ready(start, isGPU);
   if (import.meta.env.DEV) {
     const { attachDev } = await import('./dev');
-    attachDev({ SKYLIGHT, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
+    attachDev({ SKYLIGHT, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
       get driving() { return driving; }, get fps() { return fps; }, get res() { return res; }, set dist(v: number) { dist = v; },
       renderFrom(p: [number, number, number], t: [number, number, number]) { camera.position.set(...p); camera.lookAt(...t); draw(); } });
   }

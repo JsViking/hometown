@@ -127,8 +127,13 @@ export class Cars {
   private parts: { body: THREE.InstancedMesh; glass: THREE.InstancedMesh; trim: THREE.InstancedMesh }[][] = [[], []];
   private wheels: THREE.InstancedMesh[] = [];
 
-  constructor(scene: THREE.Scene, private col: Collision, spawn: { x: number; z: number; yaw: number }) {
+  constructor(scene: THREE.Scene, private col: Collision, spawn: { x: number; z: number; yaw: number }, asphalt: (x: number, z: number) => boolean) {
     this.park(spawn);
+    // nobody parks across a kerb: drop cars with more than one corner off the asphalt
+    this.list = this.list.filter((c, i) => {
+      const s = Math.sin(c.yaw), k = Math.cos(c.yaw), l = c.shape.half - 0.2, w = c.shape.hw - 0.15;
+      return !i || [[l, w], [l, -w], [-l, w], [-l, -w]].filter(([a, b]) => !asphalt(c.x + s * a + k * b, c.z + k * a - s * b)).length < 2;
+    });
     const paintMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.42, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide });
     // black paint: lacquer only, with weak reflections, because the sky map has no dark ground and would turn the sides grey
     const blackMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.6, metalness: 0, specularIntensity: 0, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide });
@@ -159,7 +164,7 @@ export class Cars {
     const add = (x: number, z: number, yaw: number, type: number) => this.list.push({ shape: SHAPES[type], type, x, z, yaw, vx: 0, vz: 0, steer: 0, roll: 0, lean: 0, dirty: true, color: new THREE.Color(), frame: new THREE.Matrix4(), wheels: [0, 1, 2, 3].map(() => new THREE.Matrix4()) });
     add(spawn.x, spawn.z, spawn.yaw, SHAPES.indexOf(XTRAIL));
     const kind = () => { const t = r(); return t < 0.42 ? 0 : t < 0.66 ? 1 : t < 0.92 ? 2 : 3; };
-    for (const p of yardCars(spawn)) add(p.x, p.z, p.yaw, kind());
+    for (const p of yardCars()) add(p.x, p.z, p.yaw, p.bay ? kind() % 3 : kind()); // vans are too long for a bay
     for (const road of town.roads) {
       if (road.kind !== 'service') continue;
       const side = r() < 0.5 ? 1 : -1;

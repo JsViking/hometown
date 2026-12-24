@@ -25,65 +25,79 @@ const PLAYGROUND: P2[] = [[-40.7, 103.6], [-26.2, 98.2], [-19.9, 104.8], [-29.8,
 const SAND: P2[] = [[25.8, -66.1], [31.2, -67.5], [33, -60.7], [36, -61.5], [37.8, -54.7], [35.8, -54.2], [38.7, -43.4], [31.3, -41.4], [28.9, -50.4], [23.6, -49], [20.5, -60.5], [26.9, -62.2]];
 town.areas.push({ kind: 'playground', sport: 'yard', pts: PLAYGROUND, holes: [] });
 
+/*
+ * Across the yard, metres from the wall of 2 к2 (measured on aerial photos):
+ * lawn 0–8.4, pavement 8.4–11.4, kerb, cars along the kerb to 13.4, drive, bays nose to the drive 18–22.8, fence 23.4.
+ */
+const KERB = 11.4, BAY = 17.8, BACK = 22.8, FENCE = 23.4;
+/** Kerbed islands between the bays; the only places on that side where posts and trees stand. */
+const ISLANDS: P2[] = [[18.9, 20.7], [51.4, 55.4], [84, 87], [117.2, 121]];
+/** The map puts the drive askew and the kindergarten fence three metres too close: move both to their real lines. */
+const move = (pts: P2[], from: P2, to: P2) => { for (const p of pts) if (Math.hypot(p[0] - from[0], p[1] - from[1]) < 0.6) { p[0] = to[0]; p[1] = to[1]; } };
+for (const r of town.roads) { move(r.pts, HOUSE.at(-11.6, 13.2), HOUSE.at(-11.6, KERB + 3.2)); if (r.kind === 'service') move(r.pts, HOUSE.at(137.4, 16.6), HOUSE.at(134, KERB + 3.2)); }
+for (const f of town.barriers) { move(f.pts, HOUSE.at(53, 19.4), HOUSE.at(50, FENCE)); move(f.pts, HOUSE.at(105.7, 20.1), HOUSE.at(107, FENCE)); }
+
+const between = [-12, ...ISLANDS.flat(), 131];
 export const YARD = {
-  asphalt: [HOUSE.quad(4, 48, 13, 22.8), HOUSE.quad(110, 130, 13, 22.6), SOUTH.quad(7, 65, 1, 8.6)],
-  paving: ENTRANCES.map((e) => HOUSE.quad(e.s - 2.3, e.s + 2.3, 1, 12)),
-  /** Kept free of random trees: the lawn in front of the house (planted by hand) and the sand area. */
-  noTrees: [HOUSE.quad(-11, 127, 0, 11), HOUSE.quad(3, 49, 13, 24), HOUSE.quad(109, 131, 13, 24), SOUTH.quad(6, 66, 0, 10), SAND],
+  asphalt: [HOUSE.quad(-12, 134, KERB, BAY), ...[0, 2, 4, 6, 8].map((i) => HOUSE.quad(between[i], between[i + 1], KERB, BACK)), SOUTH.quad(7, 65, 1, 8.6)],
+  /** Asphalt pavement along the kerb and the paths to the entrances, behind a kerb. */
+  walks: [HOUSE.quad(-11.6, 129, 8.4, KERB + 0.1), ...ENTRANCES.map((e) => HOUSE.quad(e.s - 2.5, e.s + 2.5, 1, KERB))],
+  /** Kept free of random trees; the lawn and the islands are planted by hand. */
+  noTrees: [HOUSE.quad(-14, 136, 0, FENCE + 0.8), SOUTH.quad(6, 66, 0, 10), SAND],
   /** Porches, their paths and benches: no bushes here. */
   porch: (x: number, z: number) => ENTRANCES.some((e) => HOUSE.has(x, z, e.s - 4, e.s + 5, -1, 11)),
   /** Places where cars and lamps are set by hand. */
-  own: (x: number, z: number) => HOUSE.has(x, z, -8, 131, 3, 24) || SOUTH.has(x, z, 6, 66, 1, 10),
+  own: (x: number, z: number) => HOUSE.has(x, z, -13, 136, 3, 25) || SOUTH.has(x, z, 6, 66, 1, 10),
 };
 
 /** Parked cars: along the kerb by the house, and nose to the drive in the bays. */
-export function yardCars(spawn: { x: number; z: number }) {
-  const r = rng(202), out: { x: number; z: number; yaw: number }[] = [];
-  const put = (p: P2, yaw: number) => out.push({ x: p[0], z: p[1], yaw: yaw + (r() - 0.5) * 0.06 });
-  for (let s = -4; s < 128; s += 5.7) {
-    if (r() < 0.12 || ENTRANCES.some((e) => Math.abs(e.s - s) < 4.4)) continue;
-    const p = HOUSE.at(s, 11.1);
-    if (Math.hypot(p[0] - spawn.x, p[1] - spawn.z) > 14) put(p, HOUSE.yaw + (r() < 0.3 ? Math.PI : 0));
+export function yardCars() {
+  const r = rng(202), out: { x: number; z: number; yaw: number; bay: boolean }[] = [];
+  const put = (p: P2, yaw: number, bay: boolean) => out.push({ bay, x: p[0], z: p[1], yaw: yaw + (r() - 0.5) * 0.05 });
+  for (let s = -8; s < 128; s += 5.5) {
+    if (r() < 0.1 || ENTRANCES.some((e) => Math.abs(e.s - s) < 4)) continue;
+    put(HOUSE.at(s, KERB + 1.12), HOUSE.yaw + (r() < 0.3 ? Math.PI : 0), false);
   }
   const bays = (strip: Strip, s0: number, s1: number, mid: number) => {
-    const nose = Math.atan2(-strip.n[0], -strip.n[1]);
-    for (let s = s0; s < s1; s += 2.75) if (r() > 0.16) put(strip.at(s, mid + (r() - 0.5) * 0.5), nose + (r() < 0.25 ? Math.PI : 0));
+    const nose = Math.atan2(-strip.n[0], -strip.n[1]), n = Math.floor((s1 - s0) / 2.6), w = (s1 - s0) / n;
+    for (let i = 0; i < n; i++) if (r() > 0.1) put(strip.at(s0 + w * (i + 0.5), mid + (r() - 0.5) * 0.3), nose + (r() < 0.25 ? Math.PI : 0), true);
   };
-  bays(HOUSE, 18.6, 47, 20); bays(HOUSE, 111.6, 129, 19.8); bays(SOUTH, 19.8, 64, 6);
+  for (const [s0, s1] of [[0, 13], [21, 51.2], [55.6, 83.8], [87.2, 110.2], [121.4, 129.6]]) bays(HOUSE, s0, s1, 20.4);
+  bays(SOUTH, 18.6, 64, 6);
   return out;
 }
 
 /** Birches and a few broad trees on the lawn under the windows: [x, z, species, size]. */
 export function yardTrees() {
   const out: [number, number, number, number][] = [];
-  const row: [number, number, number, number][] = [[6.8, 6.6, 0, 0.95], [9.6, 7.4, 1, 0.8], [13.2, 6.2, 0, 1.05], [17.6, 7, 2, 0.75]];
+  const row: [number, number, number, number][] = [[6.8, 5.6, 0, 0.95], [9.6, 6.8, 1, 0.8], [13.2, 5.4, 0, 1.05], [17.6, 6.4, 2, 0.75]];
   ENTRANCES.forEach((e, i) => row.forEach(([s, o, kind, k], j) => {
     if ((i * 3 + j) % 5 === 4 || e.s + s > 126) return;
     const p = HOUSE.at(e.s + s + ((i * 7 + j * 3) % 5) * 0.3, o);
     out.push([p[0], p[1], i % 2 && j === 0 ? 2 : kind, k * (0.92 + ((i + j) % 3) * 0.07)]);
   }));
-  for (const [s, o, kind] of [[-7, 6.5, 3], [50.5, 18, 2], [103, 17.9, 3]]) { const p = HOUSE.at(s, o); out.push([p[0], p[1], kind, 0.95]); }
+  for (const [s, o, kind] of [[-7, 6, 3], [54.2, 20.8, 0], [85.9, 21, 2]]) { const p = HOUSE.at(s, o); out.push([p[0], p[1], kind, 0.95]); }
   return out;
 }
 
 const BLUE = 0x1f4f9a, GREY = 0xb3b6b4;
 /** Shelter for rubbish containers; the open side looks along local +z. */
-function binShelter(roof: number) {
-  const g: THREE.BufferGeometry[] = [], L = 8, D = 2.7, H = 2.25;
+function binShelter(roof: number, L: number) {
+  const g: THREE.BufferGeometry[] = [], P = L * 0.24, D = 2.7, H = 2.25;
   const ribs = (w: number, h: number, x: number, y: number, z: number, turn: boolean, c: number) => {
     g.push(turn ? box(0.03, h, w, x, y, z, c) : box(w, h, 0.03, x, y, z, c));
     for (let i = 0.12; i < w; i += 0.24) g.push(turn ? box(0.075, h, 0.09, x, y, z - w / 2 + i, c) : box(0.09, h, 0.075, x - w / 2 + i, y, z, c));
   };
   ribs(L, 1.35, 0, 0.72, -D / 2, false, GREY);
   ribs(D, 1.35, -L / 2, 0.72, 0, true, BLUE); ribs(D, 1.35, L / 2, 0.72, 0, true, roof === GREY ? BLUE : 0xe2c21c);
-  ribs(1.9, 1.35, -L / 2 + 0.95, 0.72, D / 2, false, BLUE); ribs(1.9, 1.35, L / 2 - 0.95, 0.72, D / 2, false, GREY);
-  for (const x of [-L / 2, -L / 2 + 1.9, L / 2 - 1.9, L / 2]) for (const z of [-D / 2, D / 2]) g.push(box(0.08, H, 0.08, x, H / 2, z, BLUE));
+  ribs(P, 1.35, -L / 2 + P / 2, 0.72, D / 2, false, BLUE); ribs(P, 1.35, L / 2 - P / 2, 0.72, D / 2, false, GREY);
+  for (const x of [-L / 2, -L / 2 + P, L / 2 - P, L / 2]) for (const z of [-D / 2, D / 2]) g.push(box(0.08, H, 0.08, x, H / 2, z, BLUE));
   for (const z of [-D / 2, D / 2]) for (const y of [1.75, H]) if (y === H || z < 0) g.push(box(L, 0.07, 0.07, 0, y, z, BLUE));
   for (const x of [-L / 2, L / 2]) for (const y of [1.75, H]) g.push(box(0.07, 0.07, D, x, y, 0, BLUE));
   g.push(box(L + 0.4, 0.04, D + 0.4, 0, H + 0.08, 0, roof));
   for (let i = 0.15; i < L + 0.3; i += 0.3) g.push(box(0.1, 0.09, D + 0.4, -L / 2 - 0.2 + i, H + 0.09, 0, roof));
   // containers
-  [[-2.75, 0x24282b], [-0.95, 0x1d4fa3], [0.85, 0x24282b], [2.65, 0x2a2e30]].forEach(([x, c]) => g.push(box(1.35, 1.0, 1.05, x, 0.68, -0.4, c), box(1.42, 0.1, 1.12, x, 1.22, -0.4, c), ...[-0.5, 0.5].map((o) => box(0.12, 0.16, 0.8, x + o, 0.1, -0.4, 0x111111))));
+  [[-2.75, 0x24282b], [-0.95, 0x1d4fa3], [0.85, 0x24282b], [2.65, 0x2a2e30]].slice(0, Math.floor((L - 0.4) / 1.8)).map(([x, c], i, all) => [(i - (all.length - 1) / 2) * 1.6, c]).forEach(([x, c]) => g.push(box(1.35, 1.0, 1.05, x, 0.68, -0.4, c), box(1.42, 0.1, 1.12, x, 1.22, -0.4, c), ...[-0.5, 0.5].map((o) => box(0.12, 0.16, 0.8, x + o, 0.1, -0.4, 0x111111))));
   return merge(g);
 }
 
@@ -155,22 +169,22 @@ export function buildYard(scene: THREE.Scene, col: Collision) {
   }
 
   // rubbish shelters
-  for (const [strip, s, o, roof] of [[HOUSE, 10.5, 18.3, GREY], [SOUTH, 12.6, 5.9, 0xe2c21c]] as const) {
+  for (const [strip, s, o, roof, len] of [[HOUSE, 16, 19.4, GREY, 5], [HOUSE, 113.8, 19.4, GREY, 5], [SOUTH, 12.6, 5.9, 0xe2c21c, 8]] as const) {
     const [x, z] = strip.at(s, o), yaw = Math.atan2(-strip.n[0], -strip.n[1]);
-    const m = new THREE.Mesh(binShelter(roof), mat);
+    const m = new THREE.Mesh(binShelter(roof, len), mat);
     m.position.set(x, 0, z); m.rotation.y = yaw; m.castShadow = m.receiveShadow = true;
     scene.add(m);
-    col.box(x, z, 4.05, 1.4, yaw, 2.3);
-    for (const [text, u] of [['ВТОРСЫРЬЁ', -3.05], ['СМЕШАННЫЕ ОТХОДЫ', 3.05]] as const) {
-      const b = sign(text, 1.3, 0.4, u < 0 ? '#1d4fa3' : '#7d8486', '#ffffff');
-      b.position.set(u, 0.95, 1.41); m.add(b);
+    col.box(x, z, len / 2 + 0.05, 1.4, yaw, 2.3);
+    for (const [text, u] of [['ВТОРСЫРЬЁ', -1], ['СМЕШАННЫЕ ОТХОДЫ', 1]] as const) {
+      const w = len * 0.24 - 0.2, b = sign(text, w, w * 0.3, u < 0 ? '#1d4fa3' : '#7d8486', '#ffffff');
+      b.position.set(u * len * 0.38, 0.95, 1.41); m.add(b);
     }
   }
 
-  // lamps stand between the bays and the drive
+  // lamps stand on the islands, and behind the bays on the south drive
   const lamp = merge([cyl(0.15, 0.1, 7.6, 0, 3.8, 0, 0xa09c93), cyl(0.2, 0.18, 1.1, 0, 0.55, 0, 0xe4e2dc), box(0.06, 0.06, 1.7, 0, 7.6, 0.8, 0x8d9194), box(0.26, 0.12, 0.6, 0, 7.6, 1.8, 0x3a3e41)]);
   const posts: THREE.Matrix4[] = [];
-  for (const [strip, s, o] of [[HOUSE, 16.4, 17.2], [HOUSE, 63, 17.3], [HOUSE, 87, 17.3], [HOUSE, 109.4, 17.3], [SOUTH, 32, 9], [SOUTH, 60, 9]] as const) {
+  for (const [strip, s, o] of [[HOUSE, 19.8, 19], [HOUSE, 52.4, 19], [HOUSE, 85, 19], [HOUSE, 119.6, 19], [SOUTH, 32, 9], [SOUTH, 60, 9]] as const) {
     const [x, z] = strip.at(s, o);
     posts.push(place(x, 0, z, Math.atan2(-strip.n[0], -strip.n[1]))); col.disc(x, z, 0.16);
   }

@@ -31,8 +31,6 @@ export function buildGround(scene: THREE.Scene): Ground {
   for (const r of town.rails) { trace(g, r); g.lineWidth = 4.2 * S; g.stroke(); }
   g.strokeStyle = '#0f0';
   for (const r of town.roads) if (!isCarRoad(r) && !r.tunnel) { trace(g, r.pts); g.lineWidth = r.width * S; g.stroke(); }
-  g.fillStyle = '#0f0';
-  for (const p of YARD.paving) { trace(g, p, true); g.fill(); }
   // pavements beside the streets
   for (const r of town.roads) if (isStreet(r) && r.kind !== 'residential') { trace(g, r.pts); g.lineWidth = (r.width + 4.4) * S; g.stroke(); }
   g.strokeStyle = g.fillStyle = '#f00';
@@ -41,6 +39,9 @@ export function buildGround(scene: THREE.Scene): Ground {
   for (const r of town.roads) if (isCarRoad(r)) { trace(g, r.pts); g.lineWidth = r.width * S; g.stroke(); }
   const before = g.getImageData(0, 0, N, N).data;
   scene.add(kerbs(before));
+  // asphalt pavements: painted after the kerbs, so they stay behind one; red + green reads as a lighter asphalt
+  g.fillStyle = '#ff0';
+  for (const p of YARD.walks) { trace(g, p, true); g.fill(); }
   // a paved apron under and around every building
   g.fillStyle = g.strokeStyle = '#0f0'; g.lineJoin = 'miter';
   g.globalCompositeOperation = 'lighten';
@@ -66,6 +67,7 @@ export function buildGround(scene: THREE.Scene): Ground {
   let asphalt = mix(vec3(0.128, 0.12, 0.11), vec3(0.212, 0.2, 0.184), mid.g.mul(0.22).add(big.b.mul(0.45)).add(0.15));
   const crack = smoothstep(0.02, 0.0, abs(n(0.035).a.sub(0.5))).mul(0.3).mul(smoothstep(0.45, 0.6, big.a));
   asphalt = asphalt.mul(texture(noiseTexture(64), w.mul(0.31)).g.mul(0.36).add(0.82)).mul(float(1).sub(crack));
+  asphalt = mix(asphalt, asphalt.mul(1.3).add(vec3(0.012, 0.01, 0.006)), pave);
   const tile = fract(w.mul(2.5)), joint = min(min(tile.x, tile.y), min(tile.x.oneMinus(), tile.y.oneMinus()));
   const paving = mix(vec3(0.27, 0.265, 0.255), vec3(0.36, 0.35, 0.335), mid.a).mul(smoothstep(0.0, 0.05, joint).mul(0.22).add(0.78)).mul(fine.b.mul(0.3).add(0.85));
   const ballast = mix(vec3(0.16, 0.145, 0.13), vec3(0.34, 0.31, 0.28), n(1.3).r);
