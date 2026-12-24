@@ -126,6 +126,8 @@ export interface Car {
 export interface Drive { throttle: number; steer: number; handbrake: boolean }
 
 const COLORS = [0xf2f2f0, 0xf2f2f0, 0xe6e7e8, 0x15161a, 0x15161a, 0x2a2d31, 0x83888d, 0xa9adb1, 0x5c6166, 0x142a52, 0x1f4f94, 0x6e1218, 0x8f8676, 0x20402f, 0xf0b400];
+/** How full the car parks are, 0..1. */
+const PARKED = 0.55;
 const CIRCLES = [-0.68, 0, 0.68];
 /** Engine power over mass by car type, W/kg, and engine revs per m/s in each gear. */
 const POWER = [44, 42, 48, 30, 54], RPM = [540, 310, 205, 148, 112];
@@ -138,6 +140,9 @@ export class Cars {
 
   constructor(scene: THREE.Scene, private col: Collision, spawn: { x: number; z: number; yaw: number }, asphalt: (x: number, z: number) => boolean) {
     this.park(spawn);
+    // leave free places: only this share of the parked cars stays
+    const keep = rng(5);
+    this.list = this.list.filter((_, i) => !i || keep() < PARKED);
     // nobody parks across a kerb: drop cars with more than one corner off the asphalt
     this.list = this.list.filter((c, i) => {
       const s = Math.sin(c.yaw), k = Math.cos(c.yaw), l = c.shape.half - 0.2, w = c.shape.hw - 0.15;
