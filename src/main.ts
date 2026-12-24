@@ -16,6 +16,7 @@ import { Sound } from './sound';
 import { buildBumps, surface } from './surface';
 import { Hud } from './hud';
 import { waitForGPU } from './gpu';
+import { roofOf } from './carbody';
 import { LAYER, View } from './view';
 import { PLAY } from './map';
 
@@ -207,7 +208,7 @@ async function boot() {
         look.yaw += d * Math.min(1, dt * 3.2); look.pitch += (0.17 - look.pitch) * Math.min(1, dt * 2);
       }
       if (first) {
-        const s = Math.sin(c.yaw), k = Math.cos(c.yaw), h = c.shape.stations[3][4] - 0.2;
+        const s = Math.sin(c.yaw), k = Math.cos(c.yaw), h = roofOf(c.shape) - 0.26;
         // the driver's head moves with the body
         eye.set(c.x + s * 1.25, h + 0.05 + c.y - c.dive * 1.25, c.z + k * 1.25);
         const ahead = -Math.cos(look.yaw - c.yaw);
@@ -232,9 +233,9 @@ async function boot() {
     let y = Math.max(0.35, target.y + Math.sin(look.pitch) * shownDist);
     if (driving) {
       // with a wall right behind there is no room outside the car, so look down from above the roof instead of from inside
-      const { hw, half, stations } = driving.shape, a = look.yaw - driving.yaw;
+      const { hw, half } = driving.shape, a = look.yaw - driving.yaw;
       const edge = Math.min(hw / Math.max(1e-3, Math.abs(Math.sin(a))), half / Math.max(1e-3, Math.abs(Math.cos(a)))) + 0.5;
-      const over = Math.max(0, Math.min(1, (edge - shownDist * cp) / 0.4)) * Math.max(0, stations[3][4] + 2.2 - y);
+      const over = Math.max(0, Math.min(1, (edge - shownDist * cp) / 0.4)) * Math.max(0, roofOf(driving.shape) + 2.15 - y);
       lift = over > lift ? over : lift + (over - lift) * Math.min(1, dt * 4);
       y += lift;
     }

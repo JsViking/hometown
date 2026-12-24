@@ -17,6 +17,8 @@ export function section(sh: Shape, s: Station) {
   return [...half, ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y] as [number, number])].map(([x, y]) => [x, y, z]);
 }
 export const ARCH = 0.055;
+/** Height of the roof. */
+export const roofOf = (sh: Shape) => Math.max(...sh.stations.map((s) => s[4]));
 
 /** Monotone cubic through the hand-placed stations: smooth curves without bulges. */
 export function smooth(st: Station[]) {

@@ -4,10 +4,11 @@ import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeomet
 import { town, inPlay, along, isCarRoad, lineDist, segDist, rng } from './map';
 import { box, cyl, merge, paint, painted } from './util';
 import type { Collision } from './collision';
-import { ARCH, section, smooth, type Shape, type Station } from './carbody';
+import { ARCH, roofOf, section, smooth, type Shape, type Station } from './carbody';
 import type { View } from './view';
 import type { Surface } from './surface';
 import { XTRAIL, xtrailGeo } from './xtrail';
+import { JAZZ, PASSAT, SORENTO, jazzGeo, passatGeo, sorentoGeo } from './models';
 
 const SEDAN: Shape = {
   name: 'седан', half: 2.25, hw: 0.88, wheel: 0.32, axles: [-1.32, 1.38], glassFrom: -0.95, glassTo: 0.42, pillars: [-0.25],
@@ -26,7 +27,9 @@ const VAN: Shape = {
   stations: [[-2.75, 0.45, 0.95, 1.2, 2.3, 0.84], [-2.7, 0.35, 1.0, 1.22, 2.42, 0.88], [0.75, 0.32, 1.0, 1.22, 2.42, 0.88], [1.55, 0.32, 1.0, 1.16, 2.2, 0.82], [2.15, 0.34, 0.99, 1.08, 1.14, 0.86], [2.62, 0.4, 0.94, 0.9, 0.95, 0.78], [2.75, 0.52, 0.84, 0.74, 0.76, 0.68]],
 };
 /** The last type is the player's own car and is never parked around the district. */
-const SHAPES = [SEDAN, HATCH, SUV, VAN, XTRAIL];
+const SHAPES = [SEDAN, HATCH, SUV, VAN, SORENTO, JAZZ, PASSAT, XTRAIL];
+/** Detailed close-up models; the far version is swept from the same cross-sections. */
+const DETAILED = new Map([[SORENTO, sorentoGeo], [JAZZ, jazzGeo], [PASSAT, passatGeo]]);
 
 function carGeo(sh: Shape, fine: boolean) {
   const src = [...sh.stations].sort((a, b) => a[0] - b[0]).map((q) => [...q] as Station);
@@ -128,9 +131,13 @@ export interface Drive { throttle: number; steer: number; handbrake: boolean }
 const COLORS = [0xf2f2f0, 0xf2f2f0, 0xe6e7e8, 0x15161a, 0x15161a, 0x2a2d31, 0x83888d, 0xa9adb1, 0x5c6166, 0x142a52, 0x1f4f94, 0x6e1218, 0x8f8676, 0x20402f, 0xf0b400];
 /** How full the car parks are, 0..1. */
 const PARKED = 0.55;
+/** Factory colours of the real models; the rest take any of COLORS. */
+const LIVERY: Record<number, number[]> = {
+  4: [0xf0f0ee, 0xf0f0ee, 0xa9adb1, 0x15161a, 0x1c2c44, 0x8f8676], 5: [0xb3241c, 0xb3241c, 0xe9e8e2, 0x2f5f8f, 0xa9adb1], 6: [0x1b2f5c, 0xa9adb1, 0x5a1420, 0x1f3a33, 0x15161a, 0xe6e7e8],
+};
 const CIRCLES = [-0.68, 0, 0.68];
 /** Engine power over mass by car type, W/kg, and engine revs per m/s in each gear. */
-const POWER = [44, 42, 48, 30, 54], RPM = [540, 310, 205, 148, 112];
+const POWER = [44, 42, 48, 30, 52, 46, 46, 54], RPM = [540, 310, 205, 148, 112];
 
 export class Cars {
   list: Car[] = [];
@@ -148,6 +155,9 @@ export class Cars {
       const s = Math.sin(c.yaw), k = Math.cos(c.yaw), l = c.shape.half - 0.2, w = c.shape.hw - 0.15;
       return !i || [[l, w], [l, -w], [-l, w], [-l, -w]].filter(([a, b]) => !asphalt(c.x + s * a + k * b, c.z + k * a - s * b)).length < 2;
     });
+    // the three real models from the yard always wait next to the start
+    const [own1, ...rest] = this.list, model = (sh: Shape, c?: Car) => { if (c) { c.shape = sh; c.type = SHAPES.indexOf(sh); } };
+    rest.filter((c) => c.shape !== VAN).sort((a, b) => Math.hypot(a.x - own1.x, a.z - own1.z) - Math.hypot(b.x - own1.x, b.z - own1.z)).slice(0, 3).forEach((c, i) => model([JAZZ, PASSAT, SORENTO][i], c));
     const paintMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.42, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide });
     // black paint: lacquer only, with weak reflections, because the sky map has no dark ground and would turn the sides grey
     const blackMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.6, metalness: 0, specularIntensity: 0, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide });
@@ -155,7 +165,7 @@ export class Cars {
     const trimMat = painted(); trimMat.roughness = 0.35; trimMat.side = THREE.DoubleSide;
     for (const [m, k] of [[paintMat, 0.3], [blackMat, 0.13], [glassMat, 0.6]] as const) { m.envMap = scene.environment; m.envMapIntensity = k; }
     const r = rng(21);
-    for (const c of this.list) c.color.setHex(c === this.list[0] ? 0x0b0c0e : c.type === 3 ? 0xeeeeec : COLORS[(r() * COLORS.length) | 0]);
+    for (const c of this.list) c.color.setHex(c === this.list[0] ? 0x0b0c0e : c.type === 3 ? 0xeeeeec : (LIVERY[c.type] ?? COLORS)[(r() * (LIVERY[c.type] ?? COLORS).length) | 0]);
     const add = (g: THREE.BufferGeometry, m: THREE.Material, n: number, cast: boolean) => {
       const mesh = new THREE.InstancedMesh(g, m, Math.max(1, n));
       mesh.castShadow = cast; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0;
@@ -165,7 +175,7 @@ export class Cars {
     let own: ReturnType<typeof xtrailGeo> | undefined;
     for (const lod of [0, 1]) {
       SHAPES.forEach((s, t) => {
-        const g = s === XTRAIL ? (own ??= xtrailGeo()) : carGeo(s, lod === 0), n = this.list.filter((c) => c.type === t).length, body = add(g.body, s === XTRAIL ? blackMat : paintMat, n, true);
+        const g = s === XTRAIL ? (own ??= xtrailGeo()) : lod === 0 && DETAILED.has(s) ? DETAILED.get(s)!() : carGeo(s, lod === 0), n = this.list.filter((c) => c.type === t).length, body = add(g.body, s === XTRAIL ? blackMat : paintMat, n, true);
         body.setColorAt(0, new THREE.Color());
         this.parts[lod].push({ body, glass: add(g.glass, glassMat, n, true), trim: add(g.trim, trimMat, n, lod === 0) });
       });
@@ -177,8 +187,9 @@ export class Cars {
     const r = rng(77);
     const add = (x: number, z: number, yaw: number, type: number) => this.list.push({ shape: SHAPES[type], type, x, z, yaw, vx: 0, vz: 0, steer: 0, roll: 0, dirty: true, gas: 0, brake: 0, rpm: 780, gear: 1, shift: 0, wait: 0, y: 0, vy: 0, dive: 0, vdive: 0, lean: 0, vlean: 0, wheelY: [0, 0, 0, 0], push: 0, calm: true, rest: 0, skid: 0, jolt: 0, hit: 0, color: new THREE.Color(), frame: new THREE.Matrix4(), wheels: [0, 1, 2, 3].map(() => new THREE.Matrix4()) });
     add(spawn.x, spawn.z, spawn.yaw, SHAPES.indexOf(XTRAIL));
-    const kind = () => { const t = r(); return t < 0.42 ? 0 : t < 0.66 ? 1 : t < 0.92 ? 2 : 3; };
-    for (const p of yardCars()) add(p.x, p.z, p.yaw, p.bay ? kind() % 3 : kind()); // vans are too long for a bay
+    const kind = (short = false) => { let t = r(); while (short && t >= 0.56 && t < 0.62) t = r(); // vans are too long for a bay
+      return t < 0.27 ? 0 : t < 0.42 ? 1 : t < 0.56 ? 2 : t < 0.62 ? 3 : t < 0.77 ? 4 : t < 0.85 ? 5 : 6; };
+    for (const p of yardCars()) add(p.x, p.z, p.yaw, kind(p.bay));
     for (const road of town.roads) {
       if (road.kind !== 'service') continue;
       const side = r() < 0.5 ? 1 : -1;
@@ -209,7 +220,7 @@ export class Cars {
   /** Keeps a walking person out of car bodies. */
   pushOut(x: number, z: number, r: number, y: number): [number, number] {
     for (const c of this.list) {
-      if (y > c.shape.stations[3][4] || Math.abs(c.x - x) > 4 || Math.abs(c.z - z) > 4) continue;
+      if (y > roofOf(c.shape) || Math.abs(c.x - x) > 4 || Math.abs(c.z - z) > 4) continue;
       const s = Math.sin(c.yaw), k = Math.cos(c.yaw), dx = x - c.x, dz = z - c.z;
       const u = dx * k - dz * s, v = dx * s + dz * k, hx = c.shape.hw + r, hz = c.shape.half + r;
       if (Math.abs(u) >= hx || Math.abs(v) >= hz) continue;
