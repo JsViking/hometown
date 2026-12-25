@@ -1,4 +1,5 @@
 import { YARD, yardCars } from './yard';
+import { BAKERY } from './places';
 import { STREET_CARS } from './magnit';
 import * as THREE from 'three/webgpu';
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -211,6 +212,12 @@ export class Cars {
     // nor inside a fence
     this.list = this.list.filter((c, i) => !i || ![-1.6, 0, 1.6].some((k) => col.resolve(c.x + Math.sin(c.yaw) * k, c.z + Math.cos(c.yaw) * k, 0.8).hit));
     for (const p of STREET_CARS) this.add(p.x, p.z, p.yaw, p.van ? SHAPES.indexOf(VAN) : 1);
+    // by the kerb before the shops of 2А, their right side to the pavement
+    for (const [s, type] of [[3.5, 1], [10.5, 0], [22, 1]]) for (let o = 11; o < 27; o += 0.25) {
+      const p = BAKERY.at(s, o), q = BAKERY.at(s, o + 2);
+      if (!asphalt(...p) || !asphalt(...q)) continue;
+      const c = BAKERY.at(s, o + 1.15); this.add(c[0], c[1], Math.atan2(-BAKERY.n[1], BAKERY.n[0]), type); break;
+    }
     // the five real models from the yard always wait next to the start
     const [own1, ...rest] = this.list, model = (sh: Shape, c?: Car) => { if (c) { c.shape = sh; c.type = SHAPES.indexOf(sh); } };
     rest.filter((c) => c.shape !== VAN).sort((a, b) => Math.hypot(a.x - own1.x, a.z - own1.z) - Math.hypot(b.x - own1.x, b.z - own1.z)).slice(0, 5).forEach((c, i) => model([JAZZ, PASSAT, SORENTO, E34, CARAVAN][i], c));

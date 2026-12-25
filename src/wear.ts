@@ -8,11 +8,16 @@ import { WET, damp } from './weather';
 /** Turns wear up and down; 0 is a district finished yesterday, 1 is normal. */
 export const WEAR = T.uniform(1);
 
+/** Metres along an upright wall, whichever way it faces. */
+export const alongWall = () => T.positionWorld.x.mul(T.normalWorldGeometry.z).sub(T.positionWorld.z.mul(T.normalWorldGeometry.x));
+
 /** Rain and dust on something upright, as a factor for its colour. `y` is the height above the ground, `under` 0..1 is how much water runs down here. */
 export function weathered(y: any, under: any) {
-  const { texture, vec2, vec3, mix, smoothstep, positionWorld: p } = T, along = p.x.add(p.z);
-  const run = texture(noiseTexture(), vec2(along.mul(0.42), y.mul(0.017))), blot = texture(noiseTexture(), vec2(along, y.mul(1.6)).mul(0.11));
-  const streaks = smoothstep(0.5, 0.78, run.g).mul(under).mul(0.34);
+  const { texture, vec2, vec3, mix, smoothstep } = T, along = alongWall();
+  // narrow streaks that come in groups; the two pictures repeat after different lengths, so no pattern returns along a wall
+  const run = texture(noiseTexture(64), vec2(along.mul(0.083), y.mul(0.006))), group = texture(noiseTexture(), vec2(along.mul(0.037), y.mul(0.011)));
+  const blot = mix(texture(noiseTexture(), vec2(along, y.mul(1.6)).mul(0.11)), texture(noiseTexture(), vec2(along.add(7), y.mul(1.4)).mul(0.047)), 0.6);
+  const streaks = smoothstep(0.45, 0.8, run.g).mul(smoothstep(0.42, 0.7, group.r)).mul(under).mul(0.4);
   // mud thrown up from the ground, with an uneven upper edge
   const splash = smoothstep(1.05, 0, y.add(blot.r.sub(0.5).mul(1.5))).mul(0.42);
   return mix(vec3(1), vec3(0.42, 0.38, 0.32), streaks.add(splash).add(smoothstep(0.55, 0.85, blot.b).mul(0.1)).mul(WEAR).clamp(0, 0.7)).mul(damp(0.82));

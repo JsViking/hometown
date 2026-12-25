@@ -4,10 +4,11 @@ import { town, TURN, type P2 } from './map';
 import { masonry } from './textures';
 import { box, cyl, merge, painted, sign } from './util';
 import { Face } from './places';
+import { shopGlass } from './rooms';
 import type { Collision } from './collision';
 
 /** Along Псковская street, `s` from the western end; the corner with the open passage is cut off in map.ts. */
-const STREET = new Face([-193.34, 102.34], [-238.19, 64.08]);
+export const STREET = new Face([-193.34, 102.34], [-238.19, 64.08]);
 /** Towards the car park, `s` from the corner with the street. */
 const FRONT = new Face([-169, 73.79], [-193.34, 102.34]);
 const WEST = new Face([-238.19, 64.08], [-225.37, 49.04]), COURT = new Face([-225.37, 49.04], [-211.58, 60.8]), POST = new Face([-211.58, 60.8], [-202.85, 50.55]), BACK = new Face([-195.9, 50.85], [-169, 73.79]);
@@ -263,5 +264,5 @@ export function buildMagnit(scene: THREE.Scene, col: Collision) {
   }
 
   const mat = masonry(), add = (g: THREE.BufferGeometry[], m: THREE.Material, cast: boolean) => { const mesh = new THREE.Mesh(merge(g), m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
-  add(solid, mat, true); add(fine, mat, false); add(glass, painted(0.06, 0.55), false);
+  add(solid, mat, true); add(fine, mat, false); add(glass, shopGlass(true, 0.85), false);
 }

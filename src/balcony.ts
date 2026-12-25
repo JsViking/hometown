@@ -1,5 +1,6 @@
 // Balconies of 2 к1 on the side of the street, from photos: the outer ones of every four stand forward as boxes with cut corners, the middle ones are shallow; every flat has glazed its own in its own way.
 import * as THREE from 'three/webgpu';
+import { flatGlass } from './rooms';
 import { AMOUNT, layer, nearby, onBox } from './textures';
 import { T, box, cyl, instanced, merge, noiseTexture, paint, painted, place } from './util';
 
@@ -22,17 +23,6 @@ function parapetMaterial() {
   const wall = mix(tone.mul(groove), vec3(0.88), clean), skin = onBox(float(layer('concrete')), 2);
   m.colorNode = attribute('color', 'vec3').mul(mix(vec3(1), wall, front)).mul(mix(vec3(1), vec3(0.46, 0.43, 0.38), soot)).mul(mix(vec3(1), skin.ratio, AMOUNT.mul(nearby(30, 0.3)).mul(0.6)));
   m.normalNode = skin.normal(AMOUNT.mul(0.5));
-  return m;
-}
-
-/** Panes with curtains, blinds or nothing behind them. */
-function paneMaterial() {
-  const { positionGeometry: p, positionWorld: w, texture, vec2, vec3, mix, step, hash, instanceIndex, float, floor } = T;
-  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.07, metalness: 0.5, side: THREE.DoubleSide });
-  const part = floor(p.x.div(0.85).add(8)), h = hash(instanceIndex.mul(17).add(part.mul(5))), h2 = hash(instanceIndex.mul(13).add(part.mul(3)).add(501));
-  const cloth = step(0.62, h), folds = texture(noiseTexture(), vec2(w.x.add(w.z).mul(1.9), 0.3)).r.mul(0.4).add(0.68);
-  m.colorNode = mix(vec3(0.22, 0.28, 0.33).mul(h2.mul(0.7).add(0.5)), mix(vec3(0.72, 0.7, 0.64), vec3(0.46, 0.52, 0.56), h2).mul(folds), cloth.mul(0.85));
-  m.metalnessNode = mix(float(0.62), float(0.1), cloth);
   return m;
 }
 
@@ -108,7 +98,7 @@ export class Balconies {
     if (k < 0.24) { const s = this.rand() < 0.5 ? -0.25 : 0.35; this.units.push(place(x + Math.cos(yaw) * s, y + 0.42, z - Math.sin(yaw) * s, yaw)); }
   }
   build(scene: THREE.Scene) {
-    const wall = parapetMaterial(), frames = painted(0.6), panes = paneMaterial();
+    const wall = parapetMaterial(), frames = painted(0.6), panes = flatGlass(0.16, true, THREE.DoubleSide);
     for (const s of ['out', 'mid'] as const) {
       scene.add(instanced(body(s), wall, this.spots[s].flat()));
       this.spots[s].forEach((ms, i) => { if (!ms.length) return; const g = i < 4 ? glazed(s, LOOKS[i]) : open(s); scene.add(instanced(g.solid, frames, ms, i < 4), instanced(g.glass, panes, ms, false)); });

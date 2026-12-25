@@ -13,7 +13,7 @@ h1{font-size:30px;line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}
 #card p{margin:0 0 18px;color:#4b565c}
 dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 22px;font-size:14px}
 dt{font-weight:650}dd{margin:0;color:#4b565c}
-#sky{display:flex;margin:0 0 20px;border:1px solid #b9b5a6;border-radius:4px;overflow:hidden}#sky button{flex:1;padding:9px;border:0;background:none;color:#4b565c;font:600 15px system-ui;cursor:pointer}#sky button[aria-pressed=true]{background:#1d2529;color:#f7f5ee}#sky button:focus-visible{outline:3px solid #14408c;outline-offset:-3px}
+.pick{display:flex;margin:0 0 12px;border:1px solid #b9b5a6;border-radius:4px;overflow:hidden}.pick button{flex:1;padding:9px;border:0;background:none;color:#4b565c;font:600 15px system-ui;cursor:pointer}.pick button[aria-pressed=true]{background:#1d2529;color:#f7f5ee}.pick button:focus-visible{outline:3px solid #14408c;outline-offset:-3px}
 #go{width:100%;padding:13px;border:0;border-radius:4px;background:#e3a21a;color:#1d1400;font:650 17px system-ui;cursor:pointer}
 #go:disabled{background:#d9d5c8;color:#6b6a62;cursor:default}#go:not(:disabled):hover{background:#f0b22c}
 #go:focus-visible{outline:3px solid #14408c;outline-offset:2px}
@@ -32,8 +32,9 @@ dt{font-weight:650}dd{margin:0;color:#4b565c}
 <body>
 <div id="menu"><div id="card">
   <h1>Лианозово</h1><p>Псковская улица, 2 к2.</p>
-  <div id="sky" role="group" aria-label="Погода"><button id="dry" aria-pressed="true">Ясно</button><button id="wet" aria-pressed="false">Дождь</button></div>
-  <dl><dt>WASD</dt><dd>газ, тормоз и задний ход, руль</dd><dt>Пробел</dt><dd>ручник</dd><dt>Мышь</dt><dd>смотреть вокруг, колесо — ближе и дальше</dd><dt>E</dt><dd>выйти и пересесть в другую машину, качнуть качели</dd><dt>V, M, Q</dt><dd>вид: снаружи, с капота, за рулём; карта; графика</dd><dt>P</dt><dd>дождь и ясная погода</dd><dt>N, H, L</dt><dd>звук, сигнал, фары</dd><dt>R</dt><dd>вытащить машину, если застряла</dd></dl>
+  <div class="pick" role="group" aria-label="Погода"><button id="dry" aria-pressed="true">Ясно</button><button id="wet" aria-pressed="false">Дождь</button></div>
+  <div class="pick" role="group" aria-label="Время суток"><button id="day" aria-pressed="true">День</button><button id="evening" aria-pressed="false">Ближе к вечеру</button></div>
+  <dl><dt>WASD</dt><dd>газ, тормоз и задний ход, руль</dd><dt>Пробел</dt><dd>ручник</dd><dt>Мышь</dt><dd>смотреть вокруг, колесо — ближе и дальше</dd><dt>E</dt><dd>выйти и пересесть в другую машину, качнуть качели</dd><dt>V, M, Q</dt><dd>вид: снаружи, с капота, за рулём; карта; графика</dd><dt>P, T</dt><dd>дождь; день или вечер</dd><dt>N, H, L</dt><dd>звук, сигнал, фары</dd><dt>R</dt><dd>вытащить машину, если застряла</dd></dl>
   <button id="go" disabled>Загрузка</button><div id="status" role="status">Запускаю графику…</div>
 </div></div>
 <div id="hud" hidden><div id="place"></div><div id="fps"></div><div id="speed"></div><div id="hint"></div><div id="toast" role="status"></div><canvas id="mini"></canvas></div>

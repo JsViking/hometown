@@ -5,6 +5,7 @@ import { AMOUNT, onTrunk, layer } from './textures';
 import { T, noiseTexture, place } from './util';
 import { bush, leafTexture, leafy, pine, spruce, type Tree } from './trees';
 import { OVERCAST } from './weather';
+import { EVENING, SUN } from './hour';
 import { YARD, yardTrees } from './yard';
 import { FORECOURTS } from './places';
 import { litter } from './litter';
@@ -40,7 +41,7 @@ function woodMaterial(birch: boolean) {
   return m;
 }
 /** Sky light on matt foliage as two colours, from above and from below, plus a faint sheen: a lookup in the sky map for every leaf costs far more and looks the same. */
-export const SKYLIGHT = { up: T.uniform(new THREE.Color(0.46, 0.67, 0.85)), down: T.uniform(new THREE.Color(0.47, 0.77, 0.67)), sheen: T.uniform(new THREE.Color(0.007, 0.003, 0.0135)) };
+export const SKYLIGHT = { up: T.uniform(EVENING ? new THREE.Color(0.44, 0.5, 0.6) : new THREE.Color(0.46, 0.67, 0.85)), down: T.uniform(EVENING ? new THREE.Color(0.52, 0.55, 0.42) : new THREE.Color(0.47, 0.77, 0.67)), sheen: T.uniform(new THREE.Color(0.007, 0.003, 0.0135)) };
 function leafMaterial(tex: THREE.Texture, a: number, b: number, sway: number) {
   const { texture, uv, attribute, mix, positionLocal, time, sin, vec3, vec4, float, normalView, positionViewDirection, cameraViewMatrix, uniform } = T;
   const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
@@ -59,14 +60,15 @@ function leafMaterial(tex: THREE.Texture, a: number, b: number, sway: number) {
   m.positionNode = p.add(vec3(sin(time.mul(1.3).add(ph)), sin(time.mul(2.1).add(ph.mul(3))).mul(0.4), sin(time.mul(1.1).add(ph.mul(1.7)))).mul(p.y.mul(0.006).min(0.08)).mul(uniform(sway)));
   return m;
 }
-export const SUN_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 43), THREE.MathUtils.degToRad(-52));
+export const SUN_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - SUN.up), THREE.MathUtils.degToRad(SUN.turn));
 
 export interface Plant { s: number; m: THREE.Matrix4; x: number; z: number; h: number; d: number }
 interface Meshes { wood: THREE.InstancedMesh; simple: THREE.InstancedMesh; near: THREE.InstancedMesh; far: THREE.InstancedMesh; tiny: THREE.InstancedMesh; woodShadow: THREE.InstancedMesh; leafShadow: THREE.InstancedMesh }
 /** Plant heights by species, for deciding what is in the picture. */
-const HEIGHT = [12, 15, 11, 14, 9, 1.6, 13.8];
+const HEIGHT = [12, 15, 11, 14, 9, 1.6, 13.8, 16, 12, 6.6];
+const BUSH = 5, MAPLE = 7, WILLOW = 8, ROWAN = 9;
 /** Where the tip of a one-metre shadow falls. */
-const CAST = { x: -SUN_DIR.x / SUN_DIR.y, z: -SUN_DIR.z / SUN_DIR.y };
+const CAST = { x: -SUN_DIR.x / SUN_DIR.y, z: -SUN_DIR.z / SUN_DIR.y }, WIDE = Math.max(0.95, 0.35 + Math.hypot(CAST.x, CAST.z) * 0.5);
 
 export class Foliage {
   private species: Species[] = [];
@@ -78,16 +80,20 @@ export class Foliage {
     const bark = woodMaterial(false), birchBark = woodMaterial(true);
     const green = leafMaterial(broadT, 0x587f30, 0x92ad45, 1), birchLeaf = leafMaterial(birchT, 0x6c9139, 0xa5bb52, 1.6), needles = leafMaterial(spruceT, 0x2a4a33, 0x3f6242, 0.3), bushLeaf = leafMaterial(broadT, 0x4c7630, 0x7fa040, 0.6);
     this.species = [
-      { ...leafy({ seed: 11, height: 12, spread: 3.3, foot: 0.24, boughs: 19, up: 0.95, end: 0.05, twigs: 5, cards: 1000, card: 0.85, droop: 0.35, lean: 0.3 }), woodMat: birchBark, leafMat: birchLeaf },
-      { ...leafy({ seed: 23, height: 15, spread: 3.7, foot: 0.26, boughs: 22, up: 0.9, end: -0.45, twigs: 5, cards: 1180, card: 0.88, droop: 0.75, lean: 0.5 }), woodMat: birchBark, leafMat: birchLeaf },
-      { ...leafy({ seed: 37, height: 11, spread: 4.3, foot: 0.22, boughs: 17, up: 0.75, end: 0.3, twigs: 6, cards: 1080, card: 0.95, droop: 0.05, lean: 0.35 }), woodMat: bark, leafMat: green },
-      { ...leafy({ seed: 41, height: 14, spread: 5, foot: 0.22, boughs: 20, up: 0.8, end: 0.25, twigs: 6, cards: 1300, card: 1, droop: 0.05, lean: 0.4 }), woodMat: bark, leafMat: green },
+      { ...leafy({ seed: 11, height: 12, spread: 3.3, foot: 0.24, boughs: 19, up: 0.95, end: 0.05, twigs: 5, cards: 1250, card: 0.85, droop: 0.35, lean: 0.3 }), woodMat: birchBark, leafMat: birchLeaf },
+      { ...leafy({ seed: 23, height: 15, spread: 3.7, foot: 0.26, boughs: 22, up: 0.9, end: -0.45, twigs: 5, cards: 1450, card: 0.88, droop: 0.75, lean: 0.5 }), woodMat: birchBark, leafMat: birchLeaf },
+      { ...leafy({ seed: 37, height: 11, spread: 4.3, foot: 0.22, boughs: 17, up: 0.75, end: 0.3, twigs: 6, cards: 1400, card: 0.95, droop: 0.05, lean: 0.35 }), woodMat: bark, leafMat: green },
+      { ...leafy({ seed: 41, height: 14, spread: 5, foot: 0.22, boughs: 20, up: 0.8, end: 0.25, twigs: 6, cards: 1700, card: 1, droop: 0.05, lean: 0.4 }), woodMat: bark, leafMat: green },
       { ...spruce(), woodMat: bark, leafMat: needles },
       { ...bush(), woodMat: bark, leafMat: bushLeaf },
       { ...pine(), woodMat: pineMaterial(), leafMat: leafMaterial(pineT, 0x3f5f38, 0x6b8548, 0.6) },
+      // an old maple with a round dense dome, a willow with hanging shoots, a small rowan full of berries
+      { ...leafy({ seed: 53, height: 16, spread: 5.7, foot: 0.17, boughs: 25, up: 0.78, end: 0.32, twigs: 7, cards: 2300, card: 1.08, droop: 0.18, lean: 0.45, wide: 0.42 }), woodMat: bark, leafMat: leafMaterial(leafTexture('maple'), 0x4a7428, 0x86a03a, 0.9) },
+      { ...leafy({ seed: 67, height: 12, spread: 5.2, foot: 0.2, boughs: 21, up: 1, end: -0.55, twigs: 6, cards: 2300, card: 1.02, droop: 0.9, lean: 0.8, wide: 0.45, weep: true }), woodMat: bark, leafMat: leafMaterial(leafTexture('willow'), 0x6f8f4a, 0xa3b566, 2) },
+      { ...leafy({ seed: 71, height: 6.6, spread: 2.2, foot: 0.2, boughs: 15, up: 0.95, end: 0.2, twigs: 5, cards: 640, card: 0.72, droop: 0.25, lean: 0.25, wide: 0.5 }), woodMat: bark, leafMat: leafMaterial(leafTexture('rowan'), 0xdcdcd0, 0xf6f2dc, 1) },
     ];
     this.lists.push(...this.species.map((): Plant[] => []));
-    this.scatter(ground, col);
+    this.scatter(ground, col); this.vary(ground);
     ground.tread(this.lists.flatMap((l, s) => (s === 5 ? [] : l.map((p): [number, number, number] => [p.x, p.z, 0.75 + (Math.abs(p.x * 7.3 + p.z * 3.1) % 1) * 0.8]))));
     this.species.forEach((s, i) => {
       const n = Math.max(1, this.lists[i].length);
@@ -182,6 +188,33 @@ export class Foliage {
     for (const [x, z, s, k] of FORECOURTS.trees) add(s, x, z, k, true);
   }
 
+  /** Gives the planted trees their kinds and statures from where they stand, so nothing else moves; then tall shrubs beside some of them. */
+  private vary(ground: Ground) {
+    const chance = (x: number, z: number, k: number) => { const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+    const room = (x: number, z: number, d: number) => !town.buildings.some((b) => Math.abs(b.outer[0][0] - x) < 170 && Math.abs(b.outer[0][1] - z) < 170 && lineDist(x, z, [...b.outer, b.outer[0]]) < d);
+    const all = this.lists.flat(), shrubs: Plant[] = [];
+    this.lists.forEach((l) => (l.length = 0));
+    for (const p of all) {
+      const c = chance(p.x, p.z, 1), t = chance(p.x, p.z, 2);
+      let up = 1, out = 1;
+      if (p.s < 4) {
+        up = 1.08 + t * 0.34; out = 1 + t * 0.14;
+        const small = p.h < HEIGHT[p.s] * 0.62; // young trees planted by the shops stay as they are
+        if (!small && p.s === 3 && c < 0.55) { p.s = MAPLE; up = 0.92 + t * 0.26; }
+        else if (!small && p.s === 2 && c < 0.2) { p.s = ROWAN; up = 0.9 + t * 0.35; out = 1; }
+        else if (!small && p.s === 2 && c < 0.42 && room(p.x, p.z, 9)) { p.s = WILLOW; up = 0.9 + t * 0.3; }
+        const k = p.m.getMaxScaleOnAxis(); p.h = HEIGHT[p.s] * k * up;
+        p.m.scale(new THREE.Vector3(out, up, out));
+      }
+      this.lists[p.s].push(p);
+      if (p.s === BUSH || c > 0.86 || c < 0.68 || !inPlay(p.x, p.z)) continue;
+      const a = t * 6.28, d = 1.6 + t * 1.6, X = p.x + Math.cos(a) * d, Z = p.z + Math.sin(a) * d, k = 1.35 + chance(p.x, p.z, 3) * 0.5;
+      if ([[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].some(([x, z]) => [0, 1, 2].some((i) => ground.sample(X + x, Z + z, i as 0) > 40)) || YARD.porch(X, Z) || FORECOURTS.clear.some((q) => inside(X, Z, q)) || !room(X, Z, 2.2)) continue;
+      shrubs.push({ s: BUSH, x: X, z: Z, h: 1.6 * k, d: 0, m: place(X, 0, Z, a, k * 0.9, k, k * 0.9) });
+    }
+    this.lists[BUSH].push(...shrubs);
+  }
+
   /** Sorts the plants in the picture into detailed and simple versions, nearest first so hidden leaves are skipped cheaply. */
   update(view: View, nearRadius: number) {
     const { x, z } = view.at;
@@ -193,7 +226,7 @@ export class Foliage {
         if (p.s === 5 && p.d > 110) continue;
         if (view.sees(p.x, p.h * 0.55, p.z, p.h * 0.6)) shown.push(p);
         // a tree outside the picture can still throw its shadow into it
-        if (p.d < nearRadius + 75 && view.sees(p.x + CAST.x * p.h * 0.5, p.h * 0.4, p.z + CAST.z * p.h * 0.5, p.h * 0.95)) {
+        if (p.d < nearRadius + 75 && view.sees(p.x + CAST.x * p.h * 0.5, p.h * 0.4, p.z + CAST.z * p.h * 0.5, p.h * WIDE)) {
           m.leafShadow.setMatrixAt(ls++, p.m);
           if (p.s !== 5) m.woodShadow.setMatrixAt(ws++, p.m);
         }

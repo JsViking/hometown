@@ -33,6 +33,9 @@ export class Hud {
     }
     localStorage.setItem('rain', rain ? '1' : '0');
   }
+  hour(evening: boolean, pick: (evening: boolean) => void) {
+    for (const [id, mine] of [['day', false], ['evening', true]] as const) { $(id).setAttribute('aria-pressed', String(evening === mine)); ($(id) as HTMLButtonElement).onclick = () => pick(mine); }
+  }
   start() { $('menu').hidden = true; $('hud').hidden = false; }
   fail(e: unknown) { $('status').textContent = `Не удалось запустить сцену: ${e instanceof Error ? e.message : e}`; $('go').hidden = true; }
   toggleMap() { this.big = !this.big; this.mini.classList.toggle('big', this.big); }

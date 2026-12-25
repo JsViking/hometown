@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { T } from './util';
 import { BEAM, headlight } from './beam';
 import { LAMPS } from './cockpit';
+import { EVENING } from './hour';
 import { SUN_DIR } from './foliage';
 import { FALL, MIST, OVERCAST } from './weather';
 
@@ -69,5 +70,5 @@ export class Shafts {
     })();
   }
   /** Colour of that light. */
-  readonly tint = T.mix(T.vec3(5.2, 4.6, 3.7), T.vec3(1, 0.94, 0.82), OVERCAST);
+  readonly tint = T.mix((EVENING ? T.vec3(6.2, 4.1, 2.3) : T.vec3(5.2, 4.6, 3.7)), T.vec3(1, 0.94, 0.82), OVERCAST);
 }

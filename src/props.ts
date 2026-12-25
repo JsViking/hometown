@@ -10,6 +10,7 @@ import { buildMagnit } from './magnit';
 import { buildCorner } from './corner';
 import { buildSchool } from './school';
 import { buildGarden } from './garden';
+import { buildStreet, type Post } from './street';
 
 const PANEL = 2.5;
 
@@ -59,10 +60,10 @@ function crossing(pts: P2[], ax: number, az: number, bx: number, bz: number) {
 }
 
 function lamps(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
-  const street: THREE.Matrix4[] = [], yard: THREE.Matrix4[] = [], double: THREE.Matrix4[] = [], spots: P2[] = [];
+  const street: THREE.Matrix4[] = [], yard: THREE.Matrix4[] = [], double: THREE.Matrix4[] = [], spots: P2[] = [], rows: Post[][] = [], others: Post[] = [];
   for (const here of [inCore, inPlay]) for (const r of town.roads) {
     if (!isCarRoad(r) || !r.pts.some((p) => here(p[0], p[1], 40))) continue;
-    const big = isStreet(r) && r.width >= 7;
+    const big = isStreet(r) && r.width >= 7, row: Post[] = []; rows.push(row);
     along(r.pts, big ? 32 : 38, 9, (x, z, dx, dz) => {
       const o = r.width / 2 + 0.8, X = x - dz * o, Z = z + dx * o;
       if (!here(X, Z, 40) || YARD.own(X, Z) || town.areas.some((a) => a.kind === 'parking' && inside(X, Z, a.pts)) || spots.some((s) => Math.hypot(s[0] - X, s[1] - Z) < 22)) return;
@@ -70,6 +71,7 @@ function lamps(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
       if (town.buildings.some((b) => lineDist(X, Z, [...b.outer, b.outer[0]]) < 1.5)) return;
       spots.push([X, Z]);
       (r.verge ? double : big ? street : yard).push(place(X, 0, Z, Math.atan2(dz, -dx)));
+      (big || r.verge ? row : others).push({ x: X, z: Z, h: r.verge ? 9 : big ? 8.5 : 7, r: r.verge ? 0.105 : big ? 0.113 : 0.121, yaw: Math.atan2(dz, -dx) });
       col.disc(X, Z, 0.16);
     });
   }
@@ -79,6 +81,7 @@ function lamps(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
   const arm = (k: number) => merge([box(0.06, 0.06, 1.75, 0, 0, 0.85, 0x5a5f63), box(0.24, 0.09, 0.75, 0, 0.02, 1.95, 0x3a3e41), box(0.18, 0.02, 0.55, 0, -0.03, 1.95, 0xf4f1e4)]).rotateX(-0.27).rotateY(k ? Math.PI : 0).translate(0, 9, 0);
   scene.add(instanced(merge([cyl(0.11, 0.05, 9, 0, 4.5, 0, 0x5a5f63), cyl(0.14, 0.13, 1.1, 0, 0.55, 0, 0x5a5f63), arm(0), arm(1)]), mat, double));
   scene.add(instanced(lamp(8.5, 0x9a9ea0, 0.12), mat, street), instanced(lamp(7, 0xa09c93, 0.13), mat, yard));
+  return { rows, others };
 }
 
 function rails(scene: THREE.Scene, mat: THREE.Material) {
@@ -156,5 +159,6 @@ function stops(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
 
 export function buildProps(scene: THREE.Scene, col: Collision) {
   const mat = painted();
-  fences(scene, col, mat); lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col); stops(scene, col, mat); buildYard(scene, col); buildPlaces(scene, col); buildCorner(scene, col); buildMagnit(scene, col); buildSchool(scene, col); buildGarden(scene, col);
+  fences(scene, col, mat); const posts = lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col); stops(scene, col, mat); buildYard(scene, col); buildPlaces(scene, col); buildCorner(scene, col); buildMagnit(scene, col); buildSchool(scene, col); buildGarden(scene, col);
+  buildStreet(scene, col, posts.rows, posts.others);
 }

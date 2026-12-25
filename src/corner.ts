@@ -4,6 +4,8 @@ import { town, type P2 } from './map';
 import { masonry } from './textures';
 import { box, cyl, merge, paint, painted, sign } from './util';
 import { BAKERY, Face, LODGE, LODGE_END, LODGE_WEST } from './places';
+import { shopGlass } from './rooms';
+import { Stains } from './stains';
 import type { Collision } from './collision';
 
 type G = THREE.BufferGeometry;
@@ -282,5 +284,14 @@ export function buildCorner(scene: THREE.Scene, col: Collision) {
 
   const add = (g: G[], m: THREE.Material, cast: boolean) => { for (const q of g) if (q.attributes.uv) q.deleteAttribute('uv'); const mesh = new THREE.Mesh(merge(g), m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
   const mat = masonry(2, THREE.DoubleSide);
-  add(solid, mat, true); add([...fine, ...flowers], painted(0.7, 0, THREE.DoubleSide), false); add(glass, painted(0.06, 0.55), false);
+  add(solid, mat, true); add([...fine, ...flowers], painted(0.7, 0, THREE.DoubleSide), false); add(glass, shopGlass(true), false);
+  // water below the sills, at the drain pipes and the air conditioner; rust under the bolts of the ledge
+  const marks = new Stains();
+  for (const [f, s, y, w] of [[H, 3.1, 1.07, 2.4], [H, H.L - 3.1, 1.07, 2.4], [LODGE_WEST, 3.4, 1.1, 1.9], [LODGE_WEST, 8.6, 1.1, 1.9]] as const) marks.add(f, s, y, w, 0.5, 0.012, true);
+  marks.add(LODGE_WEST, 6, 4.57, 1.6, 1.3, 0.012, true); marks.add(LODGE_WEST, 10.6, 2.3, 0.8, 1.6, 0.012, false, 0.5);
+  for (const s of [0.34, e - 1.94, e + 1.94, H.L - 0.34]) marks.add(H, s, 3, 0.5, 2.4, 0.012, false, 0.15);
+  for (const f of [LODGE_WEST, LODGE_END]) for (const s of [0.25, f.L - 0.25, f.L * 0.37]) marks.add(f, s, 3.1, 0.7, 2.3, 0.012);
+  for (const s of [11.4, 21.6, 24.2, 27.2, 29.6]) marks.add(K, s, 3.05, 0.55, 1.9, 0.096, false, 0.25);
+  for (const f of near) for (const s of [0.7, f.L * 0.6]) if (f.L > 1.4) marks.add(f, s, 3.05, 0.6, 1.8, 0.096, false, 0.2);
+  marks.build(scene);
 }

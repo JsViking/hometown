@@ -1,13 +1,14 @@
 import { LAYER } from './view';
 import * as THREE from 'three/webgpu';
 import { town, inPlay, centroid, rng, type Building, type P2 } from './map';
-import { weathered } from './wear';
+import { alongWall, weathered } from './wear';
 import { AMOUNT, nearby, masonry, onBox, surfaceAt, layer } from './textures';
 import { T, noiseTexture, box, cyl, merge, paint, place, painted, instanced, sign } from './util';
 import type { Collision } from './collision';
 import { RECESS } from './places';
 import { walls10, LOBBY_DEPTH, OFFICE_10 } from './house10';
 import { SIDE_DOORS } from './yard';
+import { flatGlass } from './rooms';
 import { Balconies } from './balcony';
 import { equipment, slatBench, yardBench } from './play';
 
@@ -111,8 +112,9 @@ function wallMaterial() {
   const base = attribute('base', 'vec3'), accent = attribute('accent', 'vec3'), plinthC = attribute('plinthC', 'vec3');
   const u = face.x, y = face.y, w = face.z, kind = face.w;
   const f = y.sub(grid.y).div(grid.x), cell = fract(f), s = u.div(w);
-  const n = texture(noiseTexture(), vec2(positionWorld.x.add(positionWorld.z), y).mul(0.045));
-  const streak = texture(noiseTexture(), vec2(positionWorld.x.add(positionWorld.z).mul(0.16), y.mul(0.012)));
+  const run = alongWall();
+  const n = texture(noiseTexture(), vec2(run, y).mul(0.045));
+  const streak = texture(noiseTexture(), vec2(run.mul(0.057), y.mul(0.009)));
   const edge = min(min(s, s.oneMinus()).mul(w), min(cell, cell.oneMinus()).mul(grid.x));
   const seam = smoothstep(0.012, 0.035, edge);
   const inCell = smoothstep(0.1, 0.13, edge);
@@ -161,24 +163,12 @@ function wallMaterial() {
   // paint and concrete with their grain; glazed tiles are smoother
   const wall = step(grid.y, y), skin = onBox(mix(float(layer('concrete')), float(layer('plaster')), wall).add(0.5).floor(), 2), k = AMOUNT.mul(mix(float(1), isBlue.max(is(TILED)).mul(0.6).oneMinus().mul(0.75), wall));
   // water runs from the seams between floors and from the ends of the window sills
-  const sill = smoothstep(0.07, 0.02, abs(abs(s.sub(0.5)).sub(0.22))).mul(smoothstep(0, 0.3, cell)).mul(smoothstep(0.34, 0.28, cell)).mul(step(kind, BARE - 0.5));
+  const wet = smoothstep(0.38, 0.72, texture(noiseTexture(), vec2(run.mul(0.071), f.floor().mul(0.137))).b);
+  const sill = smoothstep(0.07, 0.02, abs(abs(s.sub(0.5)).sub(0.22))).mul(smoothstep(wet.mul(-0.3).add(0.3), 0.32, cell)).mul(smoothstep(0.34, 0.28, cell)).mul(wet).mul(step(kind, BARE - 0.5));
   const under = smoothstep(0.55, 1, cell).mul(0.75).add(sill.mul(1.2)).mul(is(BLANK).oneMinus()).add(0.3).mul(farWin.oneMinus()).mul(wall);
   mat.colorNode = mix(plinth, c, wall).mul(weathered(y, under)).mul(mix(vec3(1), skin.ratio, k.mul(nearby(30, 0.35))));
   mat.normalNode = skin.normal(k.mul(farWin.oneMinus()));
   mat.roughnessNode = mix(float(0.9), float(0.25), farWin);
-  return mat;
-}
-
-function glassMaterial() {
-  const { mix, step, vec3, hash, instanceIndex, float, positionGeometry, fract, smoothstep, abs, texture, positionWorld } = T;
-  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.06, metalness: 0.55 });
-  const h = hash(instanceIndex), h2 = hash(instanceIndex.add(911));
-  // some windows have curtains or blinds behind the pane
-  const curtain = step(0.52, h).mul(step(0.18, abs(positionGeometry.x).add(h2.mul(0.35))));
-  const folds = texture(noiseTexture(), positionWorld.xz.mul(1.7)).r.mul(0.35).add(0.7);
-  const cloth = mix(vec3(0.62, 0.6, 0.55), vec3(0.42, 0.45, 0.5), h2).mul(folds);
-  mat.colorNode = mix(vec3(0.3, 0.36, 0.42).mul(h2.mul(0.5).add(0.6)), cloth, curtain.mul(0.75));
-  mat.metalnessNode = mix(float(0.65), float(0.12), curtain);
   return mat;
 }
 
@@ -370,7 +360,7 @@ const BLUE_STREET: [number, number, string][] = [[-38.77, 168.23, 'AAA' + 'LLLLA
 const COTTAGES: Record<string, [number, number]> = { 'Зональная улица, 5': [0xe4e1d8, 0x8c2434], 'Зональная улица, 3': [0xe4e1d8, 0x8c2434], 'Зональная улица, 10 с1': [0xa3a09a, 0x55585a], 'Зональная улица, 8 с1': [0xe0ded7, 0x3a302c] };
 
 export function buildBuildings(scene: THREE.Scene, col: Collision) {
-  const wallMat = wallMaterial(), glassMat = glassMaterial(), solidMat = painted(), benchMat = equipment(), stoneMat = masonry();
+  const wallMat = wallMaterial(), glassMat = flatGlass(-1.62), loggiaMat = flatGlass(0.1, true), solidMat = painted(), benchMat = equipment(), stoneMat = masonry();
   const roofs: THREE.BufferGeometry[][] = [[], []], lifts: THREE.BufferGeometry[][] = [[], []]; // near the player, far away
   const felt = surfaceAt(T.uniform(layer('concrete')), T.positionWorld.xz.div(2.4)), roofMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 });
   roofMat.colorNode = T.uniform(new THREE.Color(0x4a4a4c)).mul(T.mix(T.vec3(1), felt.ratio, AMOUNT));
@@ -577,7 +567,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
       // every flat has clad its balcony in its own way
       const tints = (kind === 'bay' ? [st.bulge ?? st.loggia] : kind === 'bare' ? [st.loggia] : kind ? [0xc9ccca, 0xb4babd, 0xdedcd2, 0xa3abb0, 0xd3d6d6] : [st.loggia]).map((c) => new THREE.Color(c));
       scene.add(instanced(g.solid, stoneMat, ms, true, ms.map(() => tints[(rand() * tints.length) | 0])));
-      if (g.glass) scene.add(instanced(g.glass, glassMat, ms, false));
+      if (g.glass) scene.add(instanced(g.glass, loggiaMat, ms, false));
     }
 
     // roof slab, then a pitched roof or lift housings on top

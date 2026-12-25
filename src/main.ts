@@ -18,6 +18,7 @@ import { Spray } from './spray';
 import { FALL, LEAN, MIRROR, MIST, WET, SEATED, SHELTER, Weather, overcast, rainfall, reflections } from './weather';
 import { buildBuildings } from './buildings';
 import { buildProps } from './props';
+import { EVENING, setHour } from './hour';
 import { Foliage, SKYLIGHT, SUN_DIR } from './foliage';
 import { Cars, type Car } from './cars';
 import { Player } from './player';
@@ -45,7 +46,7 @@ async function boot() {
   }
   const isGPU = (renderer.backend as any).isWebGPUBackend === true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.5;
+  renderer.toneMappingExposure = EVENING ? 0.66 : 0.5;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   document.body.prepend(renderer.domElement);
@@ -68,23 +69,23 @@ async function boot() {
   sky.material.colorNode = overcast(sky.material.colorNode);
   const skyMap = pmrem.fromScene(skyScene, 0, 1, 5000);
   scene.environment = skyMap.texture;
-  scene.environmentIntensity = 0.26;
-  const haze = new THREE.HemisphereLight(0xfff6ea, 0xb39f7e, 0.5); // what the grid of light.ts leaves out
+  scene.environmentIntensity = EVENING ? 0.42 : 0.26;
+  const haze = new THREE.HemisphereLight(EVENING ? 0xe9e4f2 : 0xfff6ea, EVENING ? 0xb08a62 : 0xb39f7e, EVENING ? 1.05 : 0.5); // what the grid of light.ts leaves out
   scene.add(haze, bounceLight(lampLight()));
   sky.showSunDisc.value = 1; sky.renderOrder = 4; scene.add(sky); // drawn only where nothing else is
-  const sun = new THREE.DirectionalLight(0xffeed6, 5.2);
+  const sun = new THREE.DirectionalLight(EVENING ? 0xffc183 : 0xffeed6, EVENING ? 4.3 : 5.2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.layers.enable(LAYER.shadow);
   sun.shadow.camera.near = 1; sun.shadow.camera.far = 700;
   sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.06;
-  const csm = new CSMShadowNode(sun, { cascades: 3, maxFar: 260, mode: 'practical', lightMargin: 160 });
+  const csm = new CSMShadowNode(sun, { cascades: 3, maxFar: 260, mode: 'practical', lightMargin: EVENING ? 230 : 160 });
   csm.fade = true;
   if (isGPU) (sun.shadow as any).filterNode = softShadow((s) => csm.lights.findIndex((l) => (l as any).shadow === s));
   (sun.shadow as any).shadowNode = csm;
   scene.add(sun, sun.target);
   // haze: blue away from the sun, warm and bright towards it
-  const FOG = { away: T.uniform(new THREE.Color(0xa9c2da)), sun: T.uniform(new THREE.Color(0xf3e3c8)), amount: T.uniform(0.0011) };
+  const FOG = { away: T.uniform(new THREE.Color(EVENING ? 0xb5bccb : 0xa9c2da)), sun: T.uniform(new THREE.Color(EVENING ? 0xf6c48c : 0xf3e3c8)), amount: T.uniform(0.0011) };
   const towards = T.positionWorld.sub(T.cameraPosition).normalize().dot(T.uniform(SUN_DIR)).max(0);
   scene.fogNode = T.fog(T.mix(FOG.away, FOG.sun, towards.pow(4)), hazeFactor(FOG.amount));
   const shafts = new Shafts(csm as any);
@@ -235,6 +236,7 @@ async function boot() {
       if (e.code === 'KeyM') hud.toggleMap();
       if (e.code === 'KeyN') hud.toast(sound.toggle() ? 'Звук выключен' : 'Звук включён');
       if (e.code === 'KeyP') { const rain = !weather.raining; weather.set(rain); hud.weather(rain); hud.toast(rain ? 'Начинается дождь' : 'Дождь заканчивается'); }
+      if (e.code === 'KeyT') { hud.toast(EVENING ? 'Возвращаю день…' : 'Солнце садится…'); setTimeout(() => setHour(!EVENING), 400); }
       if (e.code === 'KeyL' && driving) { lights = !lights; hud.toast(lights ? 'Фары включены' : 'Фары выключены'); }
       if (e.code === 'KeyQ') { setQuality((quality + 1) % 3); hud.toast(`Графика: ${['быстрая', 'обычная', 'высокая'][quality]}`); }
       if (e.code === 'KeyR' && driving) { driving.vx = driving.vz = driving.gas = 0; const h = col.resolve(driving.x, driving.z, 1.6); driving.x = h.x; driving.z = h.z; driving.dirty = true; }
@@ -399,6 +401,7 @@ async function boot() {
   const rainy = localStorage.getItem('rain') === '1';
   weather.set(rainy, true);
   hud.weather(rainy, (rain) => weather.set(rain, true));
+  hud.hour(EVENING, setHour);
   hud.ready(start, isGPU);
   if (import.meta.env.DEV) {
     const { attachDev } = await import('./dev');

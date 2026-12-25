@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { town, inPlay, isCarRoad, lineDist, type Building, type P2 } from './map';
 import { masonry } from './textures';
 import { box, cyl, merge, paint, painted, sign } from './util';
+import { shopGlass } from './rooms';
 import type { Collision } from './collision';
 
 /** One wall seen from outside: `s` metres from its left end, `y` up, `o` out from the wall. */
@@ -395,5 +396,5 @@ export function buildPlaces(scene: THREE.Scene, col: Collision) {
   const mat = masonry(2, THREE.DoubleSide);
   const add = (g: THREE.BufferGeometry[], m: THREE.Material, cast: boolean) => { const mesh = new THREE.Mesh(merge(g), m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
   add(solid, mat, true);
-  add(glass, painted(0.06, 0.55), false);
+  add(glass, shopGlass(false), false);
 }
