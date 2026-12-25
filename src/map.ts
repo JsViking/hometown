@@ -1,10 +1,10 @@
 import data from './map.json';
 
 export type P2 = [number, number];
-export interface Building { id: number; addr: string; num: string; levels: number; style: string; outer: P2[]; holes: P2[][] }
-export interface Road { kind: string; width: number; name: string; pts: P2[]; tunnel: boolean; /** Grass right behind the kerb: the pavement runs apart, as a footway of its own. */ verge?: boolean; /** A path of asphalt, not of tiles. */ asphalt?: boolean }
-export interface Barrier { style: string; pts: P2[] }
-export interface Area { kind: string; sport: string; pts: P2[]; holes: P2[][] }
+export interface Building { id: number; addr: string; num: string; levels: number; style: string; outer: P2[]; holes: P2[][]; north?: boolean }
+export interface Road { /** Added with the northern part of the ring. */ north?: boolean; kind: string; width: number; name: string; pts: P2[]; tunnel: boolean; /** Grass right behind the kerb: the pavement runs apart, as a footway of its own. */ verge?: boolean; /** A path of asphalt, not of tiles. */ asphalt?: boolean }
+export interface Barrier { style: string; pts: P2[]; north?: boolean }
+export interface Area { kind: string; sport: string; pts: P2[]; holes: P2[][]; north?: boolean }
 export interface TownMap { buildings: Building[]; roads: Road[]; rails: P2[][]; barriers: Barrier[]; areas: Area[]; trees: P2[]; stops: P2[] }
 
 export const town = data as unknown as TownMap;
@@ -32,14 +32,19 @@ export const town = data as unknown as TownMap;
   for (const r of town.roads) if (r.kind === 'footway' && [-188.17, -282.07].some((x) => r.pts.some((p) => p[0] === x))) { r.asphalt = true; r.width = 2.6; }
 }
 
-/** The detailed part of the world: the red outline plus a small margin. */
-export const PLAY = { x0: -350, x1: 170, z0: -255, z1: 300 };
+/** The first detailed part, around the home yard. What is strewn at random is laid here first and with its own numbers, so it stays put when the world grows. */
+const CORE = { x0: -350, x1: 170, z0: -255, z1: 300 };
+/** The detailed part of the world: the whole ring of Зональная and Псковская. */
+export const PLAY = { x0: -395, x1: 170, z0: -480, z1: 300 };
 /** Square covered by the ground mask. */
-export const REGION = { x: -545, z: -400, size: 900 };
+export const REGION = { x: -545, z: -625, size: 1125 };
+/** The square as it was around the first part alone. */
+export const OLD_REGION = { x: -545, z: -400, size: 900 };
 
 export const isStreet = (r: Road) => ['secondary', 'tertiary', 'tertiary_link', 'residential', 'unclassified'].includes(r.kind);
 export const isCarRoad = (r: Road) => isStreet(r) || r.kind === 'service';
-export const inPlay = (x: number, z: number, m = 0) => x > PLAY.x0 - m && x < PLAY.x1 + m && z > PLAY.z0 - m && z < PLAY.z1 + m;
+const within = (b: typeof PLAY) => (x: number, z: number, m = 0) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
+export const inPlay = within(PLAY), inCore = within(CORE);
 
 export function centroid(pts: P2[]): P2 {
   let x = 0, z = 0;

@@ -45,9 +45,9 @@ export class Hud {
     $('fps').textContent = `${Math.round(s.fps)} к/с · ${s.gpu ? 'WebGPU' : 'WebGL 2'}`;
     if (this.tick % 30 === 1) $('place').textContent = this.where(s.x, s.z);
     const c = this.mini, g = c.getContext('2d')!, W = (c.width = c.clientWidth * devicePixelRatio), H = (c.height = c.clientHeight * devicePixelRatio);
-    const metres = this.big ? 560 : 170, k = W / (metres * this.scale);
+    const metres = this.big ? 840 : 170, k = W / (metres * this.scale);
     g.save(); g.translate(W / 2, H / 2);
-    const cx = this.big ? -95 : s.x, cz = this.big ? 20 : s.z;
+    const cx = this.big ? -110 : s.x, cz = this.big ? -85 : s.z;
     g.drawImage(this.map, -(cx - REGION.x) * this.scale * k, -(cz - REGION.z) * this.scale * k, this.map.width * k, this.map.height * k);
     g.translate((s.x - cx) * this.scale * k, (s.z - cz) * this.scale * k); g.rotate(Math.PI - s.yaw);
     const r = 7 * devicePixelRatio;

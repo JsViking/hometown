@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { town, lineDist, REGION, inPlay, isCarRoad, inside, rng, type P2 } from './map';
+import { town, lineDist, REGION, OLD_REGION, inPlay, inCore, isCarRoad, inside, rng, type P2 } from './map';
 import { skyOverhead } from './light';
 import { AMOUNT, onTrunk, layer } from './textures';
 import { T, noiseTexture, place } from './util';
@@ -112,16 +112,24 @@ export class Foliage {
     const g = c.getContext('2d', { willReadFrequently: true })!;
     const path = (pts: P2[], close: boolean) => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0] - REGION.x, p[1] - REGION.z) : g.moveTo(p[0] - REGION.x, p[1] - REGION.z))); if (close) g.closePath(); };
     g.strokeStyle = g.fillStyle = '#f00';
-    for (const r of town.roads) if (!r.tunnel) { path(r.pts, false); g.lineWidth = r.width + (isCarRoad(r) ? 2.6 : 1.6); g.stroke(); }
+    /** Paints what trees keep away from: first the map as it was, then with the north. Returns the ways alone and everything. */
+    const paintMap = (north: boolean) => {
+    const mine = (o: { north?: boolean }) => north || !o.north;
+    for (const r of town.roads) if (!r.tunnel && mine(r)) { path(r.pts, false); g.lineWidth = r.width + (isCarRoad(r) ? 2.6 : 1.6); g.stroke(); }
     for (const r of town.rails) { path(r, false); g.lineWidth = 9; g.stroke(); }
-    for (const a of town.areas) if (a.kind !== 'wood') { path(a.pts, true); g.fill(); g.lineWidth = 2; g.stroke(); }
-    for (const b of town.barriers) { path(b.pts, false); g.lineWidth = 2; g.stroke(); }
+    for (const a of town.areas) if (a.kind !== 'wood' && mine(a)) { path(a.pts, true); g.fill(); g.lineWidth = 2; g.stroke(); }
+    for (const b of town.barriers) if (mine(b)) { path(b.pts, false); g.lineWidth = 2; g.stroke(); }
     const ways = g.getImageData(0, 0, N, N).data.slice();
-    for (const b of town.buildings) { path(b.outer, true); g.fill(); g.lineWidth = b.levels > 3 ? 9 : 6; g.stroke(); }
+    for (const b of town.buildings) if (mine(b)) { path(b.outer, true); g.fill(); g.lineWidth = b.levels > 3 ? 9 : 6; g.stroke(); }
     for (const p of YARD.noTrees) { path(p, true); g.fill(); }
-    const all = g.getImageData(0, 0, N, N).data;
+    return { ways, all: g.getImageData(0, 0, N, N).data };
+    };
+    const old = paintMap(false);
+    g.clearRect(0, 0, N, N);
+    const now = paintMap(true);
     const busy = (d: Uint8ClampedArray, x: number, z: number) => { const i = Math.round(x - REGION.x), j = Math.round(z - REGION.z); return i < 1 || j < 1 || i >= N - 1 || j >= N - 1 || d[(j * N + i) * 4] > 60; };
-    const r = rng(99), woods = town.areas.filter((a) => a.kind === 'wood');
+    let r = rng(99);
+    const woods = town.areas.filter((a) => a.kind === 'wood' && !a.north);
     const add = (s: number, x: number, z: number, k: number) => {
       this.lists[s].push({ s, x, z, h: HEIGHT[s] * k, d: 0, m: place(x, 0, z, r() * 6.3, k * (0.9 + r() * 0.2), k, k * (0.9 + r() * 0.2)) });
       if (s !== 5 && inPlay(x, z, 60)) col.disc(x, z, 0.24 * k);
@@ -129,23 +137,23 @@ export class Foliage {
     const pick = () => { const t = r(); return t < 0.2 ? 0 : t < 0.38 ? 1 : t < 0.68 ? 2 : t < 0.94 ? 3 : 4; };
     for (const [x, z] of town.trees) if (ground.sample(x, z, 0) < 60) { const s = pick(), k = 0.9 + r() * 0.3; if (ground.sample(x, z, 1) < 60) add(s, x, z, k); else { r(); r(); r(); } }
     for (const [x, z, s, k] of yardTrees()) add(s, x, z, k);
-    const step = 6.2;
-    for (let x = REGION.x + 4; x < REGION.x + N - 4; x += step) for (let z = REGION.z + 4; z < REGION.z + N - 4; z += step) {
+    const step = 6.2, { x: ox, z: oz, size: on } = OLD_REGION;
+    for (let x = ox + 4; x < ox + on - 4; x += step) for (let z = oz + 4; z < oz + on - 4; z += step) {
       const X = x + (r() - 0.5) * step * 0.9, Z = z + (r() - 0.5) * step * 0.9;
       // the park lies south-east of Зональная, a tree belt runs between it and the houses
       const park = (1.52 * X + Z > 192 && Z > 52 + 0.71 * (X - 92)) || woods.some((a) => inside(X, Z, a.pts));
       const industrial = Z > -20 + 0.91 * (X + 400);
       const belt = X > 28 && X < 95 && Z < 60;
-      const byRails = inPlay(X, Z) && Math.min(...town.rails.map((l) => lineDist(X, Z, l))) < 17;
-      const p = byRails ? 0.75 : park ? 0.62 : industrial ? 0.06 : belt ? 0.55 : inPlay(X, Z) ? 0.4 : 0.22;
-      if (r() > p || busy(all, X, Z)) continue;
+      const byRails = inCore(X, Z) && Math.min(...town.rails.map((l) => lineDist(X, Z, l))) < 17;
+      const p = byRails ? 0.75 : park ? 0.62 : industrial ? 0.06 : belt ? 0.55 : inCore(X, Z) ? 0.4 : 0.22;
+      if (r() > p || busy(old.all, X, Z)) continue;
       const s = pick(), k = 0.75 + r() * 0.5;
-      if (ground.sample(X, Z, 1) < 60) add(s, X, Z, k); else { r(); r(); r(); } // the same draws either way, so the other trees stay where they are
+      if (ground.sample(X, Z, 1) < 60 && !busy(now.all, X, Z)) add(s, X, Z, k); else { r(); r(); r(); } // the same draws either way, so the other trees stay where they are
     }
     // bushes under the windows
-    for (const b of town.buildings) {
+    const bushes = (ways: Uint8ClampedArray, here: (x: number, z: number) => boolean) => { for (const b of town.buildings) {
       const [bx, bz] = b.outer[0];
-      if (!inPlay(bx, bz, 20) || b.levels < 2) continue;
+      if (!here(bx, bz) || b.levels < 2) continue;
       b.outer.forEach((p, i) => {
         const q = b.outer[(i + 1) % b.outer.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
         if (L < 6) return;
@@ -156,7 +164,17 @@ export class Foliage {
           if (!YARD.porch(X, Z) && !busy(ways, X, Z) && ground.sample(X, Z, 0) < 30 && ground.sample(X, Z, 1) < 30) add(5, X, Z, 0.8 + r() * 0.6);
         }
       });
+    } };
+    bushes(old.ways, (x, z) => inCore(x, z, 20));
+    // the rest of the square: the strips north and east of the first one
+    r = rng(100);
+    for (let x = REGION.x + 4; x < REGION.x + N - 4; x += step) for (let z = REGION.z + 4; z < REGION.z + N - 4; z += step) {
+      const X = x + (r() - 0.5) * step * 0.9, Z = z + (r() - 0.5) * step * 0.9, wood = town.areas.some((a) => a.kind === 'wood' && inside(X, Z, a.pts));
+      if (Z > oz + 2 && X < ox + on - 2) continue;
+      if (r() > (wood ? 0.62 : inPlay(X, Z) ? 0.36 : 0.2) || busy(now.all, X, Z) || ground.sample(X, Z, 1) >= 60 || ground.sample(X, Z, 0) >= 60) continue;
+      add(pick(), X, Z, 0.75 + r() * 0.5);
     }
+    bushes(now.ways, (x, z) => inPlay(x, z, 20) && !inCore(x, z, 20));
   }
 
   /** Sorts the plants in the picture into detailed and simple versions, nearest first so hidden leaves are skipped cheaply. */

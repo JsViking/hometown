@@ -35,12 +35,15 @@ export const rect = (x: number, y: number, w: number, h: number): P2[] => [[x - 
 export const disc = (x: number, y: number, r: number): P2[] => Array.from({ length: 20 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 10), y + r * Math.sin((i * Math.PI) / 10)]);
 
 export const BLACK = 0x141517, GAP = 0x0b0b0c, CHROME = 0xc6cbcf, RED = 0xb00c12;
-/** Window glass and the clear covers of lamps; the glass material tells them apart by brightness. */
 export interface Wipers { roots: [number, number]; z: number; reach: number; topAt(x: number, z: number): number; parked: THREE.BufferGeometry }
 /** Wipers of the detailed models: a part of their own, so that they can move in the rain. */
-/** Where the driver's eyes are, up and along the car: every model has the wheel on the left, at x 0.36. */
-export const SEAT = new Map<Shape, [number, number]>();
 export const WIPERS = new Map<Shape, Wipers>();
+/** The driver's place: height of the eyes, foot of the windscreen along the car, the inner mirror (y, z). Every model has the wheel on the left, at x 0.36. */
+export interface Seat { y: number; foot: number; mirror: [number, number] }
+export const SEAT = new Map<Shape, Seat>();
+/** Glass of the two outer mirrors. */
+export const MIRRORS = new Map<Shape, { x: number; y: number; z: number; w: number; h: number }[]>();
+/** Window glass and the clear covers of lamps; the glass material tells them apart by brightness. */
 export const PANE = 0x1c2528, TINTED = 0x050607, COVER = 0xe8eef0;
 
 /** Convex hull, counter-clockwise. */
@@ -296,7 +299,8 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
   function cabin(o: { foot: number; front: number; rear: number; back: number; cloth: number; panel: number; roof: number }) {
     const inner = (z: number) => at(z)[2] * 0.955 - 0.045, belt = (z: number) => at(z)[3], sheet = (a: number[][], n: number[], c: number) => { const p: number[] = []; push3(p, a[0], a[1], a[2], n); push3(p, a[0], a[2], a[3], n); trim.push(paint(solid(p, 0.5), c)); };
     const block = (w: number, h: number, d: number, x: number, y: number, z: number, c: number, tilt = 0, r = 0.05) => trim.push(paint(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, h * 0.45, d * 0.45)).rotateX(tilt).translate(x, y, z), c));
-    SEAT.set(sh, [Math.min(roof - 0.3, belt(o.foot) + 0.27), o.foot - 0.92]);
+    const eye = Math.min(roof - 0.3, belt(o.foot) + 0.27), my = Math.min(roof - 0.12, at(o.foot - 0.66)[4] - 0.12);
+    SEAT.set(sh, { y: eye, foot: o.foot, mirror: [my, o.foot - 0.66] });
     const N = 14, zs = Array.from({ length: N + 1 }, (_, i) => o.foot + ((o.back - o.foot) * i) / N);
     for (let i = 0; i < N; i++) {
       const [a, b] = [zs[i], zs[i + 1]];
@@ -308,13 +312,18 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
       if (ra > high && rb > high) sheet([[-at(a)[5] + 0.02, ra - 0.056, a], [at(a)[5] - 0.02, ra - 0.056, a], [at(b)[5] - 0.02, rb - 0.056, b], [-at(b)[5] + 0.02, rb - 0.056, b]], [0, -1, 0], o.roof);
     }
     const top = (z: number) => at(z)[4] - 0.27, W = inner(o.foot) * 2 - 0.02;
-    block(W, 0.26, 0.5, 0, belt(o.foot) - 0.125, o.foot - 0.27, o.panel); block(0.4, 0.09, 0.24, 0.36, belt(o.foot) + 0.02, o.foot - 0.4, o.panel);
-    const wz = o.foot - 0.66, wy = belt(o.foot) - 0.01;
-    trim.push(paint(new THREE.TorusGeometry(0.185, 0.015, 6, 22).rotateX(0.42).translate(0.36, wy, wz), BLACK)); block(0.13, 0.1, 0.05, 0.36, wy, wz + 0.01, BLACK, 0.42); block(0.34, 0.035, 0.02, 0.36, wy, wz + 0.01, BLACK, 0.42, 0.01);
+    block(W, 0.26, 0.5, 0, belt(o.foot) - 0.125, o.foot - 0.27, o.panel);
+    // a hood over the instruments, the dials themselves and the wheel are in cockpit.ts; then vents, radio and knobs in the middle
+    const dy = eye - 0.195, f = o.foot, face = f - 0.525, low = belt(f);
+    block(0.4, 0.024, 0.2, 0.36, dy + 0.088, f - 0.47, BLACK, 0.12, 0.01); for (const x of [0.17, 0.55]) block(0.022, 0.17, 0.17, x, dy, f - 0.46, BLACK, 0.12, 0.008); block(0.38, 0.17, 0.02, 0.36, dy, f - 0.4, BLACK, 0.45, 0.006); block(0.4, 0.05, 0.16, 0.36, dy - 0.085, f - 0.47, o.panel, 0, 0.015);
+    for (const x of [-0.075, 0.075, -0.62, 0.66]) { block(0.12, 0.06, 0.02, x, low - 0.05, face, BLACK, 0, 0.008); for (const y of [-0.035, -0.05, -0.065]) block(0.1, 0.004, 0.02, x, low + y, face - 0.006, 0x4a4d50, 0, 0.001); }
+    block(0.3, 0.3, 0.06, 0, low - 0.24, face + 0.02, 0x1b1c1e, 0, 0.012); block(0.19, 0.055, 0.012, 0, low - 0.135, face - 0.014, 0x090a0b, 0, 0.004); block(0.09, 0.02, 0.004, 0, low - 0.13, face - 0.021, 0x5c7f8c, 0, 0.001);
+    for (const x of [-0.085, 0, 0.085]) trim.push(paint(new THREE.CylinderGeometry(0.02, 0.023, 0.024, 16).rotateX(Math.PI / 2).translate(x, low - 0.225, face - 0.022), 0x34373a));
+    block(0.42, 0.012, 0.012, -0.42, low - 0.12, face, 0x0c0d0e, 0, 0.003);
     for (const x of [0.36, -0.36]) { block(0.5, 0.64, 0.14, x, top(o.front) - 0.42, o.front + 0.05, o.cloth, -0.2); block(0.26, 0.17, 0.09, x, top(o.front), o.front - 0.04, o.cloth, -0.12); }
     block(1.22, 0.6, 0.14, 0, top(o.rear) - 0.42, o.rear + 0.05, o.cloth, -0.22); for (const x of [0.38, -0.38]) block(0.26, 0.13, 0.08, x, top(o.rear) - 0.04, o.rear - 0.04, o.cloth, -0.12);
     if (o.rear - 0.12 > o.back) sheet([[-inner(o.rear), belt(o.rear) - 0.05, o.rear - 0.1], [inner(o.rear), belt(o.rear) - 0.05, o.rear - 0.1], [inner(o.back), belt(o.back) - 0.05, o.back], [-inner(o.back), belt(o.back) - 0.05, o.back]], [0, 1, 0], 0x1d1f21);
-    block(0.24, 0.065, 0.03, 0, Math.min(roof - 0.12, at(o.foot - 0.66)[4] - 0.12), o.foot - 0.66, BLACK, 0, 0.012);
+    block(0.24, 0.074, 0.03, 0, my, o.foot - 0.66, BLACK, 0, 0.012); block(0.02, 0.07, 0.02, 0, my + 0.05, o.foot - 0.64, BLACK, 0, 0.005);
   }
   const roof = Math.max(...sh.stations.map((q) => q[4]));
   const done = () => {
@@ -327,5 +336,7 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
     const g = [[w, 0.03], [-0.03, -w]].flatMap(([a, b]) => [paint(crest([[a, z], [b, z - 0.05]], 0.008, 0.024), BLACK), paint(crest([[a, z + 0.01], [(a + b) / 2, z]], 0.006, 0.032), BLACK)]);
     WIPERS.set(sh, { roots: [w - 0.02, -0.03], z, reach: w - 0.05, topAt, parked: merge(g) });
   };
-  return { wipers, H, at, widthAt, endAt, around, decal, body, glass, trim, put, plain, pane, gap, wrap, band, strake, strakeFront, lips, crest, topAt, cabin, done };
+  /** Notes where the glass of an outer mirror is. */
+  const reflects = (x: number, y: number, z: number, w: number, h: number) => MIRRORS.set(sh, [...(MIRRORS.get(sh) ?? []), { x, y, z, w, h }].slice(-2));
+  return { reflects, wipers, H, at, widthAt, endAt, around, decal, body, glass, trim, put, plain, pane, gap, wrap, band, strake, strakeFront, lips, crest, topAt, cabin, done };
 }

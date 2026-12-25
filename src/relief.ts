@@ -5,7 +5,7 @@ import { town, REGION, lineDist, segDist, inside, type P2 } from './map';
 import { T } from './util';
 
 /** Distance between the known heights, metres. */
-export const CELL = 4;
+export const CELL = 4.5;
 const N = REGION.size / CELL + 1;
 const grid = new Float32Array(N * N);
 
@@ -20,7 +20,7 @@ export function relief(x: number, z: number) {
 }
 
 /** A house stands on an even slope, so its long walls stay straight; `NEAR` metres around it belong to that slope, `FAR` metres out it no longer matters. */
-const NEAR = 6, FAR = 24;
+const NEAR = 6.5, FAR = 24;
 interface Pad { rings: P2[][]; x0: number; x1: number; z0: number; z1: number; h: number; gx: number; gz: number; cx: number; cz: number }
 function pads() {
   const list: Pad[] = [];

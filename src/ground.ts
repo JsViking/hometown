@@ -10,7 +10,7 @@ import { WEAR, trodden, type KerbLine } from './wear';
 /** How far the road lies below the lawns, the pavements and the top of the kerb. */
 export const KERB = 0.14;
 
-const N = 4096, S = N / REGION.size;
+const N = 5120, S = N / REGION.size;
 const px = (p: P2): P2 => [(p[0] - REGION.x) * S, (p[1] - REGION.z) * S];
 
 function trace(g: CanvasRenderingContext2D, pts: P2[], close = false) {

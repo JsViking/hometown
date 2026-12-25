@@ -14,6 +14,7 @@ export function fittings(k: Kit, s: number, side: Face, mirrorAt: P2, handles: P
   const [mz, my] = mirrorAt, w = k.widthAt(mz, my - 0.06), x = s * (w + 0.12);
   const cap = new RoundedBoxGeometry(0.2, 0.13, 0.1, 2, 0.035).translate(x, my, mz);
   if (painted) k.body.push(k.plain(cap)); else k.trim.push(paint(cap, BLACK));
+  k.reflects(x, my, mz - 0.059, 0.16, 0.095);
   k.trim.push(box(0.16, 0.095, 0.008, x, my, mz - 0.052, 0x9fb2bf), box(0.1, 0.04, 0.05, s * (w + 0.02), my - 0.05, mz + 0.01, BLACK));
   for (const [z, y] of handles) {
     k.put(side, round(rect(z, y, 0.19, 0.05), 0.02), GAP, 0.004);

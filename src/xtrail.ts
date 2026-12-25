@@ -17,7 +17,7 @@ export const XTRAIL: Shape = {
 };
 
 export function xtrailGeo() {
-  const { at, widthAt, endAt, decal, body, glass, trim, put, plain, gap: line, wrap, band, strake, lips, crest, cabin, wipers, done } = carKit(XTRAIL, { front: 0.41, rear: 0.55, sill: 0.36 });
+  const { at, widthAt, endAt, decal, body, glass, trim, put, plain, gap: line, wrap, band, strake, lips, crest, cabin, wipers, reflects, done } = carKit(XTRAIL, { front: 0.41, rear: 0.55, sill: 0.36 });
   const SATIN = 0x9ba1a5, both = (p: P2[]) => [p, mirror(p)], on = (dir: number, p: P2[], c: number, lift: number) => trim.push(paint(wrap(dir, p, lift), c)), cover = (dir: number, p: P2[], lift: number) => glass.push(paint(wrap(dir, p, lift), COVER));
   const stick = (g: THREE.BufferGeometry[], dir: number, x: number, y: number, lift: number) => g.forEach((q) => trim.push((dir < 0 ? q.rotateY(Math.PI) : q).translate(x, y, endAt(x, y, dir) + dir * lift)));
 
@@ -44,6 +44,7 @@ export function xtrailGeo() {
     // handles, mirror and side repeater
     for (const [z, y] of [[-0.12, 0.965], [-0.9, 0.985]]) { const x = widthAt(z, y); put(side, round(rect(z, y, 0.2, 0.05), 0.02), GAP, 0.004); trim.push(paint(new THREE.CapsuleGeometry(0.014, 0.15, 3, 8).rotateX(Math.PI / 2).translate(s * (x + 0.024), y, z), CHROME)); }
     const cap = new RoundedBoxGeometry(0.23, 0.155, 0.12, 4, 0.045).translate(s * 1.0, 1.19, 0.62);
+    reflects(s * 1.0, 1.19, 0.552, 0.185, 0.115);
     body.push(plain(cap)); trim.push(box(0.185, 0.115, 0.008, s * 1.0, 1.19, 0.559, 0x9fb2bf), box(0.11, 0.02, 0.02, s * 1.045, 1.19, 0.677, 0xd98420), box(0.12, 0.05, 0.06, s * 0.88, 1.13, 0.64, BLACK));
     // roof rail on three feet
     const rail = [-1.75, -1.2, -0.5, 0.05].map((z) => new THREE.Vector3(s * 0.6, at(z)[4] + 0.05, z));

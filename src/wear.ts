@@ -1,7 +1,7 @@
 // Traces of use. On the road they are flat pieces that only darken or lighten what lies below, so light, shadows and the grain of the asphalt stay as they are;
 // walls and kerbs carry theirs in their own materials.
 import * as THREE from 'three/webgpu';
-import { town, isCarRoad, isStreet, inPlay, along, rng } from './map';
+import { town, isCarRoad, isStreet, inPlay, inCore, along, rng } from './map';
 import { T, noiseTexture } from './util';
 import { WET, damp } from './weather';
 
@@ -28,7 +28,8 @@ const PATCH = 0, OIL = 1, DUST = 2, LID = 3, LANE = 4;
 export interface KerbLine { a: [number, number]; b: [number, number]; /** Towards the road at each end. */ na: [number, number]; nb: [number, number] }
 
 export function buildWear(scene: THREE.Scene, cars: { x: number; z: number; yaw: number }[], kerbs: KerbLine[], road: (x: number, z: number) => boolean, level: (x: number, z: number) => number) {
-  const pos: number[] = [], spot: number[] = [], sort: number[] = [], r = rng(311);
+  const pos: number[] = [], spot: number[] = [], sort: number[] = [];
+  let r = rng(311);
   const vert = (x: number, z: number, u: number, v: number, hu: number, hv: number, kind: number, seed: number) => { pos.push(x, level(x, z) + 0.008, z); spot.push(u, v, hu, hv); sort.push(kind, seed); };
   /** A piece `2 hu` wide and `2 hv` long, lengthwise along (dx, dz), cut small enough to follow the land. */
   const lay = (kind: number, x: number, z: number, dx: number, dz: number, hu: number, hv: number, whole = true) => {
@@ -41,29 +42,32 @@ export function buildWear(scene: THREE.Scene, cars: { x: number; z: number; yaw:
     }
     return true;
   };
-  for (const way of town.roads) {
-    if (!isCarRoad(way) || way.tunnel) continue;
+  const roads = (here: (x: number, z: number) => boolean, first: boolean) => { for (const way of town.roads) {
+    if (!isCarRoad(way) || way.tunnel || (first && way.north)) continue;
     const street = isStreet(way), W = way.width;
     // a few repairs
     along(way.pts, 24, 5, (x, z, dx, dz) => {
-      if (!inPlay(x, z, 20)) return;
+      if (!here(x, z)) return;
       const t = r(), o = (r() - 0.5) * (W - 2.2);
       if (t < 0.45) lay(PATCH, x - dz * o, z + dx * o, dx, dz, 0.45 + r() * 0.75, 0.6 + r() * r() * 3.4);
     });
     along(way.pts, 41, 13, (x, z, dx, dz) => {
       const o = (r() < 0.5 ? -1 : 1) * W * (0.12 + r() * 0.16);
-      if (inPlay(x, z, 20) && r() < 0.8) lay(LID, x - dz * o, z + dx * o, dx, dz, 0.62, 0.62);
+      if (here(x, z) && r() < 0.8) lay(LID, x - dz * o, z + dx * o, dx, dz, 0.62, 0.62);
     });
     // paths of the wheels
     if (street && W >= 6) along(way.pts, 4, 2, (x, z, dx, dz) => {
-      if (inPlay(x, z, 20)) for (const o of [-W / 4 - 0.8, -W / 4 + 0.8, W / 4 - 0.8, W / 4 + 0.8]) lay(LANE, x - dz * o, z + dx * o, dx, dz, 0.42, 2);
+      if (here(x, z)) for (const o of [-W / 4 - 0.8, -W / 4 + 0.8, W / 4 - 0.8, W / 4 + 0.8]) lay(LANE, x - dz * o, z + dx * o, dx, dz, 0.42, 2);
     });
-  }
+  } };
+  roads((x, z) => inCore(x, z, 20), true);
   // oil under the engines of those who always stand in the same place
   for (const c of cars) {
     const s = Math.sin(c.yaw), k = Math.cos(c.yaw), f = 0.7 + r() * 0.9, o = (r() - 0.5) * 0.5, size = 0.28 + r() * 0.5;
     if (r() < 0.75) lay(OIL, c.x + s * f + k * o, c.z + k * f - s * o, s, k, size, size * (0.8 + r() * 0.7));
   }
+  r = rng(312);
+  roads((x, z) => inPlay(x, z, 20) && !inCore(x, z, 20), false);
   // sand and dust that gather along the kerb
   const WIDE = 0.75;
   for (const { a, b, na, nb } of kerbs) {

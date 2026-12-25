@@ -10,6 +10,7 @@ import { T, mergeSigns } from './util';
 import { Collision } from './collision';
 import { buildGround, KERB } from './ground';
 import { SEAT } from './carkit';
+import { LAMPS } from './cockpit';
 import { FALL, LEAN, MIRROR, SEATED, SHELTER, Weather, overcast, rainfall, reflections } from './weather';
 import { buildBuildings } from './buildings';
 import { buildProps } from './props';
@@ -90,7 +91,9 @@ async function boot() {
 
   // ---- rendering: normals + depth first, then ambient occlusion feeds the lit pass
   let quality = Number(localStorage.getItem('quality') ?? 1);
-  let pipeline!: THREE.RenderPipeline;
+  let pipeline!: THREE.RenderPipeline, litContext: any;
+  /** 1 while the picture for the mirrors is drawn: the shading of corners belongs to the main picture only. */
+  const IN_MIRROR = T.uniform(0);
   // when frames run late the resolution drops a little; choosing a quality level resets it
   let res = 1, capped = false, fpsAtFull = 0, wait = 0;
   const applyRes = () => renderer.setPixelRatio(Math.min(devicePixelRatio, [1, 1.25, 2][quality]) * res);
@@ -135,8 +138,10 @@ async function boot() {
       const texel = T.vec2(1).div(T.screenSize), opts = { resolutionScale: scale, format: THREE.RedFormat, depthBuffer: false };
       const across = T.rtt((depthAwareBlur as any)(occ.getTextureNode(), depth, T.vec2(texel.x, 0), camera), null, null, opts);
       const smooth = T.rtt((depthAwareBlur as any)(across, depth, T.vec2(0, texel.y), camera), null, null, opts);
-      lit.contextNode = T.builtinAOContext(smooth.sample(T.screenUV).r.mul(skyShare()));
+      lit.contextNode = T.builtinAOContext(T.mix(smooth.sample(T.screenUV).r, T.float(1), IN_MIRROR).mul(skyShare()));
     }
+    // the mirrors are drawn with the very same shading context, otherwise every shader would be built again for them
+    const context = (lit as any)._getContextNode.bind(lit); litContext = null; (lit as any)._getContextNode = (r: any) => (litContext = context(r));
     const color = lit.getTextureNode();
     pipeline.outputNode = q > 0 ? (shine ? shine(color) : color).add(bloom(color, 0.06, 0.4, 3) as any) : color;
   };
@@ -218,6 +223,7 @@ async function boot() {
       if (e.code === 'KeyM') hud.toggleMap();
       if (e.code === 'KeyN') hud.toast(sound.toggle() ? 'Звук выключен' : 'Звук включён');
       if (e.code === 'KeyP') { const rain = !weather.raining; weather.set(rain); hud.weather(rain); hud.toast(rain ? 'Начинается дождь' : 'Дождь заканчивается'); }
+      if (e.code === 'KeyL' && driving) { lights = !lights; hud.toast(lights ? 'Фары включены' : 'Фары выключены'); }
       if (e.code === 'KeyQ') { setQuality((quality + 1) % 3); hud.toast(`Графика: ${['быстрая', 'обычная', 'высокая'][quality]}`); }
       if (e.code === 'KeyR' && driving) { driving.vx = driving.vz = driving.gas = 0; const h = col.resolve(driving.x, driving.z, 1.6); driving.x = h.x; driving.z = h.z; driving.dirty = true; }
     }
@@ -264,12 +270,13 @@ async function boot() {
         look.yaw += d * Math.min(1, dt * 3.2); look.pitch += (0.17 - look.pitch) * Math.min(1, dt * 2);
       }
       if (first) {
+        if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); }
         const s = Math.sin(c.yaw), k = Math.cos(c.yaw), h = roofOf(c.shape) - 0.26;
         // the driver's head moves with the body
-        const [x, y, z] = first === 2 ? [0.36, ...(SEAT.get(c.shape) ?? [h - 0.04, 0])] : [0, h + 0.05, 1.25];
+        const [x, y, z] = first === 2 ? [0.36, SEAT.get(c.shape)?.y ?? h - 0.04, (SEAT.get(c.shape)?.foot ?? 0.92) - 0.92] : [0, h + 0.05, 1.25];
         eye.set(c.x + s * z + k * x, y + c.y - c.dive * z, c.z + k * z - s * x);
         const ahead = -Math.cos(look.yaw - c.yaw);
-        target.set(eye.x - Math.sin(look.yaw), eye.y - Math.sin(look.pitch - 0.14 + c.dive * ahead * 0.7), eye.z - Math.cos(look.yaw));
+        target.set(eye.x - Math.sin(look.yaw), eye.y - Math.sin(look.pitch - (first === 2 ? 0.08 : 0.14) + c.dive * ahead * 0.7), eye.z - Math.cos(look.yaw));
         camera.position.copy(eye); camera.lookAt(target); camera.rotateZ(c.lean * ahead * 0.6); return;
       }
       // the camera falls behind under power and catches up under braking
@@ -300,6 +307,7 @@ async function boot() {
     camera.position.copy(eye); camera.lookAt(target);
   };
 
+  let lights = false, wasRaining = false;
   let wiped = 0, last = performance.now(), acc = 0, frames = 0, fpsAt = last, fps = 0;
   const frame = (dt: number) => {
     acc = Math.min(acc + dt, 0.1);
@@ -312,14 +320,34 @@ async function boot() {
     wiped = FALL.value > 0.05 && c ? (wiped + dt / 1.5) % 1 : 0;
     cars.wipe(FALL.value > 0.05 ? c : null, wiped);
     SHELTER.value = c && first ? (first === 2 ? 2 : 1) : 0.5; SEATED.value = c && first === 2 ? 1 : 0;
+    // instruments and lamps; the lights come on by themselves when it starts to rain
+    if (weather.raining !== wasRaining) lights = wasRaining = weather.raining;
+    cars.sit(c && first === 2 ? c : null);
+    if (c) {
+      cars.cockpit.update({ kmh: Math.abs(cars.speed(c)) * 3.6, rpm: c.rpm, gear: c.gear, lights, handbrake: keys.has('Space') });
+      LAMPS.car.value.set(c.x, c.z, Math.sin(c.yaw), Math.cos(c.yaw));
+    }
+    LAMPS.head.value = lights ? 1 : 0; LAMPS.brake.value = c ? c.brake : 0; LAMPS.reverse.value = c && c.gear < 0 ? 1 : 0;
     LEAN.value.set(0.1 - (c?.vx ?? 0) * 0.07, 0, 0.05 - (c?.vz ?? 0) * 0.07);
     draw();
   };
-  let odd = false;
+  let odd = false, turn = 0;
+  /** Draws the road behind for the mirrors with the shaders of the main picture, without small details and without new shadow maps. */
+  const rearView = () => {
+    const { rear, target } = cars.cockpit, up = relief(rear.position.x, rear.position.z), context = renderer.contextNode, auto = csm.lights.map((l) => (l as any).shadow.autoUpdate);
+    rear.position.y += up; rear.updateMatrixWorld();
+    csm.lights.forEach((l) => ((l as any).shadow.autoUpdate = false));
+    IN_MIRROR.value = 1; renderer.contextNode = litContext ?? context;
+    renderer.setRenderTarget(target); renderer.render(scene, rear); renderer.setRenderTarget(null);
+    renderer.contextNode = context; IN_MIRROR.value = 0;
+    csm.lights.forEach((l, i) => ((l as any).shadow.autoUpdate = auto[i]));
+    rear.position.y -= up;
+  };
   const draw = () => {
     const up = relief(camera.position.x, camera.position.z);
     camera.position.y += up; // everything else is raised by its material
-    const moved = visible.update(camera);
+    const { cockpit } = cars, mirrors = cockpit.on;
+    const moved = visible.update(camera, mirrors ? cockpit.rear : null);
     cars.sync(visible, moved);
     sun.target.position.copy(camera.position); sun.position.copy(camera.position).addScaledVector(SUN_DIR, 300);
     if (moved) foliage.update(visible, quality === 2 ? 95 : quality === 1 ? 60 : 30);
@@ -328,6 +356,7 @@ async function boot() {
     odd = !odd;
     csm.lights.forEach((l, i) => { if (i) (l as any).shadow.autoUpdate = (i === 1) === odd; });
     pipeline.render();
+    if (mirrors && ++turn % (quality ? 2 : 4) === 0) rearView();
     camera.position.y -= up;
   };
   const refreshHud = () => {
@@ -338,6 +367,9 @@ async function boot() {
   // finish compiling before showing the start button, so the first steps do not stutter
   counting = true; compile(); report();
   await Promise.all(jobs);
+  // two frames from the driver's seat get the instruments and mirrors ready, so switching to them does not stutter either
+  first = 2; for (let i = 0; i < 3; i++) frame(1 / 60);
+  first = 0;
   frame(1 / 60); refreshHud();
   await (renderer.backend as any).device?.queue?.onSubmittedWorkDone();
   renderer.setAnimationLoop(() => {

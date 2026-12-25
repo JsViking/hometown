@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { town, inside, inPlay, along, isCarRoad, isStreet, lineDist, segDist, centroid, type P2 } from './map';
+import { town, inside, inPlay, inCore, along, isCarRoad, isStreet, lineDist, segDist, centroid, type P2 } from './map';
 import { box, cyl, merge, paint, painted, instanced, place, sign } from './util';
 import type { Collision } from './collision';
 import { YARD, buildYard } from './yard';
@@ -25,7 +25,7 @@ function panelGeo(style: string, yellow: boolean) {
 
 function fences(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
   const sets = new Map<string, THREE.Matrix4[]>();
-  let k = 0;
+  const k = [0, 0];
   for (const b of town.barriers) {
     if (!b.pts.some((p) => inPlay(p[0], p[1], 90))) continue;
     for (let i = 0; i + 1 < b.pts.length; i++) {
@@ -37,7 +37,7 @@ function fences(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
         if (!inPlay(x, z, 90)) continue;
         // leave a gap where a road or a path goes through
         if (town.roads.some((r) => { const lim = r.width / 2 + (isCarRoad(r) ? 1.4 : 0.5); return crossing(r.pts, ax, az, bx, bz) && lineDist(x, z, r.pts) < lim; })) continue;
-        const key = b.style + (b.style === 'school' && k++ % 5 === 2 ? '-y' : '');
+        const key = b.style + (b.style === 'school' && k[inCore(x, z, 90) && !b.north ? 0 : 1]++ % 5 === 2 ? '-y' : '');
         (sets.get(key) ?? sets.set(key, []).get(key)!).push(place(x, 0, z, yaw, w / PANEL, 1, 1));
         col.segment(x - dx * w / 2, z - dz * w / 2, x + dx * w / 2, z + dz * w / 2, b.style === 'concrete' ? 2.3 : 1.9);
       }
@@ -56,12 +56,12 @@ function crossing(pts: P2[], ax: number, az: number, bx: number, bz: number) {
 
 function lamps(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
   const street: THREE.Matrix4[] = [], yard: THREE.Matrix4[] = [], double: THREE.Matrix4[] = [], spots: P2[] = [];
-  for (const r of town.roads) {
-    if (!isCarRoad(r) || !r.pts.some((p) => inPlay(p[0], p[1], 40))) continue;
+  for (const here of [inCore, inPlay]) for (const r of town.roads) {
+    if (!isCarRoad(r) || !r.pts.some((p) => here(p[0], p[1], 40))) continue;
     const big = isStreet(r) && r.width >= 7;
     along(r.pts, big ? 32 : 38, 9, (x, z, dx, dz) => {
       const o = r.width / 2 + 0.8, X = x - dz * o, Z = z + dx * o;
-      if (!inPlay(X, Z, 40) || YARD.own(X, Z) || town.areas.some((a) => a.kind === 'parking' && inside(X, Z, a.pts)) || spots.some((s) => Math.hypot(s[0] - X, s[1] - Z) < 22)) return;
+      if (!here(X, Z, 40) || YARD.own(X, Z) || town.areas.some((a) => a.kind === 'parking' && inside(X, Z, a.pts)) || spots.some((s) => Math.hypot(s[0] - X, s[1] - Z) < 22)) return;
       if (town.roads.some((q) => lineDist(X, Z, q.pts) < q.width / 2 + 0.35)) return;
       if (town.buildings.some((b) => lineDist(X, Z, [...b.outer, b.outer[0]]) < 1.5)) return;
       spots.push([X, Z]);
