@@ -8,6 +8,7 @@ import type { Collision } from './collision';
 import { RECESS } from './places';
 import { walls10, LOBBY_DEPTH, OFFICE_10 } from './house10';
 import { SIDE_DOORS } from './yard';
+import { Balconies } from './balcony';
 import { equipment, slatBench, yardBench } from './play';
 
 /** How one bay (a vertical strip of wall) looks. */
@@ -46,7 +47,7 @@ const S = (s: Partial<Style>): Style => ({
 });
 const STYLES: Record<string, Style> = {
   white: S({ endMax: 20, yard: 'WWWSWWW', street: 'LWWLWWL', accent: 0xcb7a22, base: 0xcfc8b7, plinth: 1.2, plinthColor: 0x57585c }),
-  blue: S({ endMax: 20, base: 0xdadbd7, accent: 0x6c95a9, loggia: 0xc9c6bb, street: 'ALLALLA', yard: 'AAASAAA', end: '____', win: [1.45, 1.45], plinth: 1.1, plinthColor: 0x2a2c30 }),
+  blue: S({ endMax: 20, base: 0xc3c6c2, accent: 0x3f7f99, loggia: 0xc9c6bb, street: 'ALLALLA', yard: 'AAASAAA', end: '____', win: [1.45, 1.45], plinth: 1.1, plinthColor: 0x2a2c30 }),
   slab: S({ endMax: 20, base: 0xd3d5d3, loggia: 0xe6e5e0, bay: 3.06, street: 'LLLLLLLLLLLL', yard: 'WWWWWLLWWWWW', end: '_W__W', win: [1.9, 1.5], plinth: 1.2, plinthColor: 0x25272a, top: 1.4 }),
   ribbed: S({ endMax: 20, base: 0xc2c7ca, loggia: 0xd2d5d5, bay: 3.06, street: 'LLLLLLLLLLLL', yard: 'DNDNDOODNDND', end: '_W__W', win: [1.9, 1.5], plinth: 1.2, plinthColor: 0x25272a, top: 1.4 }),
   tower: S({ endMax: 20, base: 0xc9ccca, accent: 0xa8adae, loggia: 0xb8b2a6, street: 'LWWL', yard: 'LWWL', end: 'W_LW', top: 1.6 }),
@@ -96,7 +97,7 @@ Object.assign(STYLES, {
 });
 
 // 10 к1, from panoramas: the same series as 2 к1, with a blank belt under the roof
-STYLES.blueTen = { ...STYLES.blue, accent: 0x587f94, top: 1.9 };
+STYLES.blueTen = { ...STYLES.blue, base: 0xdadbd7, accent: 0x587f94, top: 1.9 };
 const isTen = (b: Building) => b.num === '10 к1';
 const styleOf = (b: Building) => STYLES[isTen(b) ? 'blueTen' : b.num === '6' && b.style === 'slab' ? 'ribbed' : b.style];
 export const baseColor = (b: Building) => new THREE.Color(b.num === '2 к3' ? 0xd8c890 : styleOf(b).base);
@@ -133,7 +134,8 @@ function wallMaterial() {
   const small = fract(vec2(u.div(0.15), y.div(0.3))), fine = smoothstep(0.35, 0.08, fwidth(u.div(0.15)).max(fwidth(y.div(0.15))));
   const grout = smoothstep(0.03, 0.12, min(min(small.x, small.x.oneMinus()), min(small.y, small.y.oneMinus()).mul(2))).oneMinus().mul(fine).mul(0.3).oneMinus();
   const side = min(u, l), reach = w.mul(0.5).sub(0.95).sub(step(1.98, v).mul(0.12));
-  const aroundWin = inside(side, 0.07, reach).mul(inside(v, 0.72, 2.2)).max(inside(v, 2.48, 2.72));
+  const aroundWin = inside(side, 0.07, reach).mul(inside(v, 0.72, 2.2)).max(inside(v, 2.48, 2.72))
+    .max(inside(v, 2.2, 2.48).mul(inside(side, 0.07, 0.12).max(inside(side, reach.sub(0.05), reach)))); // two thin lines join the insets to the belt
   const strips = inside(l, 0.05, 0.27).max(inside(l, 1.75, 1.95)).max(inside(l, 2.15, 3)).max(inside(l, 3.35, 4.05));
   const inset = is(BLUE_WINDOW).mul(aroundWin).add(is(BLUE_STAIR).mul(strips)).mul(inCell);
   const isBlue = step(3.5, kind).mul(step(kind, 6.5));
@@ -361,6 +363,9 @@ function hipRoof(b: Building, y: number, color: number, over = 0.5) {
 /** The stepped outer corner of 2 к1, from a photo: walls that start at these points get their own letters. */
 const BLUE_CORNER: [number, number, string][] = [[-24, 163.17, '_S'], [-29.34, 169.32, '__A']];
 
+/** The sides of 2 к1 without entrances, from a photo: groups of three windows and four balconies. The letters run from the right as seen from outside. */
+const BLUE_STREET: [number, number, string][] = [[-38.77, 168.23, 'AAA' + 'LLLLAAA'.repeat(5) + 'LL'], [33.63, 104.59, 'AAA' + 'LLLLAAA'.repeat(3)]];
+
 /** Cottages by Зональная seen on panoramas: walls and roof. */
 const COTTAGES: Record<string, [number, number]> = { 'Зональная улица, 5': [0xe4e1d8, 0x8c2434], 'Зональная улица, 3': [0xe4e1d8, 0x8c2434], 'Зональная улица, 10 с1': [0xa3a09a, 0x55585a], 'Зональная улица, 8 с1': [0xe0ded7, 0x3a302c] };
 
@@ -395,7 +400,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
       if (l < 30 || ux < 0) return [p];
       return [p, ...([[5, 0], [5, RECESS], [7, RECESS], [7, 0]] as const).map(([k, d]): P2 => [p[0] + (ux * l * k) / 12 - uz * d, p[1] + (uz * l * k) / 12 + ux * d])];
     }), H));
-    let labelled = 0;
+    let labelled = 0, flats: Balconies | undefined;
     if (!own) rings.forEach((ring, ri) => ring.forEach((p, i) => {
       const q = ring[(i + 1) % ring.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
       if (L < 0.05) return;
@@ -403,7 +408,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
       const long = L > 20, white = b.style === 'white';
       // the yard side of 2 к2 looks west; elsewhere it looks towards the block's middle
       const yard = b.num === '2 к2' ? nx < 0 : (-120 - (p[0] + q[0]) / 2) * nx + (-20 - (p[1] + q[1]) / 2) * nz > 0;
-      const step = b.num === '2 к1' ? BLUE_CORNER.find(([x, z]) => Math.hypot(p[0] - x, p[1] - z) < 0.5)?.[2] : undefined;
+      const step = b.num === '2 к1' ? [...BLUE_CORNER, ...BLUE_STREET].find(([x, z]) => Math.hypot(p[0] - x, p[1] - z) < 0.5)?.[2] : undefined;
       const ten = isTen(b) ? walls10(p, L) : undefined;
       let pat = ten?.pat ?? step ?? (L <= st.endMax ? st.end : yard ? st.yard : st.street);
       let n = ten?.pat.length ?? step?.length ?? Math.max(1, Math.round(L / st.bay));
@@ -412,6 +417,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
         const skip = ((Math.ceil(n / pat.length) * pat.length - n) >> 1) % pat.length;
         pat = b.style === 'schoolCream' ? schoolRow(p, q) : pat.slice(skip) + pat.slice(0, skip);
       } else if (!ten && long && pat.length > 4) n = Math.max(1, Math.round(n / pat.length)) * pat.length;
+      const street = !!step && L > 50, balconies = street ? (flats ??= new Balconies(rand)) : undefined;
       if (L < 1.6) n = 1;
       // the stairwell of 2 к1 is wider than its neighbours
       const blue = b.style === 'blue', wide = (k: number) => (blue && L >= 1.6 && pat[k % pat.length] === 'S' ? 1.5 : 1);
@@ -457,6 +463,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
           }
           if (ch === 'L' && !((blue || st.free) && f === 0)) {
             if (st.free) { put(logs, st.bay.toFixed(2), stretched(w, y)); continue; }
+            if (balconies) { balconies.add(pat[k - 1] === 'L' && pat[k + 1] === 'L' ? 'mid' : 'out', mx, y, mz, yaw, w); continue; }
             const open = ten && rand() < 0.14;
             put(logs, w.toFixed(2) + (open ? 'xopen' : ten ? 'xsheet' : ''), place(mx, y, mz, yaw));
             if (open) put(wins, `1.4x${st.win[1]}`, place(mx + nx * 0.02, y + st.fh * 0.55, mz + nz * 0.02, yaw));
@@ -480,6 +487,15 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
           const ww = ch === 'D' ? 2.4 : ch === 'N' ? (blue ? 0.7 : 1.3) : Math.min(st.win[0], w - 0.7);
           if (ww < 0.5) continue;
           put(wins, `${ww.toFixed(1)}x${st.win[1]}`, place(mx + nx * 0.02, y + st.fh * 0.55, mz + nz * 0.02, yaw));
+          if (balconies && ch === 'A') balconies.cooler(mx, y, mz, yaw);
+        }
+        if (balconies) {
+          const m = place(mx, 0, mz, yaw), top = H - st.top, left = pat[k + 1] !== 'L', right = pat[k - 1] !== 'L';
+          if (ch === 'L') {
+            // a slab over the top floor, walls between the groups that rise above the roof, a belt of blue tiles behind
+            ribs.push(box(w, 0.14, left || right ? 1.45 : 0.95, 0, top + 0.07, left || right ? 0.72 : 0.47, 0xaeb0ac).applyMatrix4(m), box(w, 0.34, 0.03, 0, top + 0.55, 0.02, 0x3a7892).applyMatrix4(m));
+            for (const [on, x] of [[left, -w / 2], [right, w / 2]] as const) if (on) ribs.push(box(0.16, st.fh + st.top + 0.9, 1.35, x, top - st.fh + (st.fh + st.top + 0.9) / 2, 0.66, 0x98958c).applyMatrix4(m));
+          } else if (pat[k + 1] === 'L') ribs.push(cyl(0.05, 0.05, H - 1.2, w / 2, (H + 1.2) / 2, 0.08, 0xb4b6b1, 8).applyMatrix4(m)); // a drain pipe between two windows
         }
         if (ten && ch === 'L') {
           // a slab over the top balcony and the dark screen that stands above the roof line
@@ -548,6 +564,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
       }
     }));
 
+    flats?.build(scene);
     for (const [k, ms] of wins) {
       if (!winCache.has(k)) { const [w, h] = k.split('x').map(Number); winCache.set(k, windowGeo(w, h)); }
       const g = winCache.get(k)!;
