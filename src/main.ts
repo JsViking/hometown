@@ -11,10 +11,11 @@ import { Collision } from './collision';
 import { buildGround, KERB } from './ground';
 import { SEAT } from './carkit';
 import { LAMPS } from './cockpit';
-import { aim, BEAM, headlight, lampLight } from './beam';
+import { AIR, Shafts, hazeFactor } from './air';
+import { aim, BEAM, headlight, lampGlints, lampLight, place } from './beam';
 import { Life } from './life';
 import { Spray } from './spray';
-import { FALL, LEAN, MIRROR, SEATED, SHELTER, Weather, overcast, rainfall, reflections } from './weather';
+import { FALL, LEAN, MIRROR, MIST, WET, SEATED, SHELTER, Weather, overcast, rainfall, reflections } from './weather';
 import { buildBuildings } from './buildings';
 import { buildProps } from './props';
 import { Foliage, SKYLIGHT, SUN_DIR } from './foliage';
@@ -85,7 +86,8 @@ async function boot() {
   // haze: blue away from the sun, warm and bright towards it
   const FOG = { away: T.uniform(new THREE.Color(0xa9c2da)), sun: T.uniform(new THREE.Color(0xf3e3c8)), amount: T.uniform(0.0011) };
   const towards = T.positionWorld.sub(T.cameraPosition).normalize().dot(T.uniform(SUN_DIR)).max(0);
-  scene.fogNode = T.fog(T.mix(FOG.away, FOG.sun, towards.pow(4)), T.densityFogFactor(FOG.amount));
+  scene.fogNode = T.fog(T.mix(FOG.away, FOG.sun, towards.pow(4)), hazeFactor(FOG.amount));
+  const shafts = new Shafts(csm as any);
 
   const col = new Collision();
   const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -127,7 +129,7 @@ async function boot() {
     pipeline = new THREE.RenderPipeline(renderer);
     const lit = T.pass(scene, camera, { samples: 4 });
     lit.contextNode = T.builtinAOContext(skyShare());
-    let shine: ((color: any) => any) | undefined;
+    let shine: ((color: any) => any) | undefined, air: any;
     if (q > 0) {
       const pre = T.pass(scene, camera, { samples: 0 });
       pre.transparent = false;
@@ -135,18 +137,24 @@ async function boot() {
       pre.setMRT(T.mrt({ output: isGPU ? T.vec4(T.normalView, MIRROR) : T.normalView }));
       const occ = ao(pre.getTextureNode('depth'), pre.getTextureNode(), camera) as any;
       const scale = 0.5, depth = pre.getTextureNode('depth');
-      if (isGPU) shine = (color: any) => reflections(color, depth, pre.getTextureNode(), camera);
+      if (isGPU) shine = (color: any) => reflections(color, depth, pre.getTextureNode(), camera, lampGlints);
       occ.resolutionScale = scale; occ.radius.value = 0.9; occ.samples.value = q === 2 ? 12 : 8;
       // few samples leave a dither pattern; two short blurs that stop at depth edges remove it
       const texel = T.vec2(1).div(T.screenSize), opts = { resolutionScale: scale, format: THREE.RedFormat, depthBuffer: false };
       const across = T.rtt((depthAwareBlur as any)(occ.getTextureNode(), depth, T.vec2(texel.x, 0), camera), null, null, opts);
       const smooth = T.rtt((depthAwareBlur as any)(across, depth, T.vec2(0, texel.y), camera), null, null, opts);
+      if (isGPU) {
+        const o = { ...opts, type: THREE.HalfFloatType }, raw = T.rtt(shafts.node(depth, camera, q === 2 ? 40 : 24), null, null, o);
+        const a = T.rtt((depthAwareBlur as any)(raw, depth, T.vec2(texel.x.mul(1.5), 0), camera, 2, 3), null, null, o);
+        air = T.rtt((depthAwareBlur as any)(a, depth, T.vec2(0, texel.y.mul(1.5)), camera, 2, 3), null, null, o).sample(T.screenUV).r;
+      }
       lit.contextNode = T.builtinAOContext(T.mix(smooth.sample(T.screenUV).r, T.float(1), IN_MIRROR).mul(skyShare()));
     }
     // the mirrors are drawn with the very same shading context, otherwise every shader would be built again for them
     const context = (lit as any)._getContextNode.bind(lit); litContext = null; (lit as any)._getContextNode = (r: any) => (litContext = context(r));
     const color = lit.getTextureNode();
-    pipeline.outputNode = q > 0 ? (shine ? shine(color) : color).add(bloom(color, 0.06, 0.4, 3) as any) : color;
+    const drawn = q > 0 ? (shine ? shine(color) : color).add(bloom(color, 0.06, 0.4, 3) as any) : color;
+    pipeline.outputNode = air ? drawn.add(T.vec4(shafts.tint.mul(air), 0)) : drawn;
   };
   setQuality(quality);
   const resize = () => {
@@ -334,7 +342,7 @@ async function boot() {
     }
     LAMPS.head.value = lights ? 1 : 0; LAMPS.brake.value = c ? c.brake : 0; LAMPS.reverse.value = c && c.gear < 0 ? 1 : 0;
     const at = c ?? player, pace = c ? Math.abs(cars.speed(c)) : 0;
-    if (lights) aim(c ?? lit, cars.list, col);
+    place(c ?? lit); if (lights) aim(c ?? lit, cars.list, col);
     const wings = life.update(dt, camera.position, { x: at.x, z: at.z, far: c ? (pace > 0.8 ? 5 + pace * 0.45 : 0) : keys.has('ShiftLeft') || keys.has('ShiftRight') ? 5.5 : 3 }), wet = spray.update(dt, c);
     if (playing) { sound.wings(wings * (c ? 0.5 : 1)); sound.splash(wet); sound.birdsong(dt, (1 - FALL.value) * (c ? 0.35 : 1)); }
     LEAN.value.set(0.1 - (c?.vx ?? 0) * 0.07, 0, 0.05 - (c?.vz ?? 0) * 0.07);
@@ -364,6 +372,7 @@ async function boot() {
     // the two farther shadow maps take turns: their shadows change too slowly for it to show
     odd = !odd;
     csm.lights.forEach((l, i) => { if (i) (l as any).shadow.autoUpdate = (i === 1) === odd; });
+    shafts.update();
     pipeline.render();
     if (mirrors && ++turn % (quality ? 2 : 4) === 0) rearView();
     camera.position.y -= up;
@@ -393,7 +402,7 @@ async function boot() {
   hud.ready(start, isGPU);
   if (import.meta.env.DEV) {
     const { attachDev } = await import('./dev');
-    attachDev({ weather, life, spray, BEAM, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
+    attachDev({ weather, life, spray, BEAM, AIR, WET, MIST, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
       get driving() { return driving; }, get fps() { return fps; }, get res() { return res; }, set dist(v: number) { dist = v; },
       renderFrom(p: [number, number, number], t: [number, number, number]) { camera.position.set(...p); camera.lookAt(...t); draw(); } });
   }

@@ -9,6 +9,10 @@ export const WET = T.uniform(0);
 export const FALL = T.uniform(0);
 /** 0 clear sky .. 1 overcast. */
 export const OVERCAST = T.uniform(0);
+/** Drops on glass; they go soon after the rain, long before the ground is dry. */
+export const GLASS = T.uniform(0);
+/** Wet ground steaming in the sun after the rain, 0..1. */
+export const MIST = T.uniform(0);
 /** How much a surface mirrors what is around it; the first pass keeps it for `reflections`. Zero wherever a material does not set it. */
 export const MIRROR = T.property('float', 'Mirror');
 
@@ -42,11 +46,13 @@ export interface Skin { color: any; rough: any; slope: any }
  * Wet stone turns dark and smooth; in the puddles the grain disappears.
  */
 export function soaked(dry: Skin, w: any, low: any, solid: any) {
-  const { mix, float, smoothstep, Fn } = T, wet = WET.mul(solid);
+  const { mix, float, smoothstep, Fn } = T;
+  // high places dry first, the hollows stay dark the longest
+  const wet = smoothstep(0, 0.28, WET.sub(smoothstep(0.34, 0.72, low).oneMinus().mul(0.7))).mul(smoothstep(0, 0.12, WET)).mul(solid).toVar();
   const pool = smoothstep(0, 0.06, low.sub(mix(float(0.95), float(0.6), WET))).mul(smoothstep(0.05, 0.3, WET)).mul(solid).toVar();
   const close = smoothstep(28, 8, T.positionWorld.distance(T.cameraPosition));
   return {
-    color: Fn(() => { MIRROR.assign(mix(float(0.3), float(1), pool).mul(wet)); return dry.color.mul(mix(float(1), float(0.72), WET)).mul(mix(float(1), mix(float(0.66), float(0.42), pool), wet)); })(),
+    color: Fn(() => { MIRROR.assign(mix(float(0.3), float(1), pool).mul(wet)); return dry.color.mul(mix(float(1), float(0.72), mix(WET, wet, solid))).mul(mix(float(1), mix(float(0.66), float(0.42), pool), wet)); })(),
     rough: mix(dry.rough, mix(float(0.4), float(0.05), pool), wet),
     slope: dry.slope.mul(wet.mul(0.55).oneMinus()).mul(pool.oneMinus()).add(rings(w).mul(pool.mul(close))),
     shine: mix(float(0.15), float(1), wet),
@@ -56,9 +62,9 @@ export function soaked(dry: Skin, w: any, low: any, solid: any) {
 export const damp = (k: number) => T.mix(T.float(1), T.float(k), WET);
 
 /** What stands around the puddles, mirrored in them: follows the reflected ray across the picture. Costs nothing while it is dry. */
-export function reflections(color: any, depth: any, facing: any, camera: THREE.PerspectiveCamera) {
+export function reflections(color: any, depth: any, facing: any, camera: THREE.PerspectiveCamera, glints: (p: any, n: any, eye: any, mirror: any) => any) {
   const { Fn, If, Loop, Break, vec2, vec3, vec4, float, uniform, screenUV, interleavedGradientNoise, screenCoordinate, smoothstep, mix, min } = T;
-  const P = uniform(camera.projectionMatrix), I = uniform(camera.projectionMatrixInverse);
+  const P = uniform(camera.projectionMatrix), I = uniform(camera.projectionMatrixInverse), W = uniform(camera.matrixWorld);
   const place = (uv: any, d: any) => { const v = I.mul(vec4(uv.x.mul(2).sub(1), uv.y.oneMinus().mul(2).sub(1), d, 1)); return v.xyz.div(v.w); };
   return Fn(() => {
     const uv = screenUV, out = color.sample(uv).toVar();
@@ -87,6 +93,7 @@ export function reflections(color: any, depth: any, facing: any, camera: THREE.P
           const seen = color.sample(hit).level(0).rgb.min(vec3(4));
           out.assign(vec4(mix(out.rgb, seen, fresnel.mul(g.a).mul(rim).mul(smoothstep(0.02, 0.3, WET))), out.a));
         });
+        out.assign(vec4(out.rgb.add(glints(W.mul(vec4(from, 1)).xyz, W.mul(vec4(n, 0)).xyz.normalize(), W.mul(vec4(0, 0, 0, 1)).xyz, g.a).mul(g.a.add(0.25).min(1))), out.a));
       });
     });
     return out;
@@ -131,7 +138,7 @@ export const SWEEP = 1.5;
 /** Drops on windows: x how much of the pixel a drop covers, y its light. They come and go; the wipers clear their part of the windscreen. */
 export const glassDrops = () => T.Fn(() => {
   const { vec2, float, floor, fract, hash, smoothstep, step, abs, mix, time, positionGeometry: p, normalGeometry: n, If, atan, acos } = T, out = vec2(0).toVar();
-  If(WET.greaterThan(0.05), () => {
+  If(GLASS.greaterThan(0.05), () => {
     const side = step(0.6, abs(n.x)), uv = mix(vec2(p.x, p.y.mul(1.7)), vec2(p.z, p.y), side), fresh = float(1).toVar();
     If(WIPER.on.greaterThan(0.5).and(side.lessThan(0.5)).and(p.z.greaterThan(0)).and(T.positionWorld.xz.distance(WIPER.car).lessThan(2.6)), () => {
       for (const root of [WIPER.roots.x, WIPER.roots.y]) {
@@ -146,7 +153,7 @@ export const glassDrops = () => T.Fn(() => {
       const q = uv.div(size), lane = hash(floor(q.x).add(9000).toUint().add(k)), run = slide ? time.mul(lane.mul(lane).mul(2.2)).mul(side) : float(0);
       const f = vec2(q.x, q.y.add(run)), c = floor(f), h = hash(cellSeed(c, k)), g = hash(cellSeed(c, k + 13)), e = hash(cellSeed(c, k + 29));
       const life = fract(time.mul(rate).mul(h.mul(0.6).add(0.4)).add(g.mul(7))), R = e.mul(0.26).add(0.14).mul(smoothstep(0, 0.12, life)).mul(smoothstep(1, 0.75, life)).max(0.001);
-      const o = fract(f).sub(0.5).sub(vec2(g, e).sub(0.5).mul(0.4)), m = smoothstep(1, 0.7, o.length().div(R)).mul(step(h, WET.mul(0.7))).mul(step(e.mul(0.98), fresh));
+      const o = fract(f).sub(0.5).sub(vec2(g, e).sub(0.5).mul(0.4)), m = smoothstep(1, 0.7, o.length().div(R)).mul(step(h, GLASS.mul(0.7))).mul(step(e.mul(0.98), fresh));
       out.assign(mix(out, vec2(1, smoothstep(0.35, -0.9, o.y.div(R))), m));
     }
     out.x.mulAssign(smoothstep(11, 4, T.positionWorld.distance(T.cameraPosition)).mul(step(0.4, T.vertexColor().g).mul(0.8).oneMinus())); // lamps stay clear
@@ -179,14 +186,15 @@ export class Weather {
   get raining() { return this.goal > 0; }
   set(rain: boolean, now = false) {
     this.goal = rain ? 1 : 0;
-    if (now) { this.sky = FALL.value = WET.value = this.goal; this.show(true); }
+    if (now) { this.sky = FALL.value = WET.value = GLASS.value = this.goal; MIST.value = 0; this.show(true); }
   }
   /** Clouds draw in within seconds, the ground takes longer to get wet and longer still to dry. */
   update(dt: number) {
     const go = (v: number, to: number, up: number, down: number) => (v < to ? Math.min(to, v + dt / up) : Math.max(to, v - dt / down)), g = this.goal;
     this.sky = go(this.sky, g, 5, 7);
     FALL.value = go(FALL.value, this.sky > 0.55 ? g : 0, 5, 3);
-    WET.value = go(WET.value, FALL.value > 0.2 ? 1 : 0, 14, 30);
+    WET.value = go(WET.value, FALL.value > 0.2 ? 1 : 0, 14, 210); GLASS.value = go(GLASS.value, FALL.value > 0.2 ? 1 : 0, 10, 28);
+    MIST.value = go(MIST.value, WET.value * (1 - this.sky), 12, 12);
     this.show(false);
   }
   private show(whole: boolean) {

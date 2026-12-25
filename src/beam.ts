@@ -8,8 +8,8 @@ import type { Car } from './cars';
 import type { Collision } from './collision';
 
 const RAYS = 33, WIDE = 0.72, FAR = 48; // rays across, tangent of the outermost one, metres
-/** Free way in every direction, front and rear end of the car, height of the lamps, that of the land there, strength. */
-export const BEAM = { free: T.uniformArray(new Array(RAYS).fill(FAR), 'float'), half: T.uniform(2.3), y: T.uniform(0.7), land: T.uniform(0), power: T.uniform(20) };
+/** Free way in every direction, front and rear end of the car, height of the lamps, that of the land there, height of the tail lamps, strength. */
+export const BEAM = { free: T.uniformArray(new Array(RAYS).fill(FAR), 'float'), half: T.uniform(2.3), y: T.uniform(0.7), land: T.uniform(0), rear: T.uniform(0.9), power: T.uniform(20) };
 
 /** Headlights at a point; `n` is the way the surface faces. Without it the point is a drop in the air, its height counted from the land. */
 export function headlight(p: any, n?: any) {
@@ -40,14 +40,14 @@ export function headlight(p: any, n?: any) {
 }
 /** Everything the lamps add to the light on a surface. */
 export function lampLight() {
-  const { positionWorld: p, normalWorld: n, vec3, float, exp, step, abs, smoothstep, Fn, If } = T;
+  const { positionWorld: p, normalWorld: n, vec3, float, exp, abs, smoothstep, Fn, If } = T;
   return Fn(() => {
     const out = vec3(0).toVar();
     If(LAMPS.head.add(LAMPS.brake).add(LAMPS.reverse).greaterThan(0.01), () => {
       const d = p.xz.sub(LAMPS.car.xy), behind = d.dot(LAMPS.car.zw).negate().sub(BEAM.half), z = behind.max(0).toVar(), x = d.x.mul(LAMPS.car.w).sub(d.y.mul(LAMPS.car.z)).clamp(-9, 9);
       out.addAssign(vec3(1, 0.93, 0.8).mul(headlight(p, n)).mul(BEAM.power));
       // a pool behind the car: red from the brakes, white while reversing
-      const near = step(0, behind).mul(exp(z.mul(-0.62))).mul(exp(x.mul(x).mul(float(-0.55).div(z.mul(0.5).add(1))))).mul(smoothstep(1.6, 0.6, abs(p.y.sub(BEAM.y))));
+      const near = smoothstep(0, 0.7, behind).mul(exp(z.mul(-0.62))).mul(exp(x.mul(x).mul(float(-0.55).div(z.mul(0.5).add(1))))).mul(smoothstep(1.6, 0.6, abs(p.y.sub(BEAM.rear).add(0.2))));
       out.addAssign(vec3(1.5, 0.05, 0.03).mul(LAMPS.brake.add(LAMPS.head.mul(0.14))).add(vec3(1.5, 1.45, 1.3).mul(LAMPS.reverse)).mul(near));
       out.divAssign(skyShare().max(0.3)); // the shade of the yards is for daylight only
     });
@@ -55,10 +55,36 @@ export function lampLight() {
   })();
 }
 
+/** The lamps mirrored in a wet surface: a long streak on wet asphalt, a clear image in a puddle. All in world coordinates. */
+export function lampGlints(p: any, n: any, eye: any, mirror: any) {
+  const { vec3, float, max, smoothstep, mix, Fn, If } = T, { car, head, brake, reverse } = LAMPS;
+  return Fn(() => {
+    const out = vec3(0).toVar(), ahead = vec3(car.z, 0, car.w), left = vec3(car.w, 0, car.z.negate()), mid = vec3(car.x, 0, car.y);
+    If(head.add(brake).add(reverse).greaterThan(0.01).and(p.xz.distance(car.xy).lessThan(60)), () => {
+      const v = eye.sub(p).normalize().toVar(), a = mix(float(0.2), float(0.045), smoothstep(0.35, 0.9, mirror)).toVar(), a2 = a.mul(a).toVar(), nv = n.dot(v).max(0.12).toVar();
+      const lamp = (x: number, y: any, front: boolean, light: any) => {
+        const at = mid.add(left.mul(x)).add(ahead.mul(front ? BEAM.half : BEAM.half.negate())).add(vec3(0, y, 0)), d = at.sub(p).toVar(), r = d.length().toVar(), l = d.div(r).toVar();
+        const h = l.add(v).normalize(), nh = n.dot(h).clamp(0, 1), D = a2.div(nh.mul(nh).mul(a2.sub(1)).add(1).pow(2).mul(Math.PI));
+        const F = float(1).sub(v.dot(h).clamp(0, 1)).pow(5).mul(0.97).add(0.03), out0 = l.dot(ahead).mul(front ? -1 : 1);
+        out.addAssign(light.mul(D.mul(F).div(nv.mul(4)).mul(smoothstep(0.05, 0.5, out0)).mul(smoothstep(0, 0.1, n.dot(l))).div(max(r.mul(r), 0.3)).min(5)));
+      };
+      If(head.greaterThan(0.01), () => { for (const x of [-0.62, 0.62]) lamp(x, BEAM.y, true, vec3(15, 14, 12).mul(head)); });
+      const red = vec3(3.4, 0.05, 0.03).mul(brake.add(head.mul(0.3)));
+      for (const x of [-0.72, 0.72]) lamp(x, BEAM.rear, false, red.add(vec3(2.6, 2.5, 2.3).mul(reverse)));
+    });
+    return out;
+  })();
+}
+
+/** Tells the shaders where the lamps of the car are. */
+export function place(c: Car) {
+  const s = Math.sin(c.yaw), k = Math.cos(c.yaw), half = c.shape.half;
+  BEAM.half.value = half; BEAM.land.value = relief(c.x + s * half, c.z + k * half);
+  BEAM.y.value = BEAM.land.value + c.y + 0.7 - Math.sin(c.dive) * half; BEAM.rear.value = relief(c.x - s * half, c.z - k * half) + c.y + 0.9 + Math.sin(c.dive) * half;
+}
 /** Feels out how far the light gets. */
 export function aim(c: Car, list: Car[], col: Collision) {
   const s = Math.sin(c.yaw), k = Math.cos(c.yaw), half = c.shape.half, ox = c.x + s * half, oz = c.z + k * half, a = BEAM.free.array as number[];
-  BEAM.half.value = half; BEAM.land.value = relief(ox, oz); BEAM.y.value = BEAM.land.value + c.y + 0.7 - Math.sin(c.dive) * half;
   const near = list.filter((q) => q !== c && Math.hypot(q.x - ox, q.z - oz) < FAR + 3 && (q.x - ox) * s + (q.z - oz) * k > -1);
   for (let i = 0; i < RAYS; i++) {
     const t = ((i / (RAYS - 1)) * 2 - 1) * WIDE, dx = (s + k * t) * FAR, dz = (k - s * t) * FAR;
