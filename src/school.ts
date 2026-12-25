@@ -26,6 +26,35 @@ export const SCHOOL_GROUND = {
   noTrees: [NORTH.quad(-6, NORTH.L + 6, 0, 6), WEST.quad(-8, WEST.L + 8, 0, 6), EAST.quad(-8, EAST.L + 8, 0, 6), SOUTH.quad(-4, SOUTH.L + 4, 0, 25), [[-121, -156], [-114, -159], [-104, -141], [-113, -137]], ...SHEDS.map(([[x, z]]) => [[x - 7, z - 5], [x + 7, z - 5], [x + 7, z + 5], [x - 7, z + 5]] as P2[])] as P2[][],
 };
 
+/** Width of the openings in the fence. */
+const GATE = 2.5;
+/** The fence as it was before the gates were cut into it. */
+const FENCE_RING: P2[] = [];
+/** Where the paths go through the fence: the middle, the direction of the fence and the number of its side. The fence ends at the posts. */
+const SCHOOL_GATES: { at: P2; dx: number; dz: number; side: number }[] = [];
+{
+  // the path to the northern corner ran along the fence; it turns to go straight through
+  const path = town.roads.find((r) => r.kind === 'footway' && r.pts.some((p) => p[0] === -103.47 && p[1] === -150.28))!, i = path.pts.findIndex((p) => p[0] === -103.47);
+  path.pts.splice(i + 1, 0, [-44, -172.5], [-38.9, -173.7], [-38, -175.8], [-37, -177.4]);
+  const n = town.barriers.findIndex((b) => b.style === 'school' && inside(-67, -122, b.pts)), fence = town.barriers[n], runs: P2[][] = [[fence.pts[0]]];
+  FENCE_RING.push(...fence.pts);
+  for (let side = 0; side + 1 < fence.pts.length; side++) {
+    const a = fence.pts[side], b = fence.pts[side + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L, cuts: number[] = [];
+    for (const r of town.roads) if (r.kind === 'footway') for (let k = 0; k + 1 < r.pts.length; k++) {
+      const p = r.pts[k], q = r.pts[k + 1], vx = q[0] - p[0], vz = q[1] - p[1], det = dx * -vz + dz * vx;
+      if (Math.abs(det) < 1e-6) continue;
+      const t = ((p[0] - a[0]) * -vz + (p[1] - a[1]) * vx) / det, u = (dx * (p[1] - a[1]) - dz * (p[0] - a[0])) / det;
+      if (t > 2 && t < L - 2 && u >= 0 && u <= 1 && !cuts.some((c) => Math.abs(c - t) < 5)) cuts.push(t);
+    }
+    for (const t of cuts.sort((p, q) => p - q)) {
+      const on = (s: number): P2 => [a[0] + dx * s, a[1] + dz * s];
+      SCHOOL_GATES.push({ at: on(t), dx, dz, side }); runs[runs.length - 1].push(on(t - GATE / 2)); runs.push([on(t + GATE / 2)]);
+    }
+    runs[runs.length - 1].push(b);
+  }
+  town.barriers.splice(n, 1, ...runs.map((pts) => ({ ...fence, pts })));
+}
+
 /** A concrete panel one bay wide: a flat rim and slopes falling to an opening of iw x ih whose middle is at height iy. */
 function panelGeo(h: number, iw: number, ih: number, iy: number) {
   const w = BAY - 0.03, y1 = h - 0.015, y0 = 0.015, rim = 0.14, pos: number[] = [];
@@ -229,25 +258,23 @@ export function buildSchool(scene: THREE.Scene, col: Collision) {
   }
 
   // ---- gates where the paths go through the fence, and a hedge of small thujas inside it
-  const ring = town.barriers.find((b) => b.style === 'school' && inside(-67, -122, b.pts))!.pts, GOLD = 0xd09a1e, thujas: THREE.Matrix4[] = [], gates: P2[] = [];
-  for (let i = 0; i + 1 < ring.length; i++) {
-    const [a, b] = [ring[i], ring[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
-    for (const r of town.roads) if (r.kind === 'footway') for (let k = 0; k + 1 < r.pts.length; k++) {
-      const [p, q] = [r.pts[k], r.pts[k + 1]], vx = q[0] - p[0], vz = q[1] - p[1], det = dx * -vz + dz * vx;
-      if (Math.abs(det) < 1e-6) continue;
-      const t = ((p[0] - a[0]) * -vz + (p[1] - a[1]) * vx) / det, u = (dx * (p[1] - a[1]) - dz * (p[0] - a[0])) / det;
-      if (t < 2 || t > L - 2 || u < 0 || u > 1) continue;
-      const x = a[0] + dx * t, z = a[1] + dz * t, yaw = Math.atan2(-dz, dx);
-      if (gates.some((g) => Math.hypot(g[0] - x, g[1] - z) < 5)) continue;
-      gates.push([x, z]);
-      const parts = [box(0.12, 2.35, 0.12, -1.35, 1.17, 0, GOLD), box(0.12, 2.35, 0.12, 1.35, 1.17, 0, GOLD), box(2.8, 0.1, 0.1, 0, 2.3, 0, GOLD)];
-      for (let j = 0; j <= 9; j++) parts.push(box(0.03, 1.9, 0.03, 1.35, 1.1, 0.1 + j * 0.13, GOLD));
-      for (const y of [0.2, 2]) parts.push(box(0.05, 0.05, 1.3, 1.35, y, 0.7, GOLD));
-      for (const g of parts) solid.push(g.rotateY(yaw).translate(x, 0, z));
-      for (const o of [-1.35, 1.35]) col.disc(x + dx * o, z + dz * o, 0.08);
-      // notice board beside the gate facing house 2 к2
-      if (i === ring.length - 2) { const s = sign('Школа № 1573 · здание № 2', 2.2, 0.5, '#f1f1ec', '#26384a', true); s.position.set(x - dx * 3.2 - dz * -0.12, 1.75, z - dz * 3.2 + dx * -0.12); s.rotation.y = yaw + Math.PI; scene.add(s); for (const o of [-1.13, 1.13]) solid.push(box(0.06, 2, 0.06, s.position.x + dx * o, 1, s.position.z + dz * o, 0x4a4f53)); }
+  const ring = FENCE_RING, GOLD = 0xd09a1e, thujas: THREE.Matrix4[] = [], gates: P2[] = SCHOOL_GATES.map((q) => q.at);
+  for (const { at: [x, z], dx, dz, side } of SCHOOL_GATES) {
+    const yaw = Math.atan2(-dz, dx), W = GATE / 2, leaf = W - 0.09, parts = [box(GATE + 0.12, 0.1, 0.1, 0, 2.35, 0, GOLD)];
+    for (const q of [-1, 1]) {
+      parts.push(box(0.12, 2.4, 0.12, q * W, 1.2, 0, GOLD));
+      // two leaves folded back into the grounds, on either side of the path
+      const wing = [0.2, 1.8].map((y) => box(leaf, 0.05, 0.05, leaf / 2, y, 0, GOLD)); for (let j = 0; j <= 8; j++) wing.push(box(j % 8 ? 0.025 : 0.05, 1.7, j % 8 ? 0.025 : 0.05, (leaf * j) / 8, 1, 0, GOLD));
+      wing.push(box(0.03, 0.14, 0.12, leaf - 0.05, 1.05, 0, 0x2f3336));
+      const turn = -Math.PI / 2 + q * 0.16; for (const g of wing) parts.push(g.rotateY(turn).translate(q * (W - 0.02), 0, 0.08));
+      const X = q * W, Z = leaf, wx = (u: number, v: number): P2 => [x + dx * u - dz * v, z + dz * u + dx * v], a = wx(X, 0.1), b = wx(X + q * 0.18, Z);
+      col.disc(...wx(X, 0), 0.08); col.segment(a[0], a[1], b[0], b[1], 1.8);
     }
+    // a plate behind the sign, or its letters would show through from the grounds
+    if (side === ring.length - 2) parts.push(box(2.2, 0.5, 0.02, -2.9, 1.35, -0.07, 0xb9bdbc));
+    for (const g of parts) solid.push(g.rotateY(yaw).translate(x, 0, z));
+    // the name of the school on the fence beside the gate facing house 2 к2
+    if (side === ring.length - 2) { const s = sign('Школа № 1573 · здание № 2', 2.2, 0.5, '#f1f1ec', '#26384a', true); s.position.set(x - dx * 2.9 + dz * 0.09, 1.35, z - dz * 2.9 - dx * 0.09); s.rotation.y = yaw + Math.PI; scene.add(s); }
   }
   {
     const n = ring.length, a = ring[n - 2], b = ring[n - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;

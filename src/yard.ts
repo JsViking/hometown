@@ -116,7 +116,7 @@ const NEAR_ASPHALT: P2[][] = [
   EAST.quad(4, 124, -5.2, 0), EAST.quad(16, 24, 0, 8.2), EAST.quad(50, 74, 0, 8.2), EAST.quad(78, 86, 0, 8.2),
   FOUR.quad(24, 92, 0, 5.2), FOUR.quad(66, 82, -8.4, 0),
   COURT.quad(6, 52, -7.6, 0.5), COURT.quad(31, 45, 0, 6.6), COURT.quad(20.5, 26.5, 0, 4.4),
-  FIELD.quad(11.5, 32, 0, 18), FIELD.quad(32, 55, 0, 9.5), [LANE.at(2, 5.8), LANE.at(9, 1), LANE.at(121, 1), LANE.at(124, 5), LANE.at(60, 6)], LOT, ...GARDEN_GROUND.asphalt,
+  FIELD.quad(11.5, 32, 0, 18), FIELD.quad(32, 55, 0, 9.5), [LANE.at(2, 5.8), LANE.at(9, 1), LANE.at(121, 1), LANE.at(124, 5), LANE.at(60, 6)], LOT,
 ];
 const nearOwn = (x: number, z: number) => BLUE_YARD.has(x, z, -13, 126, 3, 32) || BLUE_BACK.has(x, z, -2, 160, 1, 30) || EAST.has(x, z, 2, 130, -7, 9)
   || FOUR.has(x, z, 20, 94, -9, 7) || COURT.has(x, z, 5, 53, -9, 8) || FIELD.has(x, z, 9, 56, -5, 19) || LANE.has(x, z, 3, 172, 0.3, 14.4) || inside(x, z, LOT);
@@ -124,6 +124,8 @@ const nearOwn = (x: number, z: number) => BLUE_YARD.has(x, z, -13, 126, 3, 32) |
 const between = [-12, ...ISLANDS.flat(), 131];
 export const YARD = {
   asphalt: [HOUSE.quad(-12, 134, KERB, BAY), ...[0, 2, 4, 6, 8].map((i) => HOUSE.quad(between[i], between[i + 1], KERB, BACK)), SOUTH.quad(7, 65, 1, 8.6), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, ...MAGNIT_GROUND.asphalt],
+  /** Drives painted over the pavements they cross. */
+  drives: GARDEN_GROUND.drives,
   /** Grass where the map would put a pavement beside the street. */
   lawns: MAGNIT_GROUND.lawns,
   /** Asphalt pavement along the kerb and the paths to the entrances, behind a kerb. */
@@ -188,7 +190,7 @@ export function yardTrees() {
     out.push([p[0], p[1], i % 2 && j === 0 ? 2 : kind, k * (0.92 + ((i + j) % 3) * 0.07)]);
   }));
   for (const [s, o, kind] of [[-7, 6, 3], [54.2, 20.8, 0], [85.9, 21, 2]]) { const p = HOUSE.at(s, o); out.push([p[0], p[1], kind, 0.95]); }
-  for (const [s, o, kind, k] of [[95, 13.2, 3, 0.9], [102, 13, 2, 0.95], [110, 13.3, 3, 0.8], [119, 13, 0, 0.9], [130, 13, 2, 1], [142, 12.6, 0, 0.85], [153, 12.4, 3, 0.9], [90, 13.3, 2, 0.8], [27, 14.2, 2, 0.85], [13, 17.5, 0, 1.05]]) { const p = LANE.at(s, o); out.push([p[0], p[1], kind, k]); }
+  for (const [s, o, kind, k] of [[95, 13.2, 3, 0.9], [102, 13, 2, 0.95], [110, 13.3, 3, 0.8], [119, 13, 0, 0.9], [130, 13, 2, 1], [142, 12.6, 0, 0.85], [158, 12.2, 3, 0.9], [90, 13.3, 2, 0.8], [27, 14.2, 2, 0.85], [13, 17.5, 0, 1.05]]) { const p = LANE.at(s, o); out.push([p[0], p[1], kind, k]); }
   // along the pavements between 2 к2 and 2 к1: broad trees and pines on the lawn of 2 к2, birches by the wing
   for (const [s, o, kind, k] of [[9.5, 8.6, 2, 0.85], [7.6, 12.4, 6, 0.95], [14.2, 11.2, 6, 1.05], [22, 12.6, 6, 0.9], [18.8, 7.6, 3, 0.95], [25, 8.2, 2, 1], [31, 7.4, 3, 0.8]]) { const p = PASS.at(s, o); out.push([p[0], p[1], kind, k]); }
   for (const [s, o, k] of [[56.2, 5.2, 0.95], [73.5, 4.4, 1.05]]) { const p = BLUE_WING.at(s, o); out.push([p[0], p[1], 0, k]); }

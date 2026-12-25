@@ -61,6 +61,9 @@ export function buildGround(scene: THREE.Scene): Ground {
   // asphalt pavements, up behind the kerb; red + green reads as a lighter asphalt
   g.fillStyle = '#ff0';
   for (const p of YARD.walks) { trace(g, p, true); g.fill(); }
+  g.fillStyle = '#f00';
+  for (const p of YARD.drives) { trace(g, p, true); g.fill(); }
+  g.fillStyle = '#ff0';
   // paved places at the bus stops on the grass strip
   for (const r of town.roads) if (r.verge) for (const [x, z] of town.stops) for (let i = 0; i + 1 < r.pts.length; i++) {
     const [a, b] = [r.pts[i], r.pts[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L, t = (x - a[0]) * dx + (z - a[1]) * dz, o = (z - a[1]) * dx - (x - a[0]) * dz, k = Math.sign(o);

@@ -31,10 +31,10 @@ const PATH: P2[] = [FRONT.at(-4.6, 4.6), [-22.8, 24], [-21.2, 33], [-21.6, 42], 
 // surfaces without grass; the things on them are placed below
 for (const pts of [PLAY, COURT]) town.areas.push({ kind: 'playground', sport: 'yard', pts, holes: [] });
 export const GARDEN_GROUND = {
-  /** Lets cars up to the gate over a lowered kerb. */
-  asphalt: [[lane(147.6, 6), lane(152.4, 6), lane(152.4, 14.2), lane(147.6, 14.2)]] as P2[][],
-  /** No kerb across the drive at the gate. */
-  flush: [[lane(148.1, 12.5), lane(151.9, 12.5), lane(151.9, 18), lane(148.1, 18)]] as P2[][],
+  /** The way in for cars, over the pavement: wider at the street, through the gate and a little further. */
+  drives: [[lane(145.6, 6), lane(154.2, 6), lane(154.2, 7.8), lane(153, 9), lane(152.4, 10.4), lane(152.4, 17), lane(147.6, 17), lane(147.6, 10.8), lane(147, 9.6), lane(145.6, 8.4)]] as P2[][],
+  /** The pavement comes down to the drive, and no kerb stands across it at the gate. */
+  flush: [[lane(145.9, 8.3), lane(153.9, 7.7), lane(153.4, 10.2), lane(146.4, 10.8)], [lane(147.2, 12.5), lane(152.8, 12.5), lane(152.8, 18), lane(147.2, 18)]] as P2[][],
   walks: [FRONT.quad(-9, 56, 2.8, 6.4), FRONT.quad(PORCH[0] - 1.5, PORCH[1] + 1.5, 0.4, 3.4), [FRONT.at(-10.9, 5.2), FRONT.at(-8, 3), FRONT.at(-8, 6.4), FRONT.at(-10.3, 7)],
     [lane(147.6, 14), lane(152.4, 14), lane(152.4, 17), FRONT.at(58, 2.8), FRONT.at(54, 2.8), FRONT.at(54, 6.4), FRONT.at(57.5, 7), lane(147.6, 17.5)],
     ...ribbon(PATH, 2.2), ...ribbon([FRONT.at(24, 6), FRONT.at(24.5, 12.5)], 2.6), ...ribbon([FRONT.at(41, 6), FRONT.at(39.5, 12.5)], 2), ...ribbon([[-43, 56.8], court(1.5, 0.2)], 1.8)] as P2[][],
@@ -189,7 +189,7 @@ export function buildGarden(scene: THREE.Scene, col: Collision) {
       const m = sign(text, wd, 0.3, bg, fg); m.position.set(p[0] + (q[0] - p[0]) * t + out[0] * 0.07, h, p[1] + (q[1] - p[1]) * t + out[1] * 0.07); m.rotation.y = face; scene.add(m);
     }
     // a rubber hump before the gate
-    for (let i = 0; i < 8; i++) { const c = lane(148.25 + i * 0.5, 9.4); at(box(0.5, 0.05, 0.4, 0, 0.03, 0, i % 2 ? 0xd9a81c : 0x26282a), c, yw); }
+    for (let i = 0; i < 8; i++) { const c = lane(148.25 + i * 0.5, 12); at(box(0.5, 0.05, 0.4, 0, 0.03, 0, i % 2 ? 0xd9a81c : 0x26282a), c, yw); }
   }
   {
     // the wicket stands open, folded into the plot
