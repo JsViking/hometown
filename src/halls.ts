@@ -103,7 +103,29 @@ const fruit = (p: Pen, x: number, y: number, w: number) => {
 };
 const plant = (p: Pen, x: number, y: number, h: number) => { p.poly([[x - 0.12, y + 0.24], [x + 0.12, y + 0.24], [x + 0.09, y], [x - 0.09, y]], '#8d5033'); for (let i = 0; i < 26; i++) { const a = (p.r() - 0.5) * 2.3, l = h * (0.45 + p.r() * 0.55), c = p.pick(['#2f6a2c', '#3f8238', '#23521f', '#5a9a48']), tx = x + Math.sin(a) * l * 0.62, ty = y + 0.24 + Math.cos(a) * l * 0.85; p.line([[x, y + 0.24], [tx, ty]], 0.007, '#2c5426'); p.oval(tx, ty, 0.075, 0.028, c, -a - 0.6); } };
 
-const KINDS = ['bakery', 'grocery', 'magnit', 'kitchen', 'pharmacy', 'farm', 'greens', 'shoes', 'post', 'salon'] as const;
+/** Racks of numbered cells with parcels: cardboard, and bags of the shop's own colours. */
+const parcels = (p: Pen, x: number, w: number, bags: string[], mark: string) => {
+  const cols = Math.round(w / 0.52), d = w / cols, rows = 5, h = 0.41; p.rect(x, 0.08, w, rows * h + 0.04, '#e9ebee');
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const a = x + i * d, y = 0.12 + j * h; p.fall(a + 0.02, y, d - 0.04, h - 0.04, 'rgba(20,24,34,.62)', 'rgba(20,24,34,.22)');
+    for (let q = a + 0.035; q < a + d - 0.16;) {
+      const b = Math.min(0.12 + p.r() * 0.2, a + d - 0.03 - q), t = (h - 0.09) * (0.45 + p.r() * 0.5), c = p.r() < 0.5 ? p.pick(['#b98d57', '#c79c66', '#a97c48']) : p.pick(bags);
+      p.rect(q, y, b, t, c); p.fall(q, y, b, t, 'rgba(255,255,255,.14)', 'rgba(0,0,0,.25)'); if (b > 0.1) { p.rect(q + b * 0.2, y + t * 0.42, b * 0.55, t * 0.3, '#f7f7f4'); p.rect(q + b * 0.26, y + t * 0.5, b * 0.4, t * 0.06, '#2a2d30'); } q += b + 0.012;
+    }
+    p.rect(a, y - 0.035, d, 0.035, '#f6f7f8'); p.rect(a + d * 0.32, y - 0.034, d * 0.36, 0.032, mark); p.rect(a, y, 0.018, h, '#cdd1d6');
+  }
+  p.rect(x + w - 0.018, 0.08, 0.018, rows * h + 0.04, '#cdd1d6');
+};
+/** The desk where parcels are handed out, with a scanner and a screen, and fitting rooms behind curtains beside it. */
+const handing = (p: Pen, main: string, dark: string, name: string) => {
+  p.rect(0.3, 0, 3.1, 1, '#f3f4f6'); p.rect(0.3, 0.12, 3.1, 0.62, main); p.fall(0.3, 0, 3.1, 1, 'rgba(255,255,255,.12)', 'rgba(0,0,0,.28)'); p.text(name, 1.85, 0.43, 0.32, '#ffffff', '800'); p.rect(0.26, 1, 3.18, 0.05, '#cfd4d8');
+  till(p, 0.7, 1.05); till(p, 2.5, 1.05); p.rect(1.5, 1.05, 0.42, 0.26, '#b98d57'); p.rect(1.68, 1.05, 0.06, 0.26, '#d8c08c'); p.rect(1.55, 1.31, 0.3, 0.12, '#c79c66');
+  for (const x of [4.15, 5.2]) { p.rect(x, 0, 0.95, 2.2, '#e4e6ea'); p.rect(x + 0.05, 0.12, 0.85, 1.96, main); for (let i = 0; i < 8; i++) p.fall(x + 0.05 + i * 0.106, 0.12, 0.05, 1.96, 'rgba(0,0,0,.12)', 'rgba(0,0,0,.4)'); p.rect(x, 2.08, 0.95, 0.04, '#8f979b'); p.rect(x, 2.12, 0.95, 0.2, dark); p.text('ПРИМЕРОЧНАЯ', x + 0.475, 2.215, 0.095, '#ffffff'); }
+};
+/** A tooth: a crown with two hollows and two roots. */
+const tooth = (p: Pen, x: number, y: number, k: number, c: string) => { p.oval(x - 0.22 * k, y + 0.2 * k, 0.27 * k, 0.3 * k, c); p.oval(x + 0.22 * k, y + 0.2 * k, 0.27 * k, 0.3 * k, c); p.rect(x - 0.3 * k, y - 0.1 * k, 0.6 * k, 0.45 * k, c); p.poly([[x - 0.45 * k, y + 0.1 * k], [x - 0.02 * k, y + 0.1 * k], [x - 0.08 * k, y - 0.2 * k], [x - 0.2 * k, y - 0.6 * k], [x - 0.3 * k, y - 0.55 * k]], c); p.poly([[x + 0.45 * k, y + 0.1 * k], [x + 0.02 * k, y + 0.1 * k], [x + 0.08 * k, y - 0.2 * k], [x + 0.2 * k, y - 0.6 * k], [x + 0.3 * k, y - 0.55 * k]], c); };
+
+const KINDS = ['bakery', 'grocery', 'magnit', 'kitchen', 'pharmacy', 'farm', 'greens', 'shoes', 'post', 'salon', 'ozon', 'wildberries', 'dentist'] as const;
 export type Kind = (typeof KINDS)[number];
 /** The far wall, the middle row, what stands by the window; the last two on clear ground. */
 const DRAW: Record<Kind, [(p: Pen) => void, (p: Pen) => void, (p: Pen) => void]> = {
@@ -152,6 +174,19 @@ const DRAW: Record<Kind, [(p: Pen) => void, (p: Pen) => void, (p: Pen) => void]>
   shoes: [(p) => { p.rect(0, 0, WIDE, TALL, '#b7a88c'); shelves(p, 0.05, 2.1, [0.4, 0.8, 1.2, 1.6], 2, shoes, '#4d3826', '#7a5a3a'); shelves(p, 3.7, 6.3, [0.4, 0.8, 1.2, 1.6], 2, shoes, '#4d3826', '#7a5a3a'); p.rect(2.2, 0.95, 1.4, 1.35, '#e2ddcf'); for (let j = 0; j < 7; j++) for (let i = 0; i < 12; i++) { const x = 2.29 + i * 0.11, y = 2.18 - j * 0.18; p.oval(x, y, 0.022, 0.022, p.pick(['#b9923c', '#9aa1a5', '#c7ccce'])); p.rect(x - 0.006, y - 0.09, 0.012, 0.08, '#8d9498'); } p.text('КЛЮЧИ', 2.9, 2.45, 0.17, '#5a1c14'); }, (p) => { p.rect(0.3, 0, 2.7, 1, '#6b4a2e'); p.fall(0.3, 0, 2.7, 1, 'rgba(255,255,255,.12)', 'rgba(0,0,0,.4)'); p.rect(0.26, 1, 2.78, 0.05, '#a98658'); p.rect(0.6, 1.05, 0.5, 0.2, '#2f5a4a'); p.rect(0.7, 1.25, 0.12, 0.25, '#2f5a4a'); p.oval(0.98, 1.36, 0.13, 0.13, '#8f979b'); p.oval(0.98, 1.36, 0.05, 0.05, '#2b2f33'); shoes(p, 1.6, 1.05, 0.3); shoes(p, 2.3, 1.05, 0.3); }, () => {}],
   post: [(p) => { p.rect(0, 0, WIDE, TALL, '#e4e8ec'); p.rect(0, 2.3, WIDE, 0.35, '#1b4fa0'); p.text('ПИСЬМА · ПОСЫЛКИ', 3.2, 2.475, 0.2, '#ffffff'); for (const x of [0.1, 3.4]) { p.rect(x, 0.2, 2.9, 1.95, '#8c9299'); for (const y of [0.24, 0.74, 1.24, 1.74]) { p.fall(x, y, 2.9, 0.45, 'rgba(0,0,0,.45)', 'rgba(0,0,0,.1)'); for (let a = x + 0.05; a < x + 2.5;) { const w = 0.2 + p.r() * 0.25, h = 0.14 + p.r() * 0.24; p.rect(a, y, w, h, p.pick(['#b98d57', '#c79c66', '#a97c48', '#eceeef'])); p.rect(a + w * 0.44, y, w * 0.12, h, '#d8c08c'); p.rect(a + w * 0.08, y + h * 0.55, w * 0.28, h * 0.25, '#f6f6f2'); a += w + 0.03; } p.rect(x, y - 0.03, 2.9, 0.03, '#cfd4d8'); } } }, (p) => { p.rect(0.1, 0, 6.1, 1.05, '#d3d9df'); p.rect(0.1, 0.35, 6.1, 0.2, '#1b4fa0'); p.fall(0.1, 0, 6.1, 1.05, 'rgba(255,255,255,.1)', 'rgba(0,0,0,.35)'); p.rect(0.05, 1.05, 6.2, 0.05, '#7d8890'); for (const [i, x] of [0.3, 2.3, 4.3].entries()) { p.rect(x, 1.1, 0.03, 0.95, '#9aa5ad'); p.rect(x + 1.6, 1.1, 0.03, 0.95, '#9aa5ad'); p.rect(x, 2.03, 1.63, 0.22, '#1b4fa0'); p.text(`Окно ${i + 1}`, x + 0.8, 2.14, 0.13, '#ffffff'); till(p, x + 0.9, 1.1); } }, () => {}],
   salon: [(p) => { p.rect(0, 0, WIDE, TALL, '#e6d3cb'); for (let i = 0; i < 4; i++) { const x = 0.25 + i * 1.6; p.rect(x - 0.04, 0.86, 1.13, 1.38, '#b58a4a'); p.fall(x, 0.9, 1.05, 1.3, '#d5e2e6', '#8fa1a6'); p.poly([[x + 0.1, 0.9], [x + 0.35, 0.9], [x + 0.8, 2.2], [x + 0.55, 2.2]], 'rgba(255,255,255,.35)'); for (let k = 0; k < 6; k++) p.oval(x + 0.05 + k * 0.19, 2.33, 0.045, 0.045, '#fff6dc'); p.rect(x - 0.05, 0.74, 1.15, 0.05, '#f7f2ee'); for (let a = x; a < x + 0.8;) a += boxes(p, a, 0.79, 0.2); } }, (p) => { for (let i = 0; i < 3; i++) { const x = 0.55 + i * 2; p.rect(x + 0.25, 0.08, 0.07, 0.4, '#b9bfc2'); p.oval(x + 0.285, 0.05, 0.26, 0.05, '#8f979b'); p.rect(x, 0.45, 0.57, 0.14, '#5a1f2c'); p.rect(x + 0.04, 0.59, 0.49, 0.6, '#74293a'); p.fall(x + 0.04, 0.59, 0.49, 0.6, 'rgba(255,255,255,.2)', 'rgba(0,0,0,.25)'); p.rect(x - 0.05, 0.68, 0.07, 0.08, '#2a2326'); p.rect(x + 0.55, 0.68, 0.07, 0.08, '#2a2326'); p.rect(x + 0.16, 1.2, 0.25, 0.14, '#5a1f2c'); } }, (p) => { plant(p, 5.3, 0, 0.9); }],
+  ozon: [(p) => { p.rect(0, 0, WIDE, TALL, '#eef2f8'); p.rect(0, 2.3, WIDE, 0.4, '#005bff'); p.text('OZON', 1.6, 2.5, 0.27, '#ffffff', '900'); p.text('ПУНКТ ВЫДАЧИ', 4.6, 2.5, 0.22, '#ffffff'); parcels(p, 0.1, 3.05, ['#005bff', '#1f6dff', '#f1117e', '#e9edf5'], '#005bff'); parcels(p, 3.25, 3.05, ['#005bff', '#1f6dff', '#f1117e', '#e9edf5'], '#005bff'); }, (p) => handing(p, '#005bff', '#0a3fa6', 'OZON'), () => {}],
+  wildberries: [(p) => { p.rect(0, 0, WIDE, TALL, '#f3edf5'); p.rect(0, 2.3, WIDE, 0.4, '#8b1a9e'); p.text('wildberries', 1.7, 2.5, 0.27, '#ffffff', '800'); p.text('ВЫДАЧА ЗАКАЗОВ', 4.7, 2.5, 0.2, '#ffffff'); parcels(p, 0.1, 3.05, ['#8b1a9e', '#cb11ab', '#5a1a86', '#eee7f0'], '#cb11ab'); parcels(p, 3.25, 3.05, ['#8b1a9e', '#cb11ab', '#5a1a86', '#eee7f0'], '#cb11ab'); }, (p) => handing(p, '#a3159f', '#4b1177', 'wildberries'), (p) => { p.rect(5.2, 0.4, 0.9, 0.08, '#6a2a8e'); p.rect(5.25, 0, 0.05, 0.4, '#8f979b'); p.rect(6, 0, 0.05, 0.4, '#8f979b'); }],
+  dentist: [(p) => {
+    p.rect(0, 0, WIDE, TALL, '#e9f3f5'); p.rect(0, 0, WIDE, 0.95, '#cfe5ea'); p.rect(0, 0.95, WIDE, 0.03, '#2a93ad');
+    tooth(p, 1.15, 1.95, 0.62, '#2a93ad'); tooth(p, 1.15, 1.95, 0.52, '#ffffff'); p.text('ЗУБНОЙ МИР', 2.95, 2.05, 0.31, '#1f7f99', '800'); p.text('стоматология', 2.95, 1.72, 0.17, '#4d8d9c', '400');
+    // doors of two surgeries, diplomas between them
+    for (const [x, n] of [[4.55, 1], [5.55, 2]]) { p.rect(x - 0.05, 0, 0.9, 2.15, '#b9ced3'); p.rect(x, 0, 0.8, 2.1, '#f8fbfb'); p.rect(x + 0.2, 1.05, 0.4, 0.8, '#bcdfe6'); p.rect(x + 0.68, 0.95, 0.07, 0.03, '#7f8a8e'); p.text(`КАБИНЕТ ${n}`, x + 0.4, 2.3, 0.12, '#1f7f99'); }
+    for (let i = 0; i < 5; i++) { const x = 1.95 + i * 0.46; p.rect(x, 1.12, 0.36, 0.27, '#a98548'); p.rect(x + 0.025, 1.145, 0.31, 0.22, '#fbf8ec'); p.rect(x + 0.08, 1.29, 0.2, 0.02, '#8f3a2a'); for (let k = 0; k < 3; k++) p.rect(x + 0.07, 1.25 - k * 0.03, 0.22, 0.007, '#8d9498'); }
+  }, (p) => {
+    // reception, chairs for those who wait
+    p.rect(0.5, 0, 2.9, 1.06, '#ffffff'); p.rect(0.5, 0.2, 2.9, 0.07, '#2a93ad'); p.fall(0.5, 0, 2.9, 1.06, 'rgba(255,255,255,.1)', 'rgba(30,70,80,.35)'); tooth(p, 1.95, 0.68, 0.34, '#2a93ad'); p.rect(0.46, 1.06, 2.98, 0.05, '#9fb6bc'); till(p, 0.9, 1.11); p.rect(2.75, 1.11, 0.24, 0.17, '#f1f1ec'); plant(p, 3.2, 1.1, 0.4);
+    for (let i = 0; i < 4; i++) { const x = 4 + i * 0.56; p.rect(x, 0.43, 0.5, 0.08, '#2a8ba3'); p.rect(x + 0.02, 0.55, 0.46, 0.42, '#349cb5'); p.fall(x + 0.02, 0.55, 0.46, 0.42, 'rgba(255,255,255,.2)', 'rgba(0,0,0,.2)'); p.rect(x + 0.05, 0, 0.03, 0.43, '#9aa5a9'); p.rect(x + 0.42, 0, 0.03, 0.43, '#9aa5a9'); }
+  }, (p) => { plant(p, 0.5, 0, 1); }],
 };
 
 let pictures: THREE.DataArrayTexture | undefined;
@@ -198,7 +233,7 @@ function hallGlass() {
 
 /** A room behind a wall: `s0` to `s1` along it, the height of its floor, how high and deep it is, where the middle row and the things by the glass stand; `top` is the height of a counter seen from above. */
 export interface Hall { kind: Kind; s0: number; s1: number; floor?: number; high?: number; deep?: number; middle?: number; close?: number; top?: number }
-const TOP: Partial<Record<Kind, number>> = { bakery: 1.26, grocery: 1.26, farm: 1.26, pharmacy: 1.11, post: 1.1, kitchen: 0.78, shoes: 1.05 };
+const TOP: Partial<Record<Kind, number>> = { bakery: 1.26, grocery: 1.26, farm: 1.26, pharmacy: 1.11, post: 1.1, kitchen: 0.78, shoes: 1.05, ozon: 1.05, wildberries: 1.05, dentist: 1.1 };
 export class Halls {
   private data = { position: [] as number[], normal: [] as number[], spot: [] as number[], room: [] as number[], kind: [] as number[] };
   /** The pane from s0 to s1 and y0 to y1, `o` metres before the wall. */

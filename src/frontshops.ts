@@ -20,13 +20,10 @@ interface Shop {
   door: number; roof: 'arc' | 'flat' | 'none'; path: number;
 }
 const SHOPS: Shop[] = [
-  { f: BACK, from: 28, to: 30, name: 'ПРОДУКТЫ', note: '8:00 – 23:00', kind: 'grocery', wall: 0xd9d3c4, frame: 0x3a3f42, bg: '#1f7a3a', fg: '#ffffff', door: 0.5, roof: 'flat', path: 8.3 },
-  { f: BACK, from: 25, to: 26, name: 'ОВОЩИ ФРУКТЫ', note: '9:00 – 21:00', kind: 'greens', wall: 0xc9cfc0, frame: 0xe6e8e6, bg: '#e8e4d2', fg: '#2c7a2b', door: 0.76, roof: 'none', path: 8.3 },
-  { f: BACK, from: 21, to: 23, name: 'АПТЕКА', note: '9:00 – 22:00', kind: 'pharmacy', wall: 0xe3e6e5, frame: 0xe9ebea, bg: '#f1f4f2', fg: '#12834a', door: 0.5, roof: 'arc', path: 8.3 },
-  { f: BACK, from: 14, to: 16, name: 'САЛОН КРАСОТЫ', note: '10:00 – 21:00', kind: 'salon', wall: 0x8f8a86, frame: 0x2b2a2c, bg: '#2f2a30', fg: '#ecd9c4', door: 0.5, roof: 'flat', path: 8.3 },
-  { f: BACK, from: 11, to: 12, name: 'РЕМОНТ ОБУВИ', note: '10:00 – 20:00', kind: 'shoes', wall: 0xc2b6a2, frame: 0x4a342a, bg: '#6b2a20', fg: '#f6ead2', door: 0.24, roof: 'none', path: 8.3 },
-  { f: STREET, from: 7, to: 9, name: 'ПЕКАРНЯ', note: '8:00 – 21:00', kind: 'bakery', wall: 0xd8c3a0, frame: 0x4a3226, bg: '#4a2d1f', fg: '#f7e3b8', door: 0.5, roof: 'arc', path: 12.6 },
-  { f: STREET, from: 14, to: 16, name: 'ФЕРМЕРСКИЕ ПРОДУКТЫ', note: '9:00 – 21:00', kind: 'farm', wall: 0xcfd2c6, frame: 0x34463a, bg: '#2f5b3c', fg: '#fbf6e2', door: 0.5, roof: 'flat', path: 15.6 },
+  { f: BACK, from: 28, to: 30, name: 'СТОМАТОЛОГИЯ «ЗУБНОЙ МИР»', note: '9:00 – 21:00', kind: 'dentist', wall: 0xdde6e8, frame: 0xe9ebea, bg: '#1f7f99', fg: '#ffffff', door: 0.5, roof: 'flat', path: 8.3 },
+  { f: BACK, from: 14, to: 16, name: 'wildberries', note: '9:00 – 21:00', kind: 'wildberries', wall: 0xd9d4dd, frame: 0x2b2a2c, bg: '#8b1a9e', fg: '#ffffff', door: 0.5, roof: 'flat', path: 8.3 },
+  { f: BACK, from: 11, to: 12, name: 'OZON', note: '9:00 – 21:00', kind: 'ozon', wall: 0xd6dbe2, frame: 0x2f3438, bg: '#005bff', fg: '#ffffff', door: 0.24, roof: 'none', path: 8.3 },
+  { f: STREET, from: 7, to: 9, name: 'САЛОН КРАСОТЫ', note: '10:00 – 21:00', kind: 'salon', wall: 0x8f8a86, frame: 0x2b2a2c, bg: '#2f2a30', fg: '#ecd9c4', door: 0.5, roof: 'arc', path: 12.6 },
 ];
 /** Where a shop begins and ends along its wall, and where its door is. */
 const span = (p: Shop) => { const w = p.f.L / BAYS.get(p.f)!, s0 = p.f.L - (p.to + 1) * w, s1 = p.f.L - p.from * w; return { s0, s1, m: s0 + (s1 - s0) * p.door }; };
@@ -84,10 +81,11 @@ export function buildFrontShops(scene: THREE.Scene, col: Collision) {
     const half = (b - a) / 2 - 0.12, c = (a + b) / 2;
     panel(a + 0.1, b - 0.1, BAND, TOP, 0.17, 0.2, new THREE.Color(p.bg).getHex()); panel(a + 0.06, b - 0.06, TOP, TOP + 0.05, 0.19, 0.28, tone(p.wall, 0.6));
     text(p.name, Math.min(half * 2 - 0.3, p.name.length * 0.44 + 0.5), 0.62, p.bg, p.fg, c, (BAND + TOP) / 2, 0.275);
-    if (p.kind === 'pharmacy') {
-      // a green cross square to the wall
-      const s = a + 0.12; slab(0.05, 0.05, 0.6, s, 2.75, 0.4, STEEL, fine);
-      for (const [h, d] of [[0.66, 0.22], [0.22, 0.66]]) { slab(0.12, h, d, s, 2.75, 0.78, 0x159a52, fine); slab(0.13, h * 0.8, d * 0.8, s, 2.75, 0.78, 0x7fe0a4, fine); }
+    if (p.kind === 'dentist') {
+      // a white tooth square to the wall, on a blue plate
+      const s = a + 0.12, y = 2.72, o = 0.62, bit = (r: number, dy: number, d: number, k = 1) => put(paint(new THREE.SphereGeometry(r, 18, 12).scale(0.35, k, 1), 0xf7fafa).translate(0, y + dy, 0), s, o + d, fine);
+      slab(0.05, 0.05, 0.5, s, y + 0.42, 0.35, STEEL, fine); put(cyl(0.42, 0.42, 0.05, 0, 0, 0, 0x1f7f99, 32).rotateZ(Math.PI / 2).translate(0, y, 0), s, o, fine);
+      bit(0.15, 0.1, -0.09); bit(0.15, 0.1, 0.09); bit(0.17, 0.02, 0, 0.8); bit(0.075, -0.13, -0.1, 2.1); bit(0.075, -0.13, 0.1, 2.1);
     }
 
     // ---- the stair: a landing, steps down from it, rails, two tracks for prams
