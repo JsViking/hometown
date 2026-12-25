@@ -2,101 +2,14 @@ import * as THREE from 'three/webgpu';
 import { town, lineDist, REGION, inPlay, isCarRoad, inside, rng, type P2 } from './map';
 import { skyOverhead } from './light';
 import { AMOUNT, onTrunk, layer } from './textures';
-import { T, noiseTexture, paint, merge, place } from './util';
+import { T, noiseTexture, place } from './util';
+import { bush, leafTexture, leafy, pine, spruce, type Tree } from './trees';
 import { YARD, yardTrees } from './yard';
 import type { Ground } from './ground';
 import type { Collision } from './collision';
 import { LAYER, type View } from './view';
 
-function leafTexture(kind: 'broad' | 'birch' | 'spruce') {
-  const N = 256, c = document.createElement('canvas');
-  c.width = c.height = N;
-  const g = c.getContext('2d')!, r = rng(kind.length * 31);
-  const count = kind === 'spruce' ? 260 : kind === 'birch' ? 170 : 74;
-  for (let i = 0; i < count; i++) {
-    const a = r() * 7, d = Math.sqrt(r()) * 108, x = N / 2 + Math.cos(a) * d, y = N / 2 + Math.sin(a) * d;
-    const v = 0.62 + r() * 0.38, s = kind === 'broad' ? 15 + r() * 9 : kind === 'birch' ? 9 + r() * 5 : 13;
-    g.save(); g.translate(x, y); g.rotate(r() * 6.3);
-    g.fillStyle = `rgb(${v * 235 | 0},${v * 255 | 0},${v * 205 | 0})`;
-    g.beginPath();
-    if (kind === 'spruce') g.rect(-s, -2.6, s * 2, 5.2);
-    else { g.moveTo(-s, 0); g.quadraticCurveTo(0, -s * 0.75, s, 0); g.quadraticCurveTo(0, s * 0.75, -s, 0); }
-    g.fill(); g.restore();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
-}
-
-/** Leaf cards scattered through ellipsoid blobs; normals point outwards so the crown shades as a volume. */
-function crown(blobs: [number, number, number, number, number][], cards: number, size: number, r: () => number) {
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], shade: number[] = [];
-  const total = blobs.reduce((s, b) => s + b[3] ** 2, 0), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3();
-  const top = Math.max(...blobs.map((b) => b[1] + b[4])), low = Math.min(...blobs.map((b) => b[1] - b[4]));
-  for (const [bx, by, bz, br, bh] of blobs) {
-    const n = Math.max(3, Math.round((cards * br ** 2) / total));
-    for (let i = 0; i < n; i++) {
-      const th = r() * Math.PI * 2, cp = r() * 2 - 1, sp = Math.sqrt(1 - cp * cp), d = 0.62 + 0.38 * Math.sqrt(r());
-      const dx = Math.cos(th) * sp, dy = cp, dz = Math.sin(th) * sp;
-      const x = bx + dx * br * d, y = by + dy * bh * d, z = bz + dz * br * d;
-      q.setFromEuler(e.set((r() - 0.5) * 1.7, r() * 6.3, (r() - 0.5) * 1.7));
-      const s = size * (0.75 + r() * 0.5), ny = dy * 0.8 + 0.35, l = Math.hypot(dx, ny, dz), sh = 0.55 + 0.45 * ((y - low) / (top - low)) * (0.5 + 0.5 * d);
-      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
-        v.set((a * s) / 2, (b * s) / 2, 0).applyQuaternion(q);
-        pos.push(x + v.x, y + v.y, z + v.z); nor.push(dx / l, ny / l, dz / l); uv.push((a + 1) / 2, (b + 1) / 2); shade.push(sh);
-      }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('shade', new THREE.Float32BufferAttribute(shade, 1));
-  return g;
-}
-function limb(a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number) {
-  const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r1, r0, d.length(), 7, 1, true);
-  g.translate(0, d.length() / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate(a.x, a.y, a.z);
-  return paint(g, 0xffffff);
-}
-
-interface Species { wood: THREE.BufferGeometry; near: THREE.BufferGeometry; far: THREE.BufferGeometry; tiny: THREE.BufferGeometry; woodMat: THREE.Material; leafMat: THREE.Material }
-
-function broad(seed: number, height: number, spread: number, cards: number, card: number, droop: number) {
-  const r = rng(seed), limbs: THREE.BufferGeometry[] = [], blobs: [number, number, number, number, number][] = [];
-  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-  let p = v(0, -0.1, 0), rad = height * 0.021;
-  for (let i = 1; i <= 5; i++) {
-    const n = v((r() - 0.5) * 0.5 * i * 0.5, (height * 0.86 * i) / 5, (r() - 0.5) * 0.5 * i * 0.5), r1 = rad * 0.76;
-    limbs.push(limb(p, n, rad, r1));
-    if (i >= 2) for (let k = 0; k < 3; k++) {
-      const a = r() * 6.3, len = spread * (1.15 - i * 0.13) * (0.7 + r() * 0.5), t = p.clone().lerp(n, r());
-      const e = v(t.x + Math.cos(a) * len, t.y + len * (0.75 - droop), t.z + Math.sin(a) * len);
-      limbs.push(limb(t, e, r1 * 0.5, r1 * 0.12));
-      blobs.push([e.x, e.y + 0.2, e.z, spread * 0.42 * (0.8 + r() * 0.5), spread * (0.36 + droop * 0.5) * (0.8 + r() * 0.4)]);
-    }
-    p = n; rad = r1;
-  }
-  blobs.push([p.x, p.y + 0.3, p.z, spread * 0.45, spread * 0.55]);
-  return { wood: merge(limbs), near: crown(blobs, cards, card, r), far: crown(blobs, cards / 4.5, card * 1.8, r), tiny: crown([[0, height * 0.66, 0, spread * 0.95, height * 0.34]], 22, card * 3.4, r) };
-}
-function spruce() {
-  const r = rng(5), blobs: [number, number, number, number, number][] = [];
-  for (let i = 0; i < 9; i++) blobs.push([0, 1.1 + i * 0.95, 0, 2.05 * (1 - i / 10), 0.55]);
-  return { wood: limb(new THREE.Vector3(0, -0.1, 0), new THREE.Vector3(0, 8.5, 0), 0.17, 0.04), near: crown(blobs, 420, 1.25, r), far: crown(blobs, 110, 2, r), tiny: crown([[0, 3, 0, 1.5, 2.6], [0, 6.6, 0, 0.7, 2.2]], 16, 3, r) };
-}
-
-/** A forest pine: a tall bare trunk with a loose flat crown of a few boughs at the top. */
-function pine() {
-  const r = rng(17), v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), limbs = [limb(v(0, -0.1, 0), v(0.12, 7, 0.05), 0.2, 0.14), limb(v(0.12, 7, 0.05), v(-0.05, 12.6, 0.1), 0.14, 0.05)];
-  const blobs: [number, number, number, number, number][] = [[-0.05, 12.9, 0.1, 1.2, 0.8]];
-  for (let i = 0; i < 10; i++) {
-    const a = i * 2.4, y = 7.2 + i * 0.55, len = 2.5 * (1 - i / 16) * (0.75 + r() * 0.4), e = v(Math.cos(a) * len, y + 0.7, Math.sin(a) * len);
-    limbs.push(limb(v(0.05, y, 0.06), e, 0.055, 0.02));
-    blobs.push([e.x, e.y + 0.15, e.z, 0.95 + r() * 0.4, 0.5 + r() * 0.2]);
-  }
-  return { wood: merge(limbs), near: crown(blobs, 420, 1.05, r), far: crown(blobs, 110, 1.8, r), tiny: crown([[0, 10.6, 0, 2.4, 2.4]], 16, 3, r) };
-}
+interface Species extends Tree { woodMat: THREE.Material; leafMat: THREE.Material }
 
 /** Pine bark is grey-brown below and orange above. */
 function pineMaterial() {
@@ -111,8 +24,11 @@ function woodMaterial(birch: boolean) {
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 });
   const p = positionWorld, around = p.x.add(p.z), bark = onTrunk(layer('bark'), 1.1), k = AMOUNT;
   if (birch) {
-    const marks = smoothstep(0.6, 0.68, texture(noiseTexture(), vec2(around.mul(0.25), p.y.mul(1.4))).r);
-    m.colorNode = mix(vec3(0.62, 0.6, 0.56), vec3(0.04), marks.max(smoothstep(0.9, 0.1, p.y).mul(0.75))).mul(mix(vec3(1), bark.ratio, k.mul(0.4)));
+    // white bark with short dark dashes and a few larger scars, black and cracked at the foot; boughs and twigs are brown
+    const y = T.positionGeometry.y, n = (u: number, v: number) => texture(noiseTexture(), vec2(around.mul(u), p.y.mul(v))), thin = smoothstep(0.075, 0.03, T.attribute('girth', 'float'));
+    const dashes = smoothstep(0.64, 0.7, n(1.6, 5).r).mul(0.55), scars = smoothstep(0.7, 0.74, n(0.8, 1.7).g), foot = smoothstep(1.5, 0.15, y.add(n(1.7, 0.5).r.sub(0.5).mul(1.6)));
+    const marks = dashes.max(scars).max(foot.mul(0.9));
+    m.colorNode = mix(mix(vec3(0.66, 0.64, 0.6), vec3(0.05, 0.046, 0.042), marks), vec3(0.075, 0.048, 0.036), thin).mul(mix(vec3(1), bark.ratio, k.mul(0.4)));
     m.normalNode = bark.normal(k.mul(marks.mul(0.5).add(0.25)));
   } else {
     m.colorNode = mix(vec3(0.06, 0.045, 0.034), vec3(0.17, 0.135, 0.105), texture(noiseTexture(), vec2(around.mul(1.3), p.y.mul(0.16))).g).mul(mix(vec3(1), bark.ratio, k));
@@ -128,7 +44,7 @@ function leafMaterial(tex: THREE.Texture, a: number, b: number, sway: number) {
   const t = texture(tex, uv()), tint = texture(noiseTexture(), positionLocal.xz.mul(0.021)).g;
   const c = mix(uniform(new THREE.Color(a)), uniform(new THREE.Color(b)), tint).mul(t.rgb).mul(attribute('shade', 'float'));
   m.colorNode = vec4(c, 1);
-  m.opacityNode = t.a.mul(T.positionView.z.negate().mul(0.011).add(1).min(3)).clamp(0, 1); // mipmaps thin leaves out with distance
+  m.opacityNode = t.a.mul(T.positionView.z.negate().mul(0.013).add(1).min(3)).clamp(0, 1); // mipmaps thin leaves out with distance
   m.alphaTest = 0.42; m.alphaToCoverage = true;
   // light shining through the crown when looking towards the sun
   const sunView = cameraViewMatrix.mul(vec4(uniform(SUN_DIR), 0)).xyz;
@@ -143,7 +59,7 @@ function leafMaterial(tex: THREE.Texture, a: number, b: number, sway: number) {
 export const SUN_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 43), THREE.MathUtils.degToRad(-52));
 
 export interface Plant { s: number; m: THREE.Matrix4; x: number; z: number; h: number; d: number }
-interface Meshes { wood: THREE.InstancedMesh; near: THREE.InstancedMesh; far: THREE.InstancedMesh; tiny: THREE.InstancedMesh; woodShadow: THREE.InstancedMesh; leafShadow: THREE.InstancedMesh }
+interface Meshes { wood: THREE.InstancedMesh; simple: THREE.InstancedMesh; near: THREE.InstancedMesh; far: THREE.InstancedMesh; tiny: THREE.InstancedMesh; woodShadow: THREE.InstancedMesh; leafShadow: THREE.InstancedMesh }
 /** Plant heights by species, for deciding what is in the picture. */
 const HEIGHT = [12, 15, 11, 14, 9, 1.6, 13.8];
 /** Where the tip of a one-metre shadow falls. */
@@ -155,17 +71,17 @@ export class Foliage {
   private meshes: Meshes[] = [];
 
   constructor(scene: THREE.Scene, ground: Ground, col: Collision) {
-    const broadT = leafTexture('broad'), birchT = leafTexture('birch'), spruceT = leafTexture('spruce');
+    const broadT = leafTexture('broad'), birchT = leafTexture('birch'), spruceT = leafTexture('spruce'), pineT = leafTexture('pine');
     const bark = woodMaterial(false), birchBark = woodMaterial(true);
     const green = leafMaterial(broadT, 0x587f30, 0x92ad45, 1), birchLeaf = leafMaterial(birchT, 0x6c9139, 0xa5bb52, 1.6), needles = leafMaterial(spruceT, 0x2a4a33, 0x3f6242, 0.3), bushLeaf = leafMaterial(broadT, 0x4c7630, 0x7fa040, 0.6);
     this.species = [
-      { ...broad(11, 12, 3.6, 620, 1.15, 0.05), woodMat: birchBark, leafMat: birchLeaf },
-      { ...broad(23, 15, 3.9, 700, 1.15, 0.2), woodMat: birchBark, leafMat: birchLeaf },
-      { ...broad(37, 11, 4.6, 680, 1.35, 0), woodMat: bark, leafMat: green },
-      { ...broad(41, 14, 5.2, 760, 1.4, 0), woodMat: bark, leafMat: green },
+      { ...leafy({ seed: 11, height: 12, spread: 3.3, foot: 0.24, boughs: 19, up: 0.95, end: 0.05, twigs: 5, cards: 1000, card: 0.85, droop: 0.35, lean: 0.3 }), woodMat: birchBark, leafMat: birchLeaf },
+      { ...leafy({ seed: 23, height: 15, spread: 3.7, foot: 0.26, boughs: 22, up: 0.9, end: -0.45, twigs: 5, cards: 1180, card: 0.88, droop: 0.75, lean: 0.5 }), woodMat: birchBark, leafMat: birchLeaf },
+      { ...leafy({ seed: 37, height: 11, spread: 4.3, foot: 0.22, boughs: 17, up: 0.75, end: 0.3, twigs: 6, cards: 1080, card: 0.95, droop: 0.05, lean: 0.35 }), woodMat: bark, leafMat: green },
+      { ...leafy({ seed: 41, height: 14, spread: 5, foot: 0.22, boughs: 20, up: 0.8, end: 0.25, twigs: 6, cards: 1300, card: 1, droop: 0.05, lean: 0.4 }), woodMat: bark, leafMat: green },
       { ...spruce(), woodMat: bark, leafMat: needles },
-      { wood: limb(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.8, 0), 0.05, 0.02), near: crown([[0, 0.85, 0, 0.85, 0.75], [0.6, 0.7, 0.3, 0.6, 0.6], [-0.5, 0.65, -0.3, 0.65, 0.6]], 90, 0.75, rng(3)), far: crown([[0, 0.8, 0, 1.1, 0.75]], 20, 1.25, rng(4)), tiny: crown([[0, 0.8, 0, 1, 0.7]], 4, 2, rng(6)), woodMat: bark, leafMat: bushLeaf },
-      { ...pine(), woodMat: pineMaterial(), leafMat: leafMaterial(spruceT, 0x3f5f38, 0x6b8548, 0.6) },
+      { ...bush(), woodMat: bark, leafMat: bushLeaf },
+      { ...pine(), woodMat: pineMaterial(), leafMat: leafMaterial(pineT, 0x3f5f38, 0x6b8548, 0.6) },
     ];
     this.lists.push(...this.species.map((): Plant[] => []));
     this.scatter(ground, col);
@@ -178,7 +94,7 @@ export class Foliage {
         scene.add(im);
         return im;
       };
-      const set: Meshes = { wood: mk(s.wood, s.woodMat, 0), near: mk(s.near, s.leafMat, 0), far: mk(s.far, s.leafMat, LAYER.detail), tiny: mk(s.tiny, s.leafMat, LAYER.detail), woodShadow: mk(s.wood, s.woodMat, LAYER.shadow), leafShadow: mk(s.far, s.leafMat, LAYER.shadow) };
+      const set: Meshes = { wood: mk(s.wood, s.woodMat, 0), simple: mk(s.simple, s.woodMat, 0), near: mk(s.near, s.leafMat, 0), far: mk(s.far, s.leafMat, LAYER.detail), tiny: mk(s.tiny, s.leafMat, LAYER.detail), woodShadow: mk(s.simple, s.woodMat, LAYER.shadow), leafShadow: mk(s.far, s.leafMat, LAYER.shadow) };
       // crowns go last and from near to far, so most hidden leaves fail the depth test before they are shaded
       set.near.renderOrder = 1; set.far.renderOrder = 2; set.tiny.renderOrder = 3;
       this.meshes.push(set);
@@ -259,12 +175,12 @@ export class Foliage {
         }
       }
       shown.sort((a, b) => a.d - b.d);
-      let n = 0, f = 0, w = 0, t = 0;
+      let n = 0, f = 0, w = 0, b = 0, t = 0;
       for (const p of shown) {
         if (p.d < nearRadius) m.near.setMatrixAt(n++, p.m); else if (p.d < nearRadius + 75) m.far.setMatrixAt(f++, p.m); else m.tiny.setMatrixAt(t++, p.m);
-        if (p.d < 170) m.wood.setMatrixAt(w++, p.m);
+        if (p.d < Math.min(45, nearRadius)) m.wood.setMatrixAt(w++, p.m); else if (p.d < 170) m.simple.setMatrixAt(b++, p.m); // twigs show only close by
       }
-      for (const [k, count] of [[m.near, n], [m.far, f], [m.wood, w], [m.tiny, t], [m.leafShadow, ls], [m.woodShadow, ws]] as const) {
+      for (const [k, count] of [[m.near, n], [m.far, f], [m.wood, w], [m.simple, b], [m.tiny, t], [m.leafShadow, ls], [m.woodShadow, ws]] as const) {
         k.count = count; k.visible = count > 0; k.instanceMatrix.needsUpdate = true;
       }
     });
