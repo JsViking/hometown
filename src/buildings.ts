@@ -1,6 +1,7 @@
 import { LAYER } from './view';
 import * as THREE from 'three/webgpu';
 import { town, inPlay, centroid, rng, type Building, type P2 } from './map';
+import { weathered } from './wear';
 import { AMOUNT, nearby, masonry, onBox, surfaceAt, layer } from './textures';
 import { T, noiseTexture, box, cyl, merge, paint, place, painted, instanced, sign } from './util';
 import type { Collision } from './collision';
@@ -108,7 +109,10 @@ function wallMaterial() {
   const plinth = plinthC.mul(n.a.mul(0.3).add(0.8)).mul(mix(float(1), smoothstep(0.01, 0.05, tj).mul(0.3).add(0.7), own));
   // paint and concrete with their grain; glazed tiles are smoother
   const wall = step(grid.y, y), skin = onBox(mix(float(layer('concrete')), float(layer('plaster')), wall).add(0.5).floor(), 2), k = AMOUNT.mul(mix(float(1), isBlue.max(is(TILED)).mul(0.6).oneMinus().mul(0.75), wall));
-  mat.colorNode = mix(plinth, c, wall).mul(mix(vec3(1), skin.ratio, k.mul(nearby(30, 0.35))));
+  // water runs from the seams between floors and from the ends of the window sills
+  const sill = smoothstep(0.07, 0.02, abs(abs(s.sub(0.5)).sub(0.22))).mul(smoothstep(0, 0.3, cell)).mul(smoothstep(0.34, 0.28, cell));
+  const under = smoothstep(0.55, 1, cell).mul(0.75).add(sill.mul(1.2)).add(0.3).mul(farWin.oneMinus()).mul(wall);
+  mat.colorNode = mix(plinth, c, wall).mul(weathered(y, under)).mul(mix(vec3(1), skin.ratio, k.mul(nearby(30, 0.35))));
   mat.normalNode = skin.normal(k.mul(farWin.oneMinus()));
   mat.roughnessNode = mix(float(0.9), float(0.25), farWin);
   return mat;

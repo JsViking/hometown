@@ -21,6 +21,8 @@ import { compileTogether, waitForGPU } from './gpu';
 import { roofOf } from './carbody';
 import { LAYER, View } from './view';
 import { PLAY } from './map';
+import { buildWear, WEAR } from './wear';
+import { yardCars } from './yard';
 import { buildRelief, drape, relief, settle as setDown } from './relief';
 
 const hud = new Hud();
@@ -168,6 +170,8 @@ async function boot() {
   hud.progress('Расставляю машины…'); await tick();
   const under = surface(ground), sound = new Sound();
   const cars = new Cars(scene, col, { x: -17.4, z: -0.6, yaw: 0.309 }, (x, z) => ground.sample(x, z, 0) > 128 && ground.sample(x, z, 1) < 128, ground.level);
+  buildWear(scene, [...cars.list.slice(1), ...yardCars()], // the free places have their stains as well
+    ground.kerbs, (x, z) => ground.sample(x, z, 0) > 128 && ground.sample(x, z, 1) < 128, ground.level);
   const player = new Player();
 
   // ---- input
@@ -321,7 +325,7 @@ async function boot() {
   hud.ready(start, isGPU);
   if (import.meta.env.DEV) {
     const { attachDev } = await import('./dev');
-    attachDev({ SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
+    attachDev({ WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
       get driving() { return driving; }, get fps() { return fps; }, get res() { return res; }, set dist(v: number) { dist = v; },
       renderFrom(p: [number, number, number], t: [number, number, number]) { camera.position.set(...p); camera.lookAt(...t); draw(); } });
   }

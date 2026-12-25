@@ -2,6 +2,7 @@
 // a picture holds how much lighter or darker each point is than the average, so until it has arrived everything has its plain colour.
 import * as THREE from 'three/webgpu';
 import { T, noiseTexture, painted } from './util';
+import { weathered } from './wear';
 
 const LAYERS = ['tile', 'grass', 'soil', 'concrete', 'plaster', 'bark'] as const;
 export type Layer = (typeof LAYERS)[number];
@@ -85,7 +86,8 @@ export function onTrunk(which: any, size: number) {
 export function masonry(size = 2, side: THREE.Side = THREE.FrontSide) {
   const m = painted(0.8, 0, side), { mix, vec3, step, float, normalWorldGeometry } = T;
   const skin = onBox(mix(float(layer('plaster')), float(layer('concrete')), step(0.6, normalWorldGeometry.y)).add(0.5).floor(), size);
-  m.colorNode = mix(vec3(1), skin.ratio, AMOUNT.mul(nearby(30, 0.25)).mul(0.7)); m.normalNode = skin.normal(AMOUNT.mul(0.6));
+  const upright = step(T.abs(normalWorldGeometry.y), 0.5);
+  m.colorNode = mix(vec3(1), skin.ratio, AMOUNT.mul(nearby(30, 0.25)).mul(0.7)).mul(mix(vec3(1), weathered(T.positionGeometry.y, 0.6), upright)); m.normalNode = skin.normal(AMOUNT.mul(0.6));
   return m;
 }
 /** Sand, turf and the like: two colours in soft patches with the grain of a photographed surface over them. */

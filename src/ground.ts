@@ -4,6 +4,7 @@ import { AMOUNT, nearby, asphaltAt, surfaceAt, groundNormal, onBox, layer } from
 import { T, noiseTexture, paint, painted } from './util';
 import { YARD } from './yard';
 import { CELL, relief } from './relief';
+import { WEAR, trodden, type KerbLine } from './wear';
 
 /** How far the road lies below the lawns, the pavements and the top of the kerb. */
 export const KERB = 0.14;
@@ -19,6 +20,8 @@ function trace(g: CanvasRenderingContext2D, pts: P2[], close = false) {
 
 export interface Ground {
   mask: THREE.CanvasTexture;
+  /** The kerb stones, for the dust in front of them. */
+  kerbs: KerbLine[];
   /** For shaders: 0 to 1 at a point of the plan, over a half inside the kerbs of a road. */
   road(w: any): any;
   /** red = asphalt, green = paving, blue = sport and play surfaces; 0..255 */
@@ -64,7 +67,8 @@ export function buildGround(scene: THREE.Scene): Ground {
   g.globalCompositeOperation = 'source-over';
   const img = g.getImageData(0, 0, N, N).data;
   const road = roadShape(img);
-  scene.add(kerbs(road));
+  const lines: KerbLine[] = [];
+  scene.add(kerbs(road, lines));
 
   const mask = new THREE.CanvasTexture(c);
   mask.flipY = false; mask.anisotropy = 8; mask.generateMipmaps = true; mask.minFilter = THREE.LinearMipmapLinearFilter;
@@ -97,7 +101,7 @@ export function buildGround(scene: THREE.Scene): Ground {
   const close = AMOUNT.mul(nearby(40, 0));
   grass = grass.mul(mix(one, near.ratio, close));
   let col = mix(grass, rubber, blue);
-  col = mix(col, mix(vec3(0.25, 0.245, 0.235), vec3(0.33, 0.32, 0.305), mid.a).mul(mix(one, near.ratio, AMOUNT)), pave);
+  col = mix(col, mix(vec3(0.25, 0.245, 0.235), vec3(0.33, 0.32, 0.305), mid.a).mul(smoothstep(0.5, 0.8, mid.r.mul(0.55).add(fine.g.mul(0.45))).mul(0.45).mul(WEAR).oneMinus()).mul(mix(one, near.ratio, AMOUNT)), pave);
   col = mix(col, ballast, min(pave, blue));
   col = mix(col, path, asphaltK);
   mat.colorNode = col;
@@ -120,7 +124,7 @@ export function buildGround(scene: THREE.Scene): Ground {
   scene.add(markings());
 
   return {
-    mask, level: road.level, road: (p) => texture(road.map, spotOf(p)).level(0).r,
+    mask, kerbs: lines, level: road.level, road: (p) => texture(road.map, spotOf(p)).level(0).r,
     sample(x, z, ch) {
       const i = Math.floor((x - REGION.x) * S), j = Math.floor((z - REGION.z) * S);
       return i < 0 || j < 0 || i >= N || j >= N ? 0 : img[(j * N + i) * 4 + ch];
@@ -242,7 +246,7 @@ function sheet(road: RoadShape, upper: boolean) {
 }
 
 /** Traces the outline of the road (marching squares) with a stone kerb; its top is level with the lawn or pavement behind it. */
-function kerbs(road: RoadShape) {
+function kerbs(road: RoadShape, lines: KerbLine[]) {
   const pos: number[] = [], nor: number[] = [], { i0, j0, W, H, src } = road, i1 = i0 + W - 3, j1 = j0 + H - 3, t = 0.08;
   const wx = (i: number) => i / S + REGION.x, wz = (j: number) => j / S + REGION.z;
   const quad = (a: number[], b: number[], c: number[], d: number[], n: number[]) => {
@@ -282,7 +286,9 @@ function kerbs(road: RoadShape) {
   const top = (x: number, z: number) => 0.016 - road.drop(x, z) * road.ramp(x, z), foot = -KERB - 0.03;
   for (const [ax, az, bx, bz, nx, nz] of stones) {
     const across = (x: number, z: number): P2 => { const [u, v] = joints.get(key(x, z))!, l = Math.hypot(u, v) || 1, k = t / Math.max(0.6, (u * nx + v * nz) / l); return [(u / l) * k, (v / l) * k]; };
-    const a = across(ax, az), b = across(bx, bz), A = top(ax, az), B = top(bx, bz);
+    const a = across(ax, az), b = across(bx, bz), unit = ([u, v]: P2): P2 => { const l = Math.hypot(u, v); return [u / l, v / l]; };
+    lines.push({ a: [ax, az], b: [bx, bz], na: unit(a), nb: unit(b) });
+    const A = top(ax, az), B = top(bx, bz);
     const p = (s: number, y: number) => [ax + a[0] * s, y, az + a[1] * s], q = (s: number, y: number) => [bx + b[0] * s, y, bz + b[1] * s];
     quad(p(1, foot), q(1, foot), q(1, B), p(1, A), [nx, 0, nz]);
     quad(p(1, A), q(1, B), q(-1, B), p(-1, A), [0, 1, 0]);
@@ -292,7 +298,7 @@ function kerbs(road: RoadShape) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   const mat = painted(0.9, 0, THREE.DoubleSide), stone = onBox(layer('concrete'), 1.6);
-  mat.colorNode = T.mix(T.vec3(1), stone.ratio, AMOUNT); // times the colour of the vertices
+  mat.colorNode = T.mix(T.vec3(1), stone.ratio, AMOUNT).mul(trodden()); // times the colour of the vertices
   mat.normalNode = stone.normal(AMOUNT);
   const mesh = new THREE.Mesh(paint(geo, 0x9b9890), mat);
   mesh.receiveShadow = true; mesh.userData.ground = true;
@@ -334,7 +340,9 @@ function markings() {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.computeVertexNormals();
   const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.8, side: THREE.DoubleSide });
-  mat.colorNode = T.vec3(0.62).mul(T.texture(noiseTexture(), T.positionWorld.xz.mul(0.4)).r.mul(0.5).add(0.6));
+  // paint worn through to the asphalt
+  const at = T.positionWorld.xz, chips = T.smoothstep(0.5, 0.62, T.texture(noiseTexture(), at.mul(0.9)).g.mul(0.6).add(T.texture(noiseTexture(), at.mul(0.13)).b.mul(0.4)));
+  mat.colorNode = T.mix(T.vec3(0.62).mul(T.texture(noiseTexture(), at.mul(0.4)).r.mul(0.5).add(0.6)), T.vec3(0.17, 0.16, 0.148), chips.mul(0.85).mul(WEAR));
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;
