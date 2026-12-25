@@ -15,8 +15,8 @@ export const CARAVAN: Shape = {
 };
 export function caravanGeo() {
   const k = carKit(CARAVAN, { front: 0.3, rear: 0.32, sill: 0.27 }, 1.2), { put, glass, decal, trim, at, H } = k, { on, cover, stick, lay, wipers } = corners(k);
-  put('front', round([[-0.8, 1.13], [0.8, 1.13], [0.645, 1.6], [-0.645, 1.6]], 0.06), GAP, 0.004);
-  glass.push(decal('front', round([[-0.77, 1.15], [0.77, 1.15], [0.62, 1.58], [-0.62, 1.58]], 0.06), 0.009));
+  put('front', round([[-0.8, 1.165], [0.8, 1.165], [0.645, 1.6], [-0.645, 1.6]], 0.06), GAP, 0.004);
+  glass.push(decal('front', round([[-0.77, 1.185], [0.77, 1.185], [0.62, 1.58], [-0.62, 1.58]], 0.06), 0.009));
   put('rear', round([[-0.74, 1.13], [0.74, 1.13], [0.62, 1.58], [-0.62, 1.58]], 0.07), GAP, 0.004);
   glass.push(decal('rear', round([[-0.71, 1.15], [0.71, 1.15], [0.595, 1.56], [-0.595, 1.56]], 0.07), 0.009, 0.06, TINTED));
   const belt = (z: number) => 1.095 - z * 0.022;

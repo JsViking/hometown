@@ -102,7 +102,7 @@ Object.assign(STYLES, {
 STYLES.blueTen = { ...STYLES.blue, base: 0xdadbd7, accent: 0x587f94, top: 1.9 };
 const isTen = (b: Building) => b.num === '10 к1';
 const styleOf = (b: Building) => STYLES[isTen(b) ? 'blueTen' : b.num === '6' && b.style === 'slab' ? 'ribbed' : b.style];
-export const baseColor = (b: Building) => new THREE.Color(b.num === '2 к3' ? 0xd8c890 : styleOf(b).base);
+export const baseColor = (b: Building) => new THREE.Color(b.num === '2 к3' ? 0xdcc22c : styleOf(b).base);
 export const heightOf = (b: Building) => { const s = styleOf(b); return s.plinth + b.levels * s.fh + s.top; };
 
 function wallMaterial() {

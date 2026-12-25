@@ -16,8 +16,8 @@ export const CARNIVAL: Shape = {
 const SATIN = 0xb4b9bd;
 export function carnivalGeo() {
   const k = carKit(CARNIVAL, { front: 0.36, rear: 0.4, sill: 0.33 }, 1.2), { put, glass, decal, trim, at, H } = k, { on, cover, stick, lay, wipers, rails } = corners(k);
-  put('front', round([[-0.8, 1.17], [0.8, 1.17], [0.655, 1.64], [-0.655, 1.64]], 0.06), GAP, 0.004);
-  glass.push(decal('front', round([[-0.77, 1.19], [0.77, 1.19], [0.63, 1.62], [-0.63, 1.62]], 0.06), 0.009));
+  put('front', round([[-0.8, 1.195], [0.8, 1.195], [0.655, 1.64], [-0.655, 1.64]], 0.06), GAP, 0.004);
+  glass.push(decal('front', round([[-0.77, 1.215], [0.77, 1.215], [0.63, 1.62], [-0.63, 1.62]], 0.06), 0.009));
   put('rear', round([[-0.76, 1.19], [0.76, 1.19], [0.63, 1.57], [-0.63, 1.57]], 0.05), GAP, 0.004);
   glass.push(decal('rear', round([[-0.735, 1.21], [0.735, 1.21], [0.61, 1.55], [-0.61, 1.55]], 0.05), 0.009, 0.06, TINTED));
   const belt = (z: number) => 1.105 - z * 0.022;

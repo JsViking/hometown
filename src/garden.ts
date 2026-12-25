@@ -1,4 +1,4 @@
-// Kindergarten 2 к3, set out by hand from street panoramas and aerial photos (used as reference only): a T-shaped two-storey house, yellow towards the drive and beige elsewhere, on a fenced plot.
+// Kindergarten 2 к3, set out by hand from street panoramas and aerial photos (used as reference only): a T-shaped two-storey house, yellow and white on every side, on a fenced plot.
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { town, type P2 } from './map';
@@ -97,21 +97,20 @@ export function buildGarden(scene: THREE.Scene, col: Collision) {
   put(FRONT, box(0.04, 2, 0.04, 0, 0, 0, 0xd8dadb).rotateX(0.75).translate(0, 4.6, 0.75), fs, 0);
   [0xf4f4f2, 0x1f4fa8, 0xc8231f].forEach((c, i) => put(FRONT, box(0.02, 0.28, 0.95, 0, 5 - i * 0.28, 0, c), fs, 1.35 - 0.1 * i));
 
-  // ---- the beige sides: large panels with thin joints
-  const side = (w: Face, base: number, bays: string, wd = 1.7, lights = 2, h = 1.6) => {
-    slab(w, w.L, H - PLINTH, 0.12, w.L / 2, (H + PLINTH) / 2, 0, base); slab(w, w.L, PLINTH, 0.2, w.L / 2, PLINTH / 2, 0.02, 0x66625c);
+  // ---- the other sides in the same yellow panels, white at the corners and round the stairwells
+  const side = (w: Face, bays: string, wd = 1.7, lights = 2, h = 1.6) => {
+    slab(w, w.L, H - PLINTH, 0.12, w.L / 2, (H + PLINTH) / 2, 0, 0xb8960f); clad(w, 0, w.L, PLINTH, H, 0.068, YEL); slab(w, w.L, PLINTH, 0.2, w.L / 2, PLINTH / 2, 0.02, 0x66625c);
     slab(w, w.L + 0.2, 0.1, 0.4, w.L / 2, H + 0.05, 0.05, 0x8f9496);
-    const seam = new THREE.Color(base).multiplyScalar(0.62).getHex(), k = bays.length, b = w.L / k;
-    for (const y of [PLINTH + FH, PLINTH + 2 * FH]) slab(w, w.L, 0.03, 0.02, w.L / 2, y, 0.062, seam, fine);
+    const k = bays.length, b = w.L / k;
+    for (const s of [0, w.L - 0.8]) clad(w, s, s + 0.8, PLINTH, H, 0.074, WHITE);
     for (let i = 0; i < k; i++) {
-      if (i) slab(w, 0.03, H - PLINTH, 0.02, b * i, (H + PLINTH) / 2, 0.062, seam, fine);
+      if (bays[i] === 's') clad(w, b * i, b * (i + 1), PLINTH, H, 0.074, WHITE);
       if (bays[i] === 'W') for (const y of [W0, W1]) win(w, b * (i + 0.5), y, Math.min(wd, b - 0.5), h, lights, 0.08);
       if (bays[i] === 's') for (const y of [W0 + 0.3, W1 + 0.3]) win(w, b * (i + 0.5), y, 0.9, 1.1, 1, 0.08);
     }
   };
-  const BEIGE = 0xc9b28f, PALE = 0xd7d5cd, BROWN = 0x5a3026, IRON = 0x4c3a34;
-  side(EAST_END, BEIGE, '...'); side(WING_E, BEIGE, 'WWsWW'); side(STEM_E, BEIGE, '.WWsWW'); side(STEM_END, PALE, 'WW', 4.4, 4, 1.8); side(STEM_W, PALE, 'WWWWWW'); side(WING_W, PALE, 'WWWWW'); side(WEST_END, PALE, '...');
-  clad(WEST_END, 0, 0.9, PLINTH, H, 0.075, YEL); clad(EAST_END, EAST_END.L - 0.7, EAST_END.L, PLINTH, H, 0.075, WHITE);
+  const BROWN = 0x5a3026, IRON = 0x4c3a34;
+  side(EAST_END, '...'); side(WING_E, 'WWsWW'); side(STEM_E, '.WWsWW'); side(STEM_END, 'WW', 4.4, 4, 1.8); side(STEM_W, 'WWWWWW'); side(WING_W, 'WWWWW'); side(WEST_END, '...');
   /** An iron stair to the upper door; it comes down towards the left end for -1, the right one for 1. */
   const stair = (w: Face, s: number, to: number) => {
     const y = PLINTH + FH, run = 3.3, a = s + to * 0.8, l = Math.hypot(run, y), mid = a + (to * run) / 2, turn = -to * Math.atan2(y, run);
