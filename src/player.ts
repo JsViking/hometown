@@ -7,6 +7,8 @@ const STRIDE = 0.2;
 /** The viewer on foot: a moving point at eye level, nothing is drawn. */
 export class Player {
   x = 0; z = 0; y = 0; yaw = 0;
+  /** Height of the feet as the eyes follow it: a kerb is a step, not a jump of the picture. */
+  soft = 0;
   private onFloor = true;
   private vx = 0; private vz = 0; private vy = 0;
 
@@ -21,5 +23,6 @@ export class Player {
     // stay on the floor when it slopes down, fall when it ends
     const y = col.height(this.x, this.z);
     if (this.y <= y || (this.onFloor && this.y - y < 0.3)) { this.y = y; this.vy = 0; this.onFloor = true; } else this.onFloor = false;
+    this.soft += (this.y - this.soft) * Math.min(1, dt * (this.onFloor ? 13 : 60));
   }
 }

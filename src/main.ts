@@ -19,6 +19,7 @@ import { compileTogether, waitForGPU } from './gpu';
 import { roofOf } from './carbody';
 import { LAYER, View } from './view';
 import { PLAY } from './map';
+import { buildRelief, drape, relief, settle as setDown } from './relief';
 
 const hud = new Hud();
 
@@ -38,13 +39,14 @@ async function boot() {
   document.body.prepend(renderer.domElement);
 
   const scene = new THREE.Scene();
+  buildRelief(scene);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.15, 3000);
   camera.layers.enable(LAYER.detail);
   const visible = new View();
 
   // sky, sunlight and image-based ambient light from the same sky
   const sky = new SkyMesh();
-  sky.scale.setScalar(2500);
+  sky.scale.setScalar(2500); sky.userData.still = true;
   sky.sunPosition.value.copy(SUN_DIR);
   sky.cloudCoverage.value = 0.3; sky.cloudDensity.value = 0.45;
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -69,7 +71,7 @@ async function boot() {
   const col = new Collision();
   const tick = () => new Promise((r) => setTimeout(r, 0));
   hud.progress('Строю дома…'); await tick();
-  buildBuildings(scene, col); buildProps(scene, col); mergeSigns(scene);
+  buildBuildings(scene, col); buildProps(scene, col); mergeSigns(scene); drape(scene);
 
   // ---- rendering: normals + depth first, then ambient occlusion feeds the lit pass
   let quality = Number(localStorage.getItem('quality') ?? 1);
@@ -149,12 +151,13 @@ async function boot() {
   compile();
   hud.progress('Прокладываю улицы…'); await tick();
   const ground = buildGround(scene);
+  setDown(scene, ground.level); col.ground = ground.level;
   hud.progress('Сажаю деревья…'); await tick();
   const foliage = new Foliage(scene, ground, col);
   buildBumps(scene);
   hud.progress('Расставляю машины…'); await tick();
   const under = surface(ground), sound = new Sound();
-  const cars = new Cars(scene, col, { x: -17.4, z: -0.6, yaw: 0.309 }, (x, z) => ground.sample(x, z, 0) > 128 && ground.sample(x, z, 1) < 128);
+  const cars = new Cars(scene, col, { x: -17.4, z: -0.6, yaw: 0.309 }, (x, z) => ground.sample(x, z, 0) > 128 && ground.sample(x, z, 1) < 128, ground.level);
   const player = new Player();
 
   // ---- input
@@ -167,7 +170,7 @@ async function boot() {
       if (Math.abs(cars.speed(c)) > 3) return hud.toast('Сначала остановитесь');
       // step out on whichever side is free
       const side = [1, -1].find((q) => !col.resolve(c.x + k * q * 1.5, c.z - s * q * 1.5, 0.32).hit) ?? 1;
-      player.x = c.x + k * side * 1.5; player.z = c.z - s * side * 1.5; player.yaw = c.yaw;
+      player.x = c.x + k * side * 1.5; player.z = c.z - s * side * 1.5; player.yaw = c.yaw; player.y = player.soft = col.height(player.x, player.z);
       c.steer = 0; driving = null; look.yaw = c.yaw + Math.PI; look.pitch = 0;
     } else {
       const c = cars.nearest(player.x, player.z, 2.6);
@@ -243,8 +246,8 @@ async function boot() {
       camera.fov = 62 + Math.min(12, Math.abs(v) * 0.4); camera.updateProjectionMatrix();
     } else {
       if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); }
-      camera.position.set(player.x, player.y + 1.66, player.z);
-      target.set(player.x - Math.sin(look.yaw) * Math.cos(look.pitch), player.y + 1.66 - Math.sin(look.pitch), player.z - Math.cos(look.yaw) * Math.cos(look.pitch));
+      camera.position.set(player.x, player.soft + 1.66, player.z);
+      target.set(player.x - Math.sin(look.yaw) * Math.cos(look.pitch), player.soft + 1.66 - Math.sin(look.pitch), player.z - Math.cos(look.yaw) * Math.cos(look.pitch));
       camera.lookAt(target); return;
     }
     const cp = Math.cos(look.pitch), sx = Math.sin(look.yaw) * cp, sz = Math.cos(look.yaw) * cp;
@@ -276,6 +279,8 @@ async function boot() {
   };
   let odd = false;
   const draw = () => {
+    const up = relief(camera.position.x, camera.position.z);
+    camera.position.y += up; // everything else is raised by its material
     const moved = visible.update(camera);
     cars.sync(visible, moved);
     sun.target.position.copy(camera.position); sun.position.copy(camera.position).addScaledVector(SUN_DIR, 300);
@@ -285,6 +290,7 @@ async function boot() {
     odd = !odd;
     csm.lights.forEach((l, i) => { if (i) (l as any).shadow.autoUpdate = (i === 1) === odd; });
     pipeline.render();
+    camera.position.y -= up;
   };
   const refreshHud = () => {
     const at = driving ?? player;

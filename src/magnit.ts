@@ -1,6 +1,6 @@
 // The shops at the foot of house 6, «Магнит» first of all, set out by hand from street panoramas and aerial photos (used as reference only).
 import * as THREE from 'three/webgpu';
-import { town, type P2 } from './map';
+import { town, TURN, type P2 } from './map';
 import { box, cyl, merge, painted, sign } from './util';
 import { Face } from './places';
 import type { Collision } from './collision';
@@ -18,7 +18,9 @@ for (const r of town.roads) for (const p of r.pts) for (const q of [[-194.86, 11
 
 const SHRUBS = Array.from({ length: 26 }, (_, i): [number, number, number, number] => [...STREET.at(14.2 + i * 0.64, i % 2 ? 6.1 : 7.7), 5, 0.85 + ((i * 7) % 5) * 0.08]);
 export const MAGNIT_GROUND = {
-  asphalt: [FRONT.quad(0.5, 39, -0.6, 4), [[-168, 74.6], [-192.6, 103.2], [-196, 115], [-191.5, 117], [-158.2, 79.5]], [[-224.5, 36], [-204, 51.5], [-211.9, 60.3], [-226, 48.4]]] as P2[][],
+  asphalt: [FRONT.quad(0.5, 39, -0.6, 4), [[-168, 74.6], [-192.6, 103.2], [-194.2, 114.7], [-191.5, 117], [-158.2, 79.5]], [[-224.5, 36], [-204, 51.5], [-211.9, 60.3], [-226, 48.4]],
+    // the rounded corners of the turn
+    ...[-1, 1].map((k): P2[] => [TURN.at(k * 3, 4.3), ...Array.from({ length: 9 }, (_, i): P2 => { const a = (i / 8) * Math.PI / 2; return TURN.at(k * (8.7 - 5.5 * Math.cos(a)), 10 - 5.5 * Math.sin(a)); })])] as P2[][],
   /** The pavement along the windows, the ways to it from the street, and the yard between the kiosk and 2А. */
   walks: [STREET.quad(-1, 62.5, 2.6, 4.9), FRONT.quad(-4, 1.4, 0, 3), STREET.quad(-1, 8.4, 0.4, 9.5), STREET.quad(50.5, 62, 0.4, 4), STREET.quad(47, 49.4, 4.5, 10),
     [[-160.6, 99.6], [-154.6, 105.6], [-158, 109.5], [-162.3, 112], [-165.8, 116.3], [-164.4, 117.6], [-168.7, 122.6], [-175.5, 130.4], [-182, 124.8], [-174.6, 117.6], [-172.95, 119.3], [-169.9, 115.9], [-168, 108]],
@@ -34,7 +36,39 @@ export const MAGNIT_GROUND = {
   cars: [[8.6, 4.1], [11.3, 4], [14, 4.2], [16.8, 4], [26.4, 4.7], [29.3, 4.2]].map(([s, o]) => { const p = FRONT.at(s, o); return { x: p[0], z: p[1], yaw: FRONT.yaw + Math.PI, bay: true }; }),
 };
 
+/** Vans and cars standing along the street by the shops. */
+export const STREET_CARS = [{ a: 17, b: 3.3, van: true }, { a: 23.6, b: 3.4, van: false }].map(({ a, b, van }) => { const [x, z] = TURN.at(a, b); return { x, z, yaw: TURN.yaw + Math.PI, van }; });
+
+/** What stands at the turn from the street: the signpost to the schools, a wooden pole with a wire, road signs. */
+function buildTurn(scene: THREE.Scene, col: Collision) {
+  const g: THREE.BufferGeometry[] = [], NAVY = 0x1c2450, POLE = 0x5d6165, back = TURN.yaw + Math.PI;
+  const put = (p: THREE.BufferGeometry, a: number, b: number) => { const [x, z] = TURN.at(a, b); g.push(p.rotateY(back).translate(x, 0, z)); };
+  // seen from the shop the boards spread to both sides of the post; local +x is the viewer's right
+  const board = (t: string, x: number, y: number, w: number, h: number) => {
+    const m = sign(t, w, h, '#1c2450', '#e8ebf4', true), [px, pz] = TURN.at(-5.4, 7.3);
+    m.userData.board.matt = true; m.rotation.y = back;
+    m.position.set(px + Math.cos(back) * x + Math.sin(back) * 0.035, y, pz - Math.sin(back) * x + Math.cos(back) * 0.035); scene.add(m);
+  };
+  put(merge([cyl(0.055, 0.045, 3.25, 0, 1.6, 0, POLE), cyl(0.09, 0.08, 0.2, 0, 0.1, 0, POLE), box(0.17, 0.17, 0.17, 0, 3.3, 0, NAVY), box(1, 0.36, 0.05, -0.56, 2.92, 0, NAVY), box(1, 0.36, 0.05, 0.56, 2.92, 0, NAVY)]), -5.4, 7.3);
+  board('← Гимназия № 1573', -0.56, 2.98, 0.94, 0.17); board('High school № 1573', -0.56, 2.82, 0.94, 0.09); board('↑ Школа № 1449', 0.56, 2.98, 0.94, 0.17); board('School № 1449', 0.56, 2.82, 0.94, 0.09);
+  col.disc(...TURN.at(-5.4, 7.3), 0.06);
+  // a wooden pole on the lawn, its wire goes over the street to the trees and back to the shops
+  put(cyl(0.13, 0.09, 7.4, 0, 3.7, 0, 0x4c3a2e), 9.2, 16.2); col.disc(...TURN.at(9.2, 16.2), 0.13);
+  const wire = (p: P2, q: P2, y0: number, y1: number) => {
+    const n = 10, at = (t: number) => new THREE.Vector3(p[0] + (q[0] - p[0]) * t, y0 + (y1 - y0) * t - 2.4 * t * (1 - t), p[1] + (q[1] - p[1]) * t);
+    for (let i = 0; i < n; i++) { const a = at(i / n), b = at((i + 1) / n), l = a.distanceTo(b), m = new THREE.Matrix4().lookAt(b, a, new THREE.Vector3(0, 1, 0)).setPosition(a.clone().add(b).multiplyScalar(0.5)); g.push(box(0.025, 0.025, l, 0, 0, 0, 0x1a1b1c).applyMatrix4(m)); }
+  };
+  put(cyl(0.12, 0.09, 7.6, 0, 3.8, 0, 0x4c3a2e), 27, -8.4); col.disc(...TURN.at(27, -8.4), 0.13);
+  wire(TURN.at(9.2, 16.2), TURN.at(27, -8.4), 7.2, 7.4); wire(TURN.at(9.2, 16.2), [-163.2, 117.8], 7.2, 4.9);
+  // no parking, on the railway side
+  const RED = 0xc22a26, BLUE = 0x1f56a8, plate = (r: number, d: number, c: number) => cyl(r, r, 0.02, 0, 0, 0, c, 20).rotateX(Math.PI / 2).translate(0, 2.7, d);
+  put(merge([cyl(0.035, 0.035, 3, 0, 1.5, 0, 0x9aa0a3), plate(0.35, 0.04, RED), plate(0.28, 0.05, BLUE), box(0.6, 0.07, 0.02, 0, 0, 0, RED).rotateZ(Math.PI / 4).translate(0, 2.7, 0.065), box(0.35, 0.6, 0.03, 0, 1.95, 0.045, 0xeef0ee), box(0.05, 0.4, 0.02, 0, 1.95, 0.065, 0x1a1b1c)]), 21, -5.6);
+  col.disc(...TURN.at(21, -5.6), 0.05);
+  const m = new THREE.Mesh(merge(g), painted()); m.castShadow = m.receiveShadow = true; scene.add(m);
+}
+
 export function buildMagnit(scene: THREE.Scene, col: Collision) {
+  buildTurn(scene, col);
   const solid: THREE.BufferGeometry[] = [], fine: THREE.BufferGeometry[] = [], glass: THREE.BufferGeometry[] = [];
   const put = (f: Face, g: THREE.BufferGeometry, s: number, o = 0, list = solid) => { const [x, z] = f.at(s, o); list.push(g.rotateY(f.yaw).translate(x, 0, z)); };
   const slab = (f: Face, w: number, h: number, d: number, s: number, y: number, o: number, c: number, list = solid) => put(f, box(w, h, d, 0, y, 0, c), s, o, list);

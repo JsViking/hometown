@@ -1,4 +1,5 @@
 import { YARD, yardCars } from './yard';
+import { STREET_CARS } from './magnit';
 import * as THREE from 'three/webgpu';
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { town, inPlay, along, isCarRoad, lineDist, segDist, rng } from './map';
@@ -192,7 +193,7 @@ export class Cars {
   /** Close wheels by rim, then the distant ones. */
   private wheels: THREE.InstancedMesh[] = [];
 
-  constructor(scene: THREE.Scene, private col: Collision, spawn: { x: number; z: number; yaw: number }, asphalt: (x: number, z: number) => boolean) {
+  constructor(scene: THREE.Scene, private col: Collision, spawn: { x: number; z: number; yaw: number }, asphalt: (x: number, z: number) => boolean, level: (x: number, z: number) => number) {
     this.park(spawn);
     // leave free places: only this share of the parked cars stays
     const keep = rng(5);
@@ -204,9 +205,11 @@ export class Cars {
     });
     // nor inside a fence
     this.list = this.list.filter((c, i) => !i || ![-1.6, 0, 1.6].some((k) => col.resolve(c.x + Math.sin(c.yaw) * k, c.z + Math.cos(c.yaw) * k, 0.8).hit));
+    for (const p of STREET_CARS) this.add(p.x, p.z, p.yaw, p.van ? SHAPES.indexOf(VAN) : 1);
     // the four real models from the yard always wait next to the start
     const [own1, ...rest] = this.list, model = (sh: Shape, c?: Car) => { if (c) { c.shape = sh; c.type = SHAPES.indexOf(sh); } };
     rest.filter((c) => c.shape !== VAN).sort((a, b) => Math.hypot(a.x - own1.x, a.z - own1.z) - Math.hypot(b.x - own1.x, b.z - own1.z)).slice(0, 4).forEach((c, i) => model([JAZZ, PASSAT, SORENTO, E34][i], c));
+    for (const c of this.list) this.rest(c, level);
     const paintMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.42, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide });
     // black paint: lacquer only, with weak reflections, because the sky map has no dark ground and would turn the sides grey
     const blackMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.6, metalness: 0, specularIntensity: 0, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide });
@@ -241,9 +244,11 @@ export class Cars {
     this.wheels.push(add(finish(wheelGeo()), trimMat, this.list.length * 4, false));
   }
 
+  private add = (x: number, z: number, yaw: number, type: number) => this.list.push({ shape: SHAPES[type], type, x, z, yaw, vx: 0, vz: 0, steer: 0, roll: 0, dirty: true, gas: 0, brake: 0, rpm: 780, gear: 1, shift: 0, wait: 0, y: 0, vy: 0, dive: 0, vdive: 0, lean: 0, vlean: 0, wheelY: [0, 0, 0, 0], push: 0, calm: true, rest: 0, skid: 0, jolt: 0, hit: 0, color: new THREE.Color(), frame: new THREE.Matrix4(), wheels: [0, 1, 2, 3].map(() => new THREE.Matrix4()) });
+
   private park(spawn: { x: number; z: number; yaw: number }) {
     const r = rng(77);
-    const add = (x: number, z: number, yaw: number, type: number) => this.list.push({ shape: SHAPES[type], type, x, z, yaw, vx: 0, vz: 0, steer: 0, roll: 0, dirty: true, gas: 0, brake: 0, rpm: 780, gear: 1, shift: 0, wait: 0, y: 0, vy: 0, dive: 0, vdive: 0, lean: 0, vlean: 0, wheelY: [0, 0, 0, 0], push: 0, calm: true, rest: 0, skid: 0, jolt: 0, hit: 0, color: new THREE.Color(), frame: new THREE.Matrix4(), wheels: [0, 1, 2, 3].map(() => new THREE.Matrix4()) });
+    const add = this.add;
     add(spawn.x, spawn.z, spawn.yaw, SHAPES.indexOf(XTRAIL));
     const kind = (short = false) => { let t = r(); while (short && t >= 0.56 && t < 0.62) t = r(); // vans are too long for a bay
       return t < 0.27 ? 0 : t < 0.42 ? 1 : t < 0.56 ? 2 : t < 0.62 ? 3 : t < 0.77 ? 4 : t < 0.85 ? 5 : 6; };
@@ -366,6 +371,14 @@ export class Cars {
     c.rest = Math.max(0, c.rest - dt);
     if (kick > 0.6 && c.rest === 0) { c.jolt = Math.min(1.4, kick * 0.35 * Math.min(1, 0.25 + Math.hypot(c.vx, c.vz) / 9)); c.rest = 0.09; }
     c.calm = Math.abs(c.vy) + Math.abs(c.vdive) + Math.abs(c.vlean) + Math.abs(c.dive - dive) + Math.abs(c.lean - lean) + Math.abs(c.push) * 0.01 < 0.003;
+  }
+
+  /** Puts a parked car on its wheels, already settled. */
+  private rest(c: Car, level: (x: number, z: number) => number) {
+    const s = Math.sin(c.yaw), k = Math.cos(c.yaw), [rear, front] = c.shape.axles, w = c.shape.hw - 0.115;
+    c.wheelY = [rear, front].flatMap((a) => [-1, 1].map((o) => level(c.x + s * a + k * o * w, c.z + k * a - s * o * w)));
+    const [bl, br, fl, fr] = c.wheelY;
+    c.y = (bl + br + fl + fr) / 4; c.dive = -(fl + fr - bl - br) / 2 / (front - rear); c.lean = (br + fr - bl - fl) / 2 / (2 * w);
   }
 
   private collide(c: Car) {

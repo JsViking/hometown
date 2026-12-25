@@ -280,7 +280,7 @@ function grass(ground: Ground) {
   const cam = cameraPosition.xz, home = vec2(h1, h2).mul(SIZE);
   const base = mod(home.sub(cam), SIZE).sub(SIZE / 2).add(cam);
   const m = texture(ground.mask, base.sub(vec2(REGION.x, REGION.z)).div(REGION.size)).level(0);
-  const free = smoothstep(0.35, 0.05, max(m.r, max(m.g, m.b)));
+  const free = smoothstep(0.35, 0.05, max(m.r, max(m.g, m.b))).mul(smoothstep(0.42, 0.3, ground.road(base)));
   const fade = smoothstep(SIZE / 2, SIZE / 2 - 9, length(base.sub(cam)));
   const patch = texture(noiseTexture(), base.mul(0.07)).level(0);
   const H = free.mul(fade).mul(h3.mul(0.12).add(0.07)).mul(patch.r.mul(0.9).add(0.45));

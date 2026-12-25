@@ -54,7 +54,7 @@ function crossing(pts: P2[], ax: number, az: number, bx: number, bz: number) {
 }
 
 function lamps(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
-  const street: THREE.Matrix4[] = [], yard: THREE.Matrix4[] = [], spots: P2[] = [];
+  const street: THREE.Matrix4[] = [], yard: THREE.Matrix4[] = [], double: THREE.Matrix4[] = [], spots: P2[] = [];
   for (const r of town.roads) {
     if (!isCarRoad(r) || !r.pts.some((p) => inPlay(p[0], p[1], 40))) continue;
     const big = isStreet(r) && r.width >= 7;
@@ -64,12 +64,15 @@ function lamps(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
       if (town.roads.some((q) => lineDist(X, Z, q.pts) < q.width / 2 + 0.35)) return;
       if (town.buildings.some((b) => lineDist(X, Z, [...b.outer, b.outer[0]]) < 1.5)) return;
       spots.push([X, Z]);
-      (big ? street : yard).push(place(X, 0, Z, Math.atan2(dz, -dx)));
+      (r.verge ? double : big ? street : yard).push(place(X, 0, Z, Math.atan2(dz, -dx)));
       col.disc(X, Z, 0.16);
     });
   }
   // local +z leans over the road
   const lamp = (h: number, c: number, r: number) => merge([cyl(r, r * 0.6, h, 0, h / 2, 0, c), cyl(r * 1.7, r * 1.4, 1, 0, 0.5, 0, c), box(0.07, 0.07, 1.9, 0, h, 0.9, 0x8d9194), box(0.26, 0.12, 0.65, 0, h, 2, 0x3a3e41), box(0.2, 0.02, 0.5, 0, h - 0.07, 2, 0xf4f1e4)]);
+  // one arm over the road, one over the pavement, both rising outwards
+  const arm = (k: number) => merge([box(0.06, 0.06, 1.75, 0, 0, 0.85, 0x5a5f63), box(0.24, 0.09, 0.75, 0, 0.02, 1.95, 0x3a3e41), box(0.18, 0.02, 0.55, 0, -0.03, 1.95, 0xf4f1e4)]).rotateX(-0.27).rotateY(k ? Math.PI : 0).translate(0, 9, 0);
+  scene.add(instanced(merge([cyl(0.11, 0.05, 9, 0, 4.5, 0, 0x5a5f63), cyl(0.14, 0.13, 1.1, 0, 0.55, 0, 0x5a5f63), arm(0), arm(1)]), mat, double));
   scene.add(instanced(lamp(8.5, 0x9a9ea0, 0.12), mat, street), instanced(lamp(7, 0xa09c93, 0.13), mat, yard));
 }
 
@@ -81,7 +84,9 @@ function rails(scene: THREE.Scene, mat: THREE.Material) {
       const [ax, az] = r[i], [bx, bz] = r[i + 1], L = Math.hypot(bx - ax, bz - az);
       if (L < 0.01) continue;
       const nx = -(bz - az) / L, nz = (bx - ax) / L;
-      for (const o of [-0.76, 0.76]) steel.push(place((ax + bx) / 2 + nx * o, 0.21, (az + bz) / 2 + nz * o, Math.atan2(-(bz - az), bx - ax), L + 0.02, 1, 1));
+      // short pieces, so the rails bend with the land
+      const n = Math.ceil(L / 5);
+      for (let k = 0; k < n; k++) for (const o of [-0.76, 0.76]) { const t = (k + 0.5) / n; steel.push(place(ax + (bx - ax) * t + nx * o, 0.21, az + (bz - az) * t + nz * o, Math.atan2(-(bz - az), bx - ax), L / n + 0.02, 1, 1)); }
     }
   }
   scene.add(instanced(box(0.24, 0.16, 2.6, 0, 0, 0, 0x8d8980), mat, sleepers, false));

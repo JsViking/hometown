@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { town, isCarRoad, segDist, type P2 } from './map';
 import { merge, paint, painted } from './util';
-import type { Ground } from './ground';
+import { KERB, type Ground } from './ground';
 
 const LEN = 0.9, HIGH = 0.065;
 interface Bump { x: number; z: number; dx: number; dz: number; half: number }
@@ -31,28 +31,21 @@ export function buildBumps(scene: THREE.Scene) {
     }
   }
   if (!g.length) return;
-  const m = new THREE.Mesh(merge(g), painted());
-  m.receiveShadow = true;
+  const m = new THREE.Mesh(merge(g).translate(0, -KERB, 0), painted());
+  m.receiveShadow = true; m.userData.ground = true;
   scene.add(m);
 }
 
 export function surface(ground: Ground) {
-  const road = (x: number, z: number) => ground.sample(x, z, 0) > 128 && ground.sample(x, z, 1) < 128;
   return {
     grass: (x: number, z: number) => ground.sample(x, z, 0) < 90 && ground.sample(x, z, 1) < 90,
-    /** Height under a wheel, in metres above the asphalt. */
+    /** Height under a wheel: the road, a speed bump on it, or the kerb and what lies behind it. */
     height(x: number, z: number) {
       for (const b of BUMPS) {
         const u = (x - b.x) * b.dx + (z - b.z) * b.dz, v = (z - b.z) * b.dx - (x - b.x) * b.dz;
-        if (Math.abs(u) < LEN / 2 && Math.abs(v) < b.half) return HIGH * Math.cos((Math.PI * u) / LEN);
+        if (Math.abs(u) < LEN / 2 && Math.abs(v) < b.half) return ground.level(x, z) + HIGH * Math.cos((Math.PI * u) / LEN);
       }
-      // a kerb stone stands wherever asphalt ends; it is almost flush next to paving
-      const on = road(x, z);
-      for (const [a, b] of [[0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]]) if (road(x + a, z + b) !== on) {
-        const [ox, oz] = on ? [x + a * 2, z + b * 2] : [x, z];
-        return ground.sample(ox, oz, 1) > 128 && ground.sample(ox, oz, 0) < 128 ? 0.045 : 0.13;
-      }
-      return 0;
+      return ground.level(x, z);
     },
   };
 }

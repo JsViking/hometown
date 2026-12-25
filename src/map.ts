@@ -2,7 +2,7 @@ import data from './map.json';
 
 export type P2 = [number, number];
 export interface Building { id: number; addr: string; num: string; levels: number; style: string; outer: P2[]; holes: P2[][] }
-export interface Road { kind: string; width: number; name: string; pts: P2[]; tunnel: boolean }
+export interface Road { kind: string; width: number; name: string; pts: P2[]; tunnel: boolean; /** Grass right behind the kerb: the pavement runs apart, as a footway of its own. */ verge?: boolean; /** A path of asphalt, not of tiles. */ asphalt?: boolean }
 export interface Barrier { style: string; pts: P2[] }
 export interface Area { kind: string; sport: string; pts: P2[]; holes: P2[][] }
 export interface TownMap { buildings: Building[]; roads: Road[]; rails: P2[][]; barriers: Barrier[]; areas: Area[]; trees: P2[]; stops: P2[] }
@@ -19,6 +19,14 @@ export const town = data as unknown as TownMap;
   own('2А').style = 'pavilion'; own('2Б').style = 'lodge'; own('10 к2').style = 'nursery'; own('12 к3').style = 'campus'; own('2 к3').style = 'garden';
   for (const b of town.buildings) if (b.style === 'retail' && Math.hypot(b.outer[0][0] + 173, b.outer[0][1] - 116) < 9) b.style = 'kiosk';
   for (const b of town.barriers) if (b.style === 'school' && b.pts[0][0] === -197.55) b.style = 'sheet';
+}
+
+// Псковская street by the railway, from panoramas: a strip of grass behind the kerb, an asphalt pavement on the side of the houses only.
+{
+  const street = town.roads.find((r) => r.name === 'Псковская улица' && r.pts.some((p) => p[0] === -198.49))!;
+  street.verge = true;
+  town.roads = town.roads.filter((r) => !(r.kind === 'footway' && r.pts.length === 2 && r.pts[1][0] === -334.72));
+  for (const r of town.roads) if (r.kind === 'footway' && [-188.17, -282.07].some((x) => r.pts.some((p) => p[0] === x))) { r.asphalt = true; r.width = 2.6; }
 }
 
 /** The detailed part of the world: the red outline plus a small margin. */
@@ -62,6 +70,9 @@ export function along(pts: P2[], step: number, start: number, fn: (x: number, z:
     done += len;
   }
 }
+
+/** The turn from Псковская street to «Магнит»: `a` metres along the street away from the shop, `b` metres from its middle towards the houses. */
+export const TURN = { yaw: Math.atan2(0.745, 0.667), at: (a: number, b: number): P2 => [-198.49 + 0.745 * a + 0.667 * b, 124.89 + 0.667 * a - 0.745 * b] };
 
 export function segDist(x: number, z: number, a: P2, b: P2) {
   const dx = b[0] - a[0], dz = b[1] - a[1];

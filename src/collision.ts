@@ -11,6 +11,8 @@ export class Collision {
   private segs = new Map<number, Seg[]>();
   private discs = new Map<number, Disc[]>();
   private floors: Floor[] = [];
+  /** Height of the bare ground; set once the roads are known. */
+  ground: (x: number, z: number) => number = () => 0;
   private key(cx: number, cz: number) { return (cx + 512) * 4096 + (cz + 512); }
 
   segment(ax: number, az: number, bx: number, bz: number, h: number) {
@@ -42,7 +44,7 @@ export class Collision {
   }
   /** Height of the ground, a stair or a ramp at this point. */
   height(x: number, z: number) {
-    let y = 0;
+    let y = this.ground(x, z);
     for (const f of this.floors) {
       const dx = x - f.ax, dz = z - f.az, t = dx * f.ux + dz * f.uz;
       if (t >= 0 && t <= f.l && Math.abs(dx * f.uz - dz * f.ux) <= f.w) y = Math.max(y, f.ya + ((f.yb - f.ya) * t) / f.l);

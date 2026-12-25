@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { relief } from './relief';
 
 /** Drawing layers. Layer 0 is seen by every pass. */
 export const LAYER = {
@@ -29,6 +30,7 @@ export class View {
   }
   /** Is a ball in the picture? The margin covers 3 m of movement, 4 degrees of turning and 3 of zoom. */
   sees(x: number, y: number, z: number, r: number) {
+    y += relief(x, z);
     const far = Math.hypot(x - this.at.x, z - this.at.z), R = r + 3 + far * 0.13;
     for (let i = 0; i < 4; i++) { const p = this.planes.planes[i], n = p.normal; if (n.x * x + n.y * y + n.z * z + p.constant < -R) return false; }
     return true;
