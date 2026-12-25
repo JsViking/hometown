@@ -20,7 +20,7 @@ import { buildBuildings } from './buildings';
 import { buildProps } from './props';
 import { buildHorizon } from './horizon';
 import { EVENING, setHour } from './hour';
-import { Foliage, SKYLIGHT, SUN_DIR } from './foliage';
+import { Foliage, isLow, SKYLIGHT, SUN_DIR } from './foliage';
 import { Cars, type Car } from './cars';
 import { Player } from './player';
 import { Sound } from './sound';
@@ -191,7 +191,7 @@ async function boot() {
   setDown(scene, ground.level); col.ground = ground.level;
   hud.progress('Сажаю деревья…'); await tick();
   const foliage = new Foliage(scene, ground, col);
-  spreadLight(ground, foliage.lists.filter((_, i) => i !== 5).flat(), sun.color.clone().multiplyScalar(sun.intensity));
+  spreadLight(ground, foliage.lists.filter((_, i) => !isLow(i)).flat(), sun.color.clone().multiplyScalar(sun.intensity));
   buildBumps(scene);
   hud.progress('Расставляю машины…'); await tick();
   const under = surface(ground), sound = new Sound();

@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { rng } from './map';
 
-export type LeafKind = 'broad' | 'birch' | 'spruce' | 'pine' | 'maple' | 'willow' | 'rowan';
+export type LeafKind = 'broad' | 'birch' | 'spruce' | 'pine' | 'maple' | 'willow' | 'rowan' | 'shrub' | 'lilac' | 'spiraea' | 'ninebark' | 'thuja';
 export interface Tree { wood: THREE.BufferGeometry; simple: THREE.BufferGeometry; near: THREE.BufferGeometry; far: THREE.BufferGeometry; tiny: THREE.BufferGeometry }
 /** Where leaves grow: a point on a twig, the way the twig goes, the middle of its tuft. */
 interface Site { p: THREE.Vector3; d: THREE.Vector3; c: THREE.Vector3 }
@@ -18,8 +18,9 @@ export function leafTexture(kind: LeafKind) {
   const both = (f: (g: CanvasRenderingContext2D, solid: boolean) => void) => { f(color, false); f(mask, true); };
   const twig = (x0: number, y0: number, x1: number, y1: number, w: number) => both((g, solid) => { g.strokeStyle = solid ? '#fff' : 'rgb(104,92,68)'; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); });
   // rowan brings its own green, so that its berries can be red
-  const G3 = kind === 'rowan' ? [0.44, 0.6, 0.27] : [1, 1, 1], LOBES = [[0, 0.09], [0.1, 0.52], [0.24, 0.3], [0.42, 0.62], [0.52, 0.3], [0.7, 0.34], [0.74, 0.17], [1, 0]];
+  const G3 = kind === 'rowan' ? [0.44, 0.6, 0.27] : kind === 'spiraea' ? [0.4, 0.58, 0.25] : [1, 1, 1], LOBES = [[0, 0.09], [0.1, 0.52], [0.24, 0.3], [0.42, 0.62], [0.52, 0.3], [0.7, 0.34], [0.74, 0.17], [1, 0]];
   if (kind === 'rowan') { color.fillStyle = 'rgb(77,115,40)'; color.fillRect(0, 0, N, N); }
+  if (kind === 'spiraea') { color.fillStyle = 'rgb(74,112,40)'; color.fillRect(0, 0, N, N); }
   /** A pointed leaf: two halves in slightly different light and a pale rib. */
   const leaf = (x: number, y: number, a: number, len: number, wide: number) => {
     const v = 0.68 + r() * 0.32, warm = r() * 0.16, tone = (k: number) => `rgb(${(v * k * (226 + warm * 130) * G3[0]) | 0},${Math.min(255, v * k * 250 * G3[1]) | 0},${(v * k * (200 - warm * 300) * G3[2]) | 0})`;
@@ -27,7 +28,7 @@ export function leafTexture(kind: LeafKind) {
       g.save(); g.translate(x, y); g.rotate(a);
       for (const s of [1, -1]) {
         g.fillStyle = solid ? '#fff' : tone(s > 0 ? 1 : 0.86);
-        g.beginPath(); g.moveTo(0, 0); if (kind === 'maple') for (const [a, b] of LOBES) g.lineTo(a * len, s * b * wide); else g.bezierCurveTo(len * 0.12, s * wide * 0.75, len * 0.55, s * wide * 0.62, len, 0); g.lineTo(0, 0); g.fill();
+        g.beginPath(); g.moveTo(0, 0); if (kind === 'maple' || kind === 'ninebark') for (const [a, b] of LOBES) g.lineTo(a * len, s * b * wide); else if (kind === 'lilac') g.bezierCurveTo(-len * 0.1, s * wide * 0.85, len * 0.5, s * wide * 0.6, len, 0); else g.bezierCurveTo(len * 0.12, s * wide * 0.75, len * 0.55, s * wide * 0.62, len, 0); g.lineTo(0, 0); g.fill();
       }
       if (!solid) { g.strokeStyle = tone(1.12); g.lineWidth = 1.3; g.beginPath(); g.moveTo(0, 0); g.lineTo(len * 0.9, 0); g.stroke(); }
       g.restore();
@@ -49,6 +50,19 @@ export function leafTexture(kind: LeafKind) {
       twig(M, y, x1, y1, 3); needles(M, y, x1, y1, 24, 5.5, 0.75);
     }
     needles(M, 0, M, N * 0.95, 26, 6, 0.7);
+  } else if (kind === 'thuja') {
+    // a flat fan: shoots part again and again in one plane, all covered with scales, paler at the tips
+    const shoot = (x: number, y: number, a: number, len: number, w: number, level: number) => {
+      const n = Math.max(2, Math.round(len / 13)), bow = (r() - 0.5) * 0.03;
+      for (let i = 0; i < n; i++) {
+        const k = i / n, x1 = x + (Math.sin(a) * len) / n, y1 = y + (Math.cos(a) * len) / n, v = 0.5 + 0.42 * (level / 3 + k * 0.35) * (0.8 + r() * 0.4), W = w * (1 - k * 0.4);
+        if (x1 < 10 || x1 > N - 10 || y1 > N - 10) return;
+        for (const s of [1, -1]) both((g, solid) => { g.save(); g.translate(x, y); g.rotate(-a); g.fillStyle = solid ? '#fff' : `rgb(${(v * (s > 0 ? 238 : 205)) | 0},${(v * (s > 0 ? 255 : 226)) | 0},${(v * 176) | 0})`; g.beginPath(); g.ellipse(s * W * 0.27, len / n / 2, W * 0.36, (len / n) * 0.78, s * 0.22, 0, 6.3); g.fill(); g.restore(); });
+        if (level < 3 && i > 0 && (!level || i % 2)) { const s = (level ? i >> 1 : i) % 2 ? 1 : -1; shoot(x1, y1, a + s * (0.62 + r() * 0.22), len * [0.56, 0.4, 0.34][level] * (1 - k * 0.62) * (0.85 + r() * 0.3), w * 0.84, level + 1); }
+        x = x1; y = y1; a += bow;
+      }
+    };
+    twig(M, 0, M, N * 0.2, 15); shoot(M, 0, 0, N * 0.95, 13, 0);
   } else if (kind === 'pine') {
     // brushes of long needles at the ends of the shoots
     for (let i = 0; i < 17; i++) {
@@ -57,7 +71,7 @@ export function leafTexture(kind: LeafKind) {
       for (let j = 0; j < 9; j++) needles(x1, y1, x1 + Math.cos(j * 0.7) * 2, y1 + Math.sin(j * 0.7) * 2, 56, 2, 0.3);
     }
   } else {
-    const birch = kind === 'birch', [shoots, len, wide, gap] = ({ birch: [19, 29, 21, 17], maple: [13, 78, 74, 40], willow: [21, 62, 13, 19], rowan: [15, 46, 17, 16] } as Record<string, number[]>)[kind] ?? [15, 45, 34, 25];
+    const birch = kind === 'birch', [shoots, len, wide, gap] = ({ birch: [19, 29, 21, 17], maple: [13, 78, 74, 40], willow: [21, 62, 13, 19], rowan: [15, 46, 17, 16], shrub: [21, 50, 33, 21], lilac: [12, 88, 66, 42], spiraea: [23, 44, 15, 14], ninebark: [16, 64, 52, 30] } as Record<string, number[]>)[kind] ?? [15, 45, 34, 25];
     twig(M, 0, M, N * 0.55, 6);
     for (let i = 0; i < shoots; i++) {
       const y0 = (i / shoots) * N * 0.55, s = i % 2 ? 1 : -1, a = s * (0.25 + r() * 1.0) * (1 - (i / shoots) * 0.55), l = (birch ? 330 : 300) * (0.65 + r() * 0.45);
@@ -71,6 +85,11 @@ export function leafTexture(kind: LeafKind) {
         if (t > 40 && r() < 0.55) leaf(x, y, along - side * (0.4 + r() * 0.9), len * (0.65 + r() * 0.45), wide * (0.75 + r() * 0.3));
       }
       leaf(x, y, Math.PI / 2 - q, len, wide * 0.9);
+    }
+    // flat heads of tiny pink flowers at the ends of the shoots
+    if (kind === 'spiraea') for (let i = 0; i < 5; i++) {
+      const X = 80 + r() * (N - 160), Y = N * 0.58 + r() * (N * 0.32), W = 34 + r() * 22;
+      for (let j = 0; j < 95; j++) { const a = r() * 6.3, d = Math.sqrt(r()) * W, x = X + Math.cos(a) * d, y = Y + Math.sin(a) * d * 0.55, v = 0.66 + r() * 0.34; both((g, solid) => { g.fillStyle = solid ? '#fff' : `rgb(${(238 * v) | 0},${((92 + 70 * r()) * v) | 0},${(150 * v) | 0})`; g.beginPath(); g.arc(x, y, 5 + r() * 2.5, 0, 6.3); g.fill(); }); }
     }
     // bunches of berries
     if (kind === 'rowan') for (let i = 0; i < 6; i++) {
@@ -221,14 +240,57 @@ export function pine(): Tree {
   return { wood: wood.done(), simple: simple.done(), near: sprays(sites, 400, 0.95, { ...look, back: 0.3 }, r), far: sprays(sites, 105, 1.6, { ...look, back: 0.4 }, r), tiny: sprays(sites, 20, 2.7, { ...look, back: 0.5 }, r) };
 }
 
-/** A bush: many stems from one foot, leaves almost down to the ground. */
-export function bush(): Tree {
-  const r = rng(3), wood = new Wood(), sites: Site[] = [], mid = V(0, 0.45, 0);
-  for (let i = 0; i < 16; i++) {
-    const s = bend(V(Math.cos(i) * 0.12, 0, Math.sin(i) * 0.12), i * 2.4, 0.75 + r() * 0.75, 0.6, 0.95 + r() * 0.5, 3, r);
-    wood.limb(s, (z) => 0.014 * (1 - z * 0.7), 3);
-    for (const z of [0.35, 0.6, 0.8, 1]) sites.push({ p: on(s, z), d: s[3].clone().sub(s[1]).normalize(), c: on(s, 0.6) });
+export interface Shrub { seed: number; stems: number; /** How flat the outer stems lie and how upright the inner ones stand, radians above level. */ low: number; high: number; /** Where a stem ends up: below zero it hangs over. */ end: number; len: number; cards: number; card: number; loose: number; droop: number }
+/** A bush: many stems from one foot, the outer ones leaning out, with side twigs and leaves almost down to the ground. */
+export function shrub(o: Shrub): Tree {
+  const r = rng(o.seed), wood = new Wood(), simple = new Wood(), sites: Site[] = [];
+  for (let i = 0; i < o.stems; i++) {
+    const k = Math.sqrt((i + 0.5) / o.stems), turn = i * 2.4 + (r() - 0.5) * 0.5, len = o.len * (0.78 + r() * 0.42) * (1.04 - k * 0.16), up = o.high + (o.low - o.high) * k + (r() - 0.5) * 0.15;
+    const s = bend(V(Math.cos(turn) * 0.16 * k, -0.03, Math.sin(turn) * 0.16 * k), turn, up, Math.min(up, o.end + (1 - k) * 0.9), len, 5, r), R = 0.011 + r() * 0.006, c = on(s, 0.65);
+    wood.limb(s, (z) => R * (1 - z * 0.75), 5); if (i % 2 === 0) simple.limb([s[0], s[3], s[5]], (z) => R * 1.2 * (1 - z * 0.7), 3);
+    for (const z of [0.5, 0.72, 0.9, 1]) sites.push({ p: on(s, z), d: on(s, Math.min(1, z + 0.1)).sub(on(s, z - 0.15)).normalize(), c });
+    for (let j = 0; j < 6; j++) {
+      const q = 0.16 + j * 0.135, w = bend(on(s, q), turn + (j % 2 ? 1 : -1) * (0.6 + r() * 0.9), 0.35 + r() * 0.5, o.end * 0.5 + 0.2, len * (0.34 - q * 0.14) * (0.8 + r() * 0.5), 2, r);
+      wood.limb(w, (z) => 0.005 * (1 - z * 0.6), 3);
+      for (const z of [0.55, 1]) sites.push({ p: on(w, z), d: w[2].clone().sub(w[1]).normalize(), c });
+    }
   }
-  const look = { loose: 0.7, droop: 0, mid, depth: (p: THREE.Vector3) => Math.min(1, Math.hypot(p.x, (p.y - 0.4) * 1.1, p.z) * 0.95), back: 0.35 }, w = wood.done();
-  return { wood: w, simple: w, near: sprays(sites, 150, 0.55, look, r), far: sprays(sites, 26, 1.1, look, r), tiny: sprays(sites, 5, 1.7, look, r) };
+  let wide = 0, tall = 0; for (const s of sites) { wide = Math.max(wide, Math.hypot(s.p.x, s.p.z)); tall = Math.max(tall, s.p.y); }
+  for (let i = sites.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [sites[i], sites[j]] = [sites[j], sites[i]]; }
+  const mid = V(0, tall * 0.3, 0), depth = (p: THREE.Vector3) => Math.min(1, Math.max(0, Math.hypot(p.x / wide, Math.max(0, p.y - tall * 0.15) / tall / 0.9) * 1.15 - 0.12)), look = { loose: o.loose, droop: o.droop, mid, depth };
+  return { wood: wood.done(), simple: simple.done(), near: sprays(sites, o.cards, o.card, { ...look, back: 0.3 }, r), far: sprays(sites, Math.round(o.cards / 5), o.card * 2, { ...look, back: 0.45 }, r), tiny: sprays(sites, 12, o.card * 3.6, { ...look, back: 0.5 }, r) };
+}
+
+/** A garden thuja, two metres high: a slim cone of upright fans of scaly shoots round a dark core. */
+export function thuja(): Tree {
+  const r = rng(29), H = 1.9, wood = new Wood();
+  wood.limb([V(0, -0.05, 0), V(0, 0.3, 0)], () => 0.035, 6);
+  // rounded at the foot, widest at a quarter of the height, a soft point at the top
+  const reach = (y: number) => { const t = Math.max(0, Math.min(1, y / H)); return 0.43 * (t < 0.25 ? 0.7 + 0.3 * Math.sin((t / 0.25) * 1.5708) : Math.max(0, 1 - ((t - 0.25) / 0.77) ** 1.7)); };
+  const build = (fans: number, size: number, core: number) => {
+    const pos: number[] = [], nor: number[] = [], uv: number[] = [], shade: number[] = [];
+    const put = (p: THREE.Vector3, a: number, u: number, v: number, sh: number, tip: number) => { pos.push(p.x, p.y, p.z); const l = Math.hypot(1, tip); nor.push(Math.cos(a) / l, tip / l, Math.sin(a) / l); uv.push(u, v); shade.push(sh); };
+    // the core takes its colour from the foot of the twig in the picture, where nothing is clear
+    const N = 9, M = 7;
+    for (let i = 0; i < M; i++) for (let k = 0; k < N; k++) for (const [a, b] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) {
+      const e = (i + b) / M, y = 0.06 + H * 0.84 * e, q = ((k + a) / N) * Math.PI * 2, R = reach(y) * core * (1 - e ** 3); put(V(Math.cos(q) * R, y, Math.sin(q) * R), q, 0.5, 0.03, 0.34, 0.3);
+    }
+    const d = V(0, 0, 0), side = V(0, 0, 0), at = V(0, 0, 0), p = V(0, 0, 0);
+    for (let i = 0; i < fans; i++) {
+      // evenly over the surface, a little clumped, so that the outline is alive
+      const t = (i + r()) / fans, y = H * 0.93 * (1 - Math.sqrt(1 - t * 0.985)), a = i * 2.39996 + (r() - 0.5) * 0.5, lump = 1 + 0.1 * Math.sin(a * 3 + y * 5) + 0.06 * Math.sin(a * 5 - y * 9), out = 0.6 + r() * 0.34;
+      const s = size * (0.75 + r() * 0.5) * (1 - 0.35 * (y / H)), R = reach(y + s * 0.4) * lump * out, lean = 0.22 + r() * 0.3 * (1 - y / H), c = Math.cos(a), q = Math.sin(a), turn = a + (r() - 0.5) * 2.5 + 1.57;
+      d.set(c * lean, 1, q * lean).normalize(); side.set(Math.cos(turn), 0, Math.sin(turn)); side.addScaledVector(d, -side.dot(d)).normalize(); at.set(c * R * 0.86, Math.max(0.01, y - s * 0.12), q * R * 0.86);
+      const deep = 0.3 + 0.7 * Math.min(1, Math.max(0, (out - 0.55) / 0.36)), bright = 0.72 + r() * 0.5;
+      for (const [u, v] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 0], [0.5, 1], [-0.5, 1]]) {
+        p.copy(at).addScaledVector(side, u * s * 0.8).addScaledVector(d, v * s);
+        put(p, a + u * 0.5, u + 0.5, v, bright * deep * (0.5 + 0.5 * v), 0.35 + 0.3 * v + 0.5 * (y / H) ** 3);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('shade', new THREE.Float32BufferAttribute(shade, 1));
+    return g;
+  };
+  const w = wood.done();
+  return { wood: w, simple: w, near: build(820, 0.225, 0.6), far: build(210, 0.4, 0.62), tiny: build(50, 0.68, 0.62) };
 }

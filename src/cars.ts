@@ -15,15 +15,17 @@ import type { View } from './view';
 import type { Surface } from './surface';
 import { XTRAIL, xtrailGeo } from './xtrail';
 import { CARAVAN, caravanGeo } from './caravan';
+import { CARNIVAL, carnivalGeo } from './carnival';
+import { UAZ, uazGeo } from './uaz';
 import { HATCH, SEDAN, SUV, VAN, hatchGeo, sedanGeo, suvGeo, vanGeo } from './everyday';
 import { E34, JAZZ, PASSAT, SORENTO, e34Geo, jazzGeo, passatGeo, sorentoGeo } from './models';
 
 /** The last type is the player's own car and is never parked around the district. */
-const SHAPES = [SEDAN, HATCH, SUV, VAN, SORENTO, JAZZ, PASSAT, E34, CARAVAN, XTRAIL];
+const SHAPES = [SEDAN, HATCH, SUV, VAN, SORENTO, JAZZ, PASSAT, E34, CARAVAN, UAZ, CARNIVAL, XTRAIL];
 /** Painted so dark that they need a material of their own. */
 const DARK = new Set([XTRAIL, PASSAT, E34]);
 /** Close-up models; the far version is swept from the same cross-sections. */
-const DETAILED = new Map([[SORENTO, sorentoGeo], [JAZZ, jazzGeo], [PASSAT, passatGeo], [E34, e34Geo], [CARAVAN, caravanGeo], [SEDAN, sedanGeo], [HATCH, hatchGeo], [SUV, suvGeo], [VAN, vanGeo]]);
+const DETAILED = new Map([[SORENTO, sorentoGeo], [JAZZ, jazzGeo], [PASSAT, passatGeo], [E34, e34Geo], [CARAVAN, caravanGeo], [UAZ, uazGeo], [CARNIVAL, carnivalGeo], [SEDAN, sedanGeo], [HATCH, hatchGeo], [SUV, suvGeo], [VAN, vanGeo]]);
 
 /** Simple version for the distance. */
 function carGeo(sh: Shape) {
@@ -97,7 +99,7 @@ function details(sh: Shape, at: (z: number) => Station) {
 
 type Rim = 'plain' | 'split' | 'turbine' | 'star' | 'six' | 'steel';
 /** Rims of the real models. */
-const RIMS: Rim[] = ['plain', 'split', 'turbine', 'star', 'six', 'steel'], RIM_OF = new Map<Shape, Rim>([[XTRAIL, 'split'], [E34, 'turbine'], [PASSAT, 'star'], [SORENTO, 'split'], [JAZZ, 'steel'], [CARAVAN, 'six'], [SUV, 'split'], [VAN, 'steel']]);
+const RIMS: Rim[] = ['plain', 'split', 'turbine', 'star', 'six', 'steel'], RIM_OF = new Map<Shape, Rim>([[XTRAIL, 'split'], [E34, 'turbine'], [PASSAT, 'star'], [SORENTO, 'split'], [JAZZ, 'steel'], [CARAVAN, 'six'], [UAZ, 'steel'], [CARNIVAL, 'split'], [SUV, 'split'], [VAN, 'steel']]);
 /** Unit-radius wheel, axle along x: tyre with grooves, dished rim, brake disc and the spokes of the model. */
 function rimGeo(kind: Rim) {
   const lathe = (p: [number, number][], c: number, seg = 40) => paint(new THREE.LatheGeometry(p.map(([r, x]) => new THREE.Vector2(r, x)), seg).rotateZ(Math.PI / 2), c);
@@ -173,11 +175,13 @@ const LIVERY: Record<number, number[]> = {
   4: [0xf0f0ee, 0xf0f0ee, 0xa9adb1, 0x15161a, 0x1c2c44, 0x8f8676], 5: [0xb3241c, 0xb3241c, 0xe9e8e2, 0x2f5f8f, 0xa9adb1], 6: [0x0b0c0e],
   7: [0x1b4327], // Oxford Green metallic
   8: [0x7b939b],
+  9: [0x5b6650, 0x5b6650, 0x8f9896, 0xe6e4da], // khaki green, grey, white
+  10: [0xefefec, 0x15161a, 0x3d4247, 0x1c2c44],
 };
 /** Round bumpers along the car, close enough that no corner of another car fits between two of them. */
 const CIRCLES = [-0.7, -0.35, 0, 0.35, 0.7];
 /** Engine power over mass by car type, W/kg, and engine revs per m/s in each gear. */
-const POWER = [44, 42, 48, 30, 52, 46, 46, 60, 55, 54], RPM = [540, 310, 205, 148, 112];
+const POWER = [44, 42, 48, 30, 52, 46, 46, 60, 55, 30, 62, 54], RPM = [540, 310, 205, 148, 112];
 
 const BLADE = 8; // pieces of a moving wiper
 const bladeGeo = () => { const n = 4 * BLADE * 6, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => (i % 3 === 0 ? 0 : i % 3 === 1 ? 0.85 : 0.5)), 3)); return paint(g, BLACK); };
@@ -219,9 +223,16 @@ export class Cars {
       if (!asphalt(...p) || !asphalt(...q)) continue;
       const c = BAKERY.at(s, o + 1.15); this.add(c[0], c[1], Math.atan2(-BAKERY.n[1], BAKERY.n[0]), type); break;
     }
-    // the five real models from the yard always wait next to the start
+    // the seven real models from the yard always wait next to the start
     const [own1, ...rest] = this.list, model = (sh: Shape, c?: Car) => { if (c) { c.shape = sh; c.type = SHAPES.indexOf(sh); } };
-    rest.filter((c) => c.shape !== VAN).sort((a, b) => Math.hypot(a.x - own1.x, a.z - own1.z) - Math.hypot(b.x - own1.x, b.z - own1.z)).slice(0, 5).forEach((c, i) => model([JAZZ, PASSAT, SORENTO, E34, CARAVAN][i], c));
+    rest.filter((c) => c.shape !== VAN).sort((a, b) => Math.hypot(a.x - own1.x, a.z - own1.z) - Math.hypot(b.x - own1.x, b.z - own1.z)).slice(0, 7).forEach((c, i) => model([JAZZ, PASSAT, SORENTO, E34, CARAVAN, UAZ, CARNIVAL][i], c));
+    // and a few more of the last two about the district
+    this.list.slice(1).forEach((c, i) => { if (c.type < 3 && i % 23 === 11) model(UAZ, c); else if (c.type < 3 && i % 19 === 7) model(CARNIVAL, c); });
+    // these two are wider than what the places were measured for: a little further from the kerb
+    for (const c of this.list) if (c.shape === UAZ || c.shape === CARNIVAL) {
+      const s = Math.sin(c.yaw), k = Math.cos(c.yaw), w = c.shape.hw + 0.1, off = (q: number) => c.shape.axles.some((l) => !asphalt(c.x + s * l + k * w * q, c.z + k * l - s * w * q)), a = off(1), b = off(-1);
+      if (a !== b) { const d = a ? -0.22 : 0.22; c.x += k * d; c.z -= s * d; }
+    }
     for (const c of this.list) this.rest(c, level);
     const paintMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.42, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide });
     // black paint: lacquer only, with weak reflections, because the sky map has no dark ground and would turn the sides grey

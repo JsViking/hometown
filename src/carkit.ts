@@ -77,7 +77,7 @@ function cut(pos: number[], face: Face, hole: P2[]) {
 /** Glyphs five wide and seven high, a base-32 digit for every row from the top. */
 const GLYPHS: Record<string, string> = {
   '0': 'ehhhhhe', '2': 'eh1248v', '5': 'vgu11he', '7': 'v124444', A: 'ehhvhhh', B: 'uhhuhhu', C: 'ehggghe', D: 'uhhhhhu', G: 'ehgnhhe', H: 'hhhvhhh', J: '1111hhe', Z: 'v1248gv', E: 'vgguggv', I: 'e44444e', K: 'hikokih', L: 'ggggggv', M: 'hrllhhh', N: 'hhpljhh', O: 'ehhhhhe',
-  P: 'uhhuggg', R: 'uhhukih', S: 'fgge11u', T: 'v444444', V: 'hhhhha4', X: 'hha4ahh', i: '40c444e', '-': '000v000',
+  У: 'hhhf1he', З: 'eh161he', P: 'uhhuggg', R: 'uhhukih', S: 'fgge11u', T: 'v444444', V: 'hhhhha4', X: 'hha4ahh', i: '40c444e', '-': '000v000',
 };
 /** Raised characters facing +z, centred on the origin. */
 export function lettering(text: string, h: number, color: number) {

@@ -34,6 +34,8 @@ const PLAIN: Look = { ink: '#eeeeea', dim: '#9b9c9a', ring: '#5d6265', needle: 0
 const LOOKS: Record<string, Partial<Look>> = {
   'Nissan X-Trail': { ring: '#a9afb3', top: 220, revs: 8, red: 6.5, needle: 0xff5a14, screen: '#ff9a3c' },
   'BMW': { ring: '#26282a', top: 240, revs: 7, red: 6.2, needle: 0xff3d10, speedLeft: true, screen: '#ff8a2a' },
+  'УАЗ': { ink: '#e4e6d8', ring: '#1b1c1d', top: 140, revs: 6, red: 4.5, needle: 0xe8e4d8 },
+  'Kia Carnival': { ring: '#8b9196', top: 220, revs: 7, red: 6.5, needle: 0xffffff, screen: '#cfe4ff' },
   'Volkswagen Passat': { ink: '#8fc0ff', dim: '#4d78b8', ring: '#8b9196', top: 260, revs: 7, red: 6.2, needle: 0xff2414, screen: '#ff4030' },
 };
 /** Size of the instrument panel in metres, and of its picture. */

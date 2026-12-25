@@ -55,6 +55,15 @@ const SCHOOL_GATES: { at: P2; dx: number; dz: number; side: number }[] = [];
   town.barriers.splice(n, 1, ...runs.map((pts) => ({ ...fence, pts })));
 }
 
+/** Thujas in a row inside the fence facing house 2 к2: [x, z, size]. They grow with the other plants, in foliage.ts. */
+export const SCHOOL_HEDGE: [number, number, number][] = [];
+  {
+    const ring = FENCE_RING, n = ring.length, a = ring[n - 2], b = ring[n - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
+    // inwards from the fence is towards the building
+    const inX = -dz * Math.sign(-dz * (-67 - a[0]) + dx * (-122 - a[1])), inZ = dx * Math.sign(-dz * (-67 - a[0]) + dx * (-122 - a[1]));
+    for (let s = 6; s < L - 14; s += 2.2) { const x = a[0] + dx * s + inX * 1.1, z = a[1] + dz * s + inZ * 1.1; if (SCHOOL_GATES.some(({ at: g }) => Math.hypot(g[0] - x, g[1] - z) < 4)) continue; const k = 0.8 + ((s * 7.3) % 1) * 0.35; SCHOOL_HEDGE.push([x, z, k]); }
+  }
+
 /** A concrete panel one bay wide: a flat rim and slopes falling to an opening of iw x ih whose middle is at height iy. */
 function panelGeo(h: number, iw: number, ih: number, iy: number) {
   const w = BAY - 0.03, y1 = h - 0.015, y0 = 0.015, rim = 0.14, pos: number[] = [];
@@ -257,8 +266,8 @@ export function buildSchool(scene: THREE.Scene, col: Collision) {
     lines.push(paint(new THREE.RingGeometry(3.94, 4.06, 48).rotateX(-Math.PI / 2).translate(cx, 0.051, cz), 0xe8ebe6));
   }
 
-  // ---- gates where the paths go through the fence, and a hedge of small thujas inside it
-  const ring = FENCE_RING, GOLD = 0xd09a1e, thujas: THREE.Matrix4[] = [], gates: P2[] = SCHOOL_GATES.map((q) => q.at);
+  // ---- gates where the paths go through the fence
+  const ring = FENCE_RING, GOLD = 0xd09a1e;
   for (const { at: [x, z], dx, dz, side } of SCHOOL_GATES) {
     const yaw = Math.atan2(-dz, dx), W = GATE / 2, leaf = W - 0.09, parts = [box(GATE + 0.12, 0.1, 0.1, 0, 2.35, 0, GOLD)];
     for (const q of [-1, 1]) {
@@ -276,29 +285,6 @@ export function buildSchool(scene: THREE.Scene, col: Collision) {
     // the name of the school on the fence beside the gate facing house 2 к2
     if (side === ring.length - 2) { const s = sign('Школа № 1573 · здание № 2', 2.2, 0.5, '#f1f1ec', '#26384a', true); s.position.set(x - dx * 2.9 + dz * 0.09, 1.35, z - dz * 2.9 - dx * 0.09); s.rotation.y = yaw + Math.PI; scene.add(s); }
   }
-  {
-    const n = ring.length, a = ring[n - 2], b = ring[n - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
-    // inwards from the fence is towards the building
-    const inX = -dz * Math.sign(-dz * (-67 - a[0]) + dx * (-122 - a[1])), inZ = dx * Math.sign(-dz * (-67 - a[0]) + dx * (-122 - a[1]));
-    for (let s = 6; s < L - 14; s += 2.2) { const x = a[0] + dx * s + inX * 1.1, z = a[1] + dz * s + inZ * 1.1; if (gates.some((g) => Math.hypot(g[0] - x, g[1] - z) < 4)) continue; const k = 0.8 + ((s * 7.3) % 1) * 0.35; thujas.push(place(x, 0, z, s, k, k * 1.1, k)); }
-  }
-  // a dense column of upright sprays, darker inside
-  const thuja = (() => {
-    const pos: number[] = [], cols: number[] = [], dark = new THREE.Color(0x22381c), light = new THREE.Color(0x4a7434), c = new THREE.Color();
-    let seed = 7; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    for (let i = 0; i < 420; i++) {
-      const y = 0.05 + r() * 1.6, R = 0.4 * Math.sqrt(Math.max(0, 1 - ((y - 0.45) / 1.35) ** 2)) * (0.62 + r() * 0.42), a = r() * Math.PI * 2, t = a + (r() - 0.5) * 1.6;
-      const x = Math.cos(a) * R, z = Math.sin(a) * R, h = 0.2 + r() * 0.14, w = 0.055 + r() * 0.03, lean = 0.05;
-      pos.push(x - Math.sin(t) * w, y, z + Math.cos(t) * w, x + Math.sin(t) * w, y, z - Math.cos(t) * w, x + Math.cos(a) * lean, y + h, z + Math.sin(a) * lean);
-      const k = c.lerpColors(dark, light, Math.min(1, R / 0.4) * (0.35 + r() * 0.65)); for (let q = 0; q < 3; q++) cols.push(k.r, k.g, k.b);
-    }
-    const g = new THREE.BufferGeometry(), n: number[] = [];
-    // normals point away from the stem, so the column is shaded as one soft shape
-    for (let i = 0; i < pos.length; i += 3) { const l = Math.hypot(pos[i], pos[i + 2]) || 1; n.push((pos[i] / l) * 0.9, 0.43, (pos[i + 2] / l) * 0.9); }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-    return merge([g, cyl(0.2, 0.26, 1.2, 0, 0.65, 0, 0x22381c)]);
-  })(), leafMat = painted(); leafMat.side = THREE.DoubleSide;
-
   // ---- meshes
   const mat = masonry(), glassMat = painted(0.06, 0.55);
   const add = (g: THREE.BufferGeometry, m: THREE.Material, cast: boolean) => { const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
@@ -306,7 +292,7 @@ export function buildSchool(scene: THREE.Scene, col: Collision) {
   plantFlowers(scene, flowers); add(merge(lines), mat, false);
   const tileMat = (hex: number) => tiled(hex, 0.2, 1.35, 0.03, 0.09, 0.45);
   add(mergeGeometries(tiles), tileMat(0x6fa3ae), false); add(mergeGeometries(tilesPale), tileMat(0xa3c6c8), false);
-  scene.add(instanced(panelGeo(FH, ...WIN), mat, panels, true, tints), instanced(panelGeo(TOP, ...SMALL), mat, tops, true, topTints), instanced(thuja, leafMat, thujas));
+  scene.add(instanced(panelGeo(FH, ...WIN), mat, panels, true, tints), instanced(panelGeo(TOP, ...SMALL), mat, tops, true, topTints));
   const FR = 0xf2f2ef, [ww, wh] = WIN;
   const frame = merge([box(ww, 0.08, 0.08, 0, wh / 2 - 0.04, 0.08, FR), box(ww, 0.08, 0.08, 0, -wh / 2 + 0.04, 0.08, FR), box(0.07, wh, 0.08, -ww / 2 + 0.035, 0, 0.08, FR), box(0.07, wh, 0.08, ww / 2 - 0.035, 0, 0.08, FR), box(ww, 0.06, 0.08, 0, wh * 0.2, 0.08, FR), box(0.06, wh, 0.08, -ww / 6, 0, 0.08, FR), box(0.06, wh, 0.08, ww / 6, 0, 0.08, FR), box(ww + 0.05, 0.03, 0.2, 0, -wh / 2, 0.14, 0x9da1a3)]);
   const { hash, instanceIndex, mix, step, vec3, float, positionGeometry, abs } = T, pane = new THREE.MeshStandardNodeMaterial({ roughness: 0.06 });
