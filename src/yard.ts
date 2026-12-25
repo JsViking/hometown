@@ -59,10 +59,23 @@ const COURT = strip([-210.87, 4.7], [-167.34, 41.5], true);
 /** Car park by the sports field, metres from the drive's middle. */
 const FIELD = strip([-192.12, -77.63], [-151.05, -41.09], false);
 const BLUE_DOORS = [10.9, 32.8, 54.7, 76.6, 98.5, 120.5];
-/** Asphalt around the transformer house of 2 к2. */
-const LOT: P2[] = [[-37, -56], [-52, -39.5], [-43, -30], [-29.5, -18.5], HOUSE.at(30, 22), HOUSE.at(0, 20), HOUSE.at(-5, 15)];
+/**
+ * Drive from entrance 1 of 2 к2 to 2 к1, metres from the school fence: parking 1–5, drive to the kerb at 10,
+ * pavement 10–12, a strip of lawn with trees, the green kindergarten fence at 14.2.
+ */
+const LANE = strip([-11.16, -98.15], [-92.86, -0.73], true);
+const LANE_MID = 6.8, LANE_END: P2 = LANE.at(127, LANE_MID);
+/** Asphalt around the transformer house of 2 к2, round the green island between the two rows of cars. */
+const LOT: P2[] = [
+  LANE.at(43, 9), LANE.at(84, 9), LANE.at(84, 20.6), LANE.at(74, 20.6), [-29.5, -18.5], HOUSE.at(30, 22), HOUSE.at(13, 22), HOUSE.at(13, 24.2), HOUSE.at(3.2, 24.2), HOUSE.at(0.5, 22.9), HOUSE.at(-5, 15),
+];
+/** Pavement from entrance 1 round the north end of the house to the drive behind it, and the one along the kindergarten fence to 2 к1. */
+const NORTH_WALK: P2[] = [HOUSE.at(-6, 11.5), HOUSE.at(-9, 11.5), LANE.at(40, 10.8), LANE.at(4.6, 11.5), LANE.at(6.2, 13.5), LANE.at(38, 12.8), HOUSE.at(-7.6, 9.2), HOUSE.at(-6, 8.4)];
+const LANE_WALK: P2[] = [LANE.at(55, 9.9), LANE.at(127, 9.9), LANE.at(170, 6.9), LANE.at(170, 8.9), LANE.at(127, 12), LANE.at(55, 12)];
+for (const f of town.barriers) { move(f.pts, [-62.43, -20.04], LANE.at(92.7, 14.2)); move(f.pts, [-103.56, 30.85], LANE.at(158, 14.2)); }
 for (const r of town.roads) {
   if (isCarRoad(r)) {
+    move(r.pts, [-97.26, 10.31], LANE_END);
     move(r.pts, [-136.73, 54.68], FOUR.at(53.7, 0)); move(r.pts, [-68.67, 111.67], BLUE_YARD.at(76.5, 9.7)); move(r.pts, [-35.05, 139.82], BLUE_YARD.at(120.4, 9.7));
     move(r.pts, [-135.18, 98.96], BLUE_BACK.at(18.2, 11.5)); move(r.pts, [-94.1, 133.74], BLUE_BACK.at(72, 11.5)); move(r.pts, [-92.34, 135.23], BLUE_BACK.at(74.4, 11.5));
     move(r.pts, [-188.92, 23.23], COURT.at(28.7, -3));
@@ -77,19 +90,19 @@ const NEAR_ASPHALT: P2[][] = [
   EAST.quad(4, 124, -5.2, 0), EAST.quad(16, 24, 0, 8.2), EAST.quad(50, 74, 0, 8.2), EAST.quad(78, 86, 0, 8.2),
   FOUR.quad(24, 92, 0, 5.2), FOUR.quad(66, 82, -8.4, 0),
   COURT.quad(6, 52, -7.6, 0.5), COURT.quad(31, 45, 0, 6.6), COURT.quad(20.5, 26.5, 0, 4.4),
-  FIELD.quad(11.5, 32, 0, 18), FIELD.quad(32, 55, 0, 9.5), LOT,
+  FIELD.quad(11.5, 32, 0, 18), FIELD.quad(32, 55, 0, 9.5), [LANE.at(2, 5.8), LANE.at(9, 1), LANE.at(121, 1), LANE.at(124, 5), LANE.at(60, 6)], LOT,
 ];
 const nearOwn = (x: number, z: number) => BLUE_YARD.has(x, z, -13, 126, 3, 32) || BLUE_BACK.has(x, z, -2, 160, 1, 30) || EAST.has(x, z, 2, 130, -7, 9)
-  || FOUR.has(x, z, 20, 94, -9, 7) || COURT.has(x, z, 5, 53, -9, 8) || FIELD.has(x, z, 9, 56, -5, 19) || inside(x, z, LOT);
+  || FOUR.has(x, z, 20, 94, -9, 7) || COURT.has(x, z, 5, 53, -9, 8) || FIELD.has(x, z, 9, 56, -5, 19) || LANE.has(x, z, 3, 172, 0.3, 14.4) || inside(x, z, LOT);
 
 const between = [-12, ...ISLANDS.flat(), 131];
 export const YARD = {
   asphalt: [HOUSE.quad(-12, 134, KERB, BAY), ...[0, 2, 4, 6, 8].map((i) => HOUSE.quad(between[i], between[i + 1], KERB, BACK)), SOUTH.quad(7, 65, 1, 8.6), ...NEAR_ASPHALT, ...FORECOURTS.asphalt],
   /** Asphalt pavement along the kerb and the paths to the entrances, behind a kerb. */
-  walks: [HOUSE.quad(-11.6, 129, 8.4, KERB + 0.1), ...ENTRANCES.map((e) => HOUSE.quad(e.s - 2.5, e.s + 2.5, 1, KERB)),
+  walks: [NORTH_WALK, LANE_WALK, HOUSE.quad(-6.2, 129, 8.4, KERB + 0.1), ...ENTRANCES.map((e) => HOUSE.quad(e.s - 2.5, e.s + 2.5, 1, KERB)),
     BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.3, s + 2.3, 1, 6.2)), BLUE_BACK.quad(0, 134, 0.6, 2.2), ...FORECOURTS.walks, ...SCHOOL_GROUND.walks],
   /** Kept free of random trees; the lawn and the islands are planted by hand. */
-  noTrees: [HOUSE.quad(-14, 136, 0, FENCE + 0.8), SOUTH.quad(6, 66, 0, 10), SAND, BLUE_YARD.quad(-5, 125, 0, 18.6), BLUE_BACK.quad(-2, 160, 0, 15.4), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, ...FORECOURTS.walks, ...SCHOOL_GROUND.noTrees],
+  noTrees: [LANE.quad(3, 172, 0.3, 14.4), HOUSE.quad(-14, 136, 0, FENCE + 0.8), SOUTH.quad(6, 66, 0, 10), SAND, BLUE_YARD.quad(-5, 125, 0, 18.6), BLUE_BACK.quad(-2, 160, 0, 15.4), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, ...FORECOURTS.walks, ...SCHOOL_GROUND.noTrees],
   /** Porches, their paths and benches: no bushes here. */
   porch: (x: number, z: number) => ENTRANCES.some((e) => HOUSE.has(x, z, e.s - 4, e.s + 5, -1, 11)) || BLUE_DOORS.some((s) => BLUE_YARD.has(x, z, s - 8.5, s + 8.5, -1, 7)),
   /** Places where cars and lamps are set by hand. */
@@ -121,7 +134,8 @@ export function yardCars() {
   kerbside(FOUR, 28, 90, 4.1); bays(FOUR, 66.5, 81.5, -5.8, 1);
   bays(COURT, 31.5, 44.5, 4); kerbside(COURT, 11, 50, -6.5, [], 0.3);
   bays(FIELD, 12.8, 31.5, 7.3); bays(FIELD, 21, 31.5, 15.3);
-  bays(HOUSE, 0, 13, 26.6, 1);
+  bays(HOUSE, 4.4, 12.8, 26.6, 1);
+  bays(LANE, 51, 64, 3.2, 1); bays(LANE, 72, 82.4, 3.2, 1); bays(LANE, 98, 106, 3.2, 1); kerbside(LANE, 12, 34, 9.7, [], 0.35);
   out.push(...FORECOURTS.cars);
   return out;
 }
@@ -136,6 +150,7 @@ export function yardTrees() {
     out.push([p[0], p[1], i % 2 && j === 0 ? 2 : kind, k * (0.92 + ((i + j) % 3) * 0.07)]);
   }));
   for (const [s, o, kind] of [[-7, 6, 3], [54.2, 20.8, 0], [85.9, 21, 2]]) { const p = HOUSE.at(s, o); out.push([p[0], p[1], kind, 0.95]); }
+  for (const [s, o, kind, k] of [[95, 13.2, 3, 0.9], [102, 13, 2, 0.95], [110, 13.3, 3, 0.8], [119, 13, 0, 0.9], [130, 13, 2, 1], [142, 12.6, 0, 0.85], [153, 12.4, 3, 0.9], [90, 13.3, 2, 0.8], [27, 14.2, 2, 0.85], [13, 17.5, 0, 1.05]]) { const p = LANE.at(s, o); out.push([p[0], p[1], kind, k]); }
   BLUE_DOORS.forEach((m, i) => [-8.8, 9.6].forEach((o, j) => { const p = BLUE_YARD.at(m + o, 2.9); if ((i + j) % 4 < 3) out.push([p[0], p[1], (i + j) % 2 ? 2 : 0, 0.7]); }));
   return out;
 }
@@ -246,11 +261,21 @@ export function buildYard(scene: THREE.Scene, col: Collision) {
   const posts: THREE.Matrix4[] = [];
   // a lamp leans over its strip's line, or away from it when `turn` is set
   for (const [strip, s, o, turn] of [[HOUSE, 19.8, 19], [HOUSE, 52.4, 19], [HOUSE, 85, 19], [HOUSE, 119.6, 19], [SOUTH, 32, 9], [SOUTH, 60, 9], [BLUE_YARD, 14, 14], [BLUE_YARD, 60, 18.7], [BLUE_YARD, 105.5, 14.4], [BLUE_BACK, 60, 15.5], [BLUE_BACK, 92, 15.5], [BLUE_BACK, 124, 15.5],
-    [EAST, 34, 4], [EAST, 98, 4], [FOUR, 44, 6], [FOUR, 78, 6], [COURT, 28, -8.3, 1], [FIELD, 26, -4.2, 1]] as [Strip, number, number, number?][]) {
+    [EAST, 34, 4], [EAST, 98, 4], [FOUR, 44, 6], [FOUR, 78, 6], [COURT, 28, -8.3, 1], [FIELD, 26, -4.2, 1], [LANE, 48, 0.65, 1], [LANE, 90, 0.65, 1], [LANE, 136, 11.6]] as [Strip, number, number, number?][]) {
     const [x, z] = strip.at(s, o);
     posts.push(place(x, 0, z, Math.atan2(-strip.n[0], -strip.n[1]) + (turn ? Math.PI : 0))); col.disc(x, z, 0.16);
   }
   scene.add(instanced(lamp, mat, posts));
+
+  // road signs by the turn to entrance 1: parking on the island, no stopping and parking at the junction
+  const signs: THREE.BufferGeometry[] = [], blue = 0x1f56a8, red = 0xc22a26, white = 0xf0f1ef;
+  for (const [strip, s, o, kind] of [[HOUSE, 2.6, 23.5, 0], [HOUSE, 7, 23.5, 1], [LANE, 9.5, 14.2, 1], [LANE, 20, 13.8, 0]] as const) {
+    const [x, z] = strip.at(s, o), yaw = Math.atan2(-strip.n[0], -strip.n[1]), g = [cyl(0.035, 0.035, 2.9, 0, 1.45, 0, 0x9aa0a3)];
+    if (kind) g.push(cyl(0.35, 0.35, 0.02, 0, 0, 0, 0x9aa0a3).rotateX(Math.PI / 2).translate(0, 2.6, 0.028), cyl(0.35, 0.35, 0.03, 0, 0, 0, red).rotateX(Math.PI / 2).translate(0, 2.6, 0.05), cyl(0.28, 0.28, 0.03, 0, 0, 0, blue).rotateX(Math.PI / 2).translate(0, 2.6, 0.06), box(0.6, 0.07, 0.02, 0, 0, 0.08, red).rotateZ(-Math.PI / 4).translate(0, 2.6, 0));
+    else g.push(box(0.6, 0.6, 0.03, 0, 2.6, 0.05, blue), box(0.07, 0.38, 0.02, -0.08, 2.6, 0.075, white), box(0.2, 0.07, 0.02, 0.02, 2.755, 0.075, white), box(0.2, 0.07, 0.02, 0.02, 2.6, 0.075, white), box(0.07, 0.2, 0.02, 0.12, 2.68, 0.075, white));
+    signs.push(merge(g).rotateY(yaw).translate(x, 0, z)); col.disc(x, z, 0.06);
+  }
+  const signMesh = new THREE.Mesh(merge(signs), mat); signMesh.castShadow = true; scene.add(signMesh);
 
   // doors of the two transformer houses
   const doors: THREE.BufferGeometry[] = [];
