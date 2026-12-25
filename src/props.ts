@@ -8,6 +8,7 @@ import { CAR, HORSE, equipment, goal, hoop, sandbox, seesaw, slideTower, springe
 import { buildPlaces } from './places';
 import { buildMagnit } from './magnit';
 import { buildCorner } from './corner';
+import { buildFrontShops } from './frontshops';
 import { buildSchool } from './school';
 import { buildGarden } from './garden';
 import { buildStreet, type Post } from './street';
@@ -165,6 +166,6 @@ function stops(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
 
 export function buildProps(scene: THREE.Scene, col: Collision) {
   const mat = painted();
-  fences(scene, col, mat); const posts = lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col); stops(scene, col, mat); buildYard(scene, col); buildPlaces(scene, col); buildCorner(scene, col); buildMagnit(scene, col); buildSchool(scene, col); buildGarden(scene, col);
+  fences(scene, col, mat); const posts = lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col); stops(scene, col, mat); buildYard(scene, col); buildPlaces(scene, col); buildCorner(scene, col); buildMagnit(scene, col); buildFrontShops(scene, col); buildSchool(scene, col); buildGarden(scene, col);
   buildStreet(scene, col, posts.rows, posts.others);
 }

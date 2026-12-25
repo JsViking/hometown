@@ -8,6 +8,7 @@ import type { Collision } from './collision';
 import { RECESS } from './places';
 import { walls10, LOBBY_DEPTH, OFFICE_10 } from './house10';
 import { SIDE_DOORS } from './yard';
+import { shopAt } from './frontshops';
 import { flatGlass } from './rooms';
 import { Balconies } from './balcony';
 import { equipment, slatBench, yardBench } from './play';
@@ -441,6 +442,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
         for (let f = 0; f < b.levels; f++) {
           const y = st.plinth + f * st.fh;
           if (st.free && f === 0 && b.style === 'brickTower') continue; // shop windows, made by hand
+          if (balconies && f === 0 && shopAt(mx, mz)) { if (ch === 'A') balconies.cooler(mx, y, mz, yaw, false); continue; }
           if (ch === 'E' && f === 0) {
             ribs.push(porchPosts().applyMatrix4(place(mx, 0, mz, yaw)));
             for (const x of [-2.1, 2.1]) col.box(mx + dx * x + nx * 2.2, mz + dz * x + nz * 2.2, 0.17, 0.17, yaw, 3);
@@ -477,7 +479,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
           const ww = ch === 'D' ? 2.4 : ch === 'N' ? (blue ? 0.7 : 1.3) : Math.min(st.win[0], w - 0.7);
           if (ww < 0.5) continue;
           put(wins, `${ww.toFixed(1)}x${st.win[1]}`, place(mx + nx * 0.02, y + st.fh * 0.55, mz + nz * 0.02, yaw));
-          if (balconies && ch === 'A') balconies.cooler(mx, y, mz, yaw);
+          if (balconies && ch === 'A') balconies.cooler(mx, y, mz, yaw, f > 1 || !shopAt(mx, mz)); // none where the roofs over the shop doors are
         }
         if (balconies) {
           const m = place(mx, 0, mz, yaw), top = H - st.top, left = pat[k + 1] !== 'L', right = pat[k - 1] !== 'L';

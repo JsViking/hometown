@@ -93,9 +93,9 @@ export class Balconies {
     if (k < 0.09) this.units.push(at(0.5, 0.62)); else if (k < 0.13) this.dishes.push(at(-0.7, 1.1));
   }
   /** Under some windows; s is measured from the middle of the window. */
-  cooler(x: number, y: number, z: number, yaw: number) {
+  cooler(x: number, y: number, z: number, yaw: number, shown = true) {
     const k = this.rand();
-    if (k < 0.24) { const s = this.rand() < 0.5 ? -0.25 : 0.35; this.units.push(place(x + Math.cos(yaw) * s, y + 0.42, z - Math.sin(yaw) * s, yaw)); }
+    if (k < 0.24) { const s = this.rand() < 0.5 ? -0.25 : 0.35; if (shown) this.units.push(place(x + Math.cos(yaw) * s, y + 0.42, z - Math.sin(yaw) * s, yaw)); }
   }
   build(scene: THREE.Scene) {
     const wall = parapetMaterial(), frames = painted(0.6), panes = flatGlass(0.16, true, THREE.DoubleSide);

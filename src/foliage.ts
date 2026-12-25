@@ -6,6 +6,7 @@ import { T, noiseTexture, place } from './util';
 import { leafTexture, leafy, pine, shrub, spruce, thuja, type Tree } from './trees';
 import { OVERCAST } from './weather';
 import { EVENING, SUN } from './hour';
+import { SHOP_GROUND } from './frontshops';
 import { YARD, yardTrees } from './yard';
 import { FORECOURTS } from './places';
 import { SCHOOL_HEDGE } from './school';
@@ -182,6 +183,7 @@ export class Foliage {
         for (let t = 1.5; t < L - 1; t += 1.5 + r() * 1.3) {
           if (r() < 0.38) continue;
           const o = 2.7 + r() * 1.5, X = p[0] + dx * t + dz * o, Z = p[1] + dz * t - dx * o;
+          if (SHOP_GROUND.clear(X, Z)) { r(); r(); r(); r(); continue; } // the same draws, so the other bushes stay where they are
           if (!YARD.porch(X, Z) && !busy(ways, X, Z) && ground.sample(X, Z, 0) < 30 && ground.sample(X, Z, 1) < 30) add(5, X, Z, 0.8 + r() * 0.6);
         }
       });
@@ -223,7 +225,7 @@ export class Foliage {
       this.lists[p.s].push(p);
       if (isLow(p.s) || c > 0.86 || c < 0.68 || !inPlay(p.x, p.z)) continue;
       const a = t * 6.28, d = 1.6 + t * 1.6, X = p.x + Math.cos(a) * d, Z = p.z + Math.sin(a) * d, k = 1.35 + chance(p.x, p.z, 3) * 0.5;
-      if ([[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].some(([x, z]) => [0, 1, 2].some((i) => ground.sample(X + x, Z + z, i as 0) > 40)) || YARD.porch(X, Z) || FORECOURTS.clear.some((q) => inside(X, Z, q)) || !room(X, Z, 2.2)) continue;
+      if ([[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].some(([x, z]) => [0, 1, 2].some((i) => ground.sample(X + x, Z + z, i as 0) > 40)) || YARD.porch(X, Z) || SHOP_GROUND.clear(X, Z) || FORECOURTS.clear.some((q) => inside(X, Z, q)) || !room(X, Z, 2.2)) continue;
       shrubs.push({ s: t < 0.45 ? LILAC : t < 0.6 ? NINEBARK : BUSH, x: X, z: Z, h: 1.7 * k, d: 0, m: place(X, 0, Z, a, k * 0.9, k, k * 0.9) });
     }
     for (const p of shrubs) this.lists[p.s].push(p);
