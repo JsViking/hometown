@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { town, REGION, PLAY, isCarRoad, isStreet, along, inside, segDist, type P2 } from './map';
-import { T, noiseTexture } from './util';
+import { T, noiseTexture, paint, painted } from './util';
 import { YARD } from './yard';
 
 const N = 4096, S = N / REGION.size;
@@ -116,19 +116,29 @@ function kerbs(img: Uint8ClampedArray) {
   const i0 = Math.floor((PLAY.x0 - 20 - REGION.x) * S), i1 = Math.floor((PLAY.x1 + 20 - REGION.x) * S);
   const j0 = Math.floor((PLAY.z0 - 20 - REGION.z) * S), j1 = Math.floor((PLAY.z1 + 20 - REGION.z) * S);
   // blur the coverage first so slanted edges come out straight instead of stepped
+  // (two 5-pixel box sums each way with running totals; whole numbers, so nothing drifts)
   const W = i1 - i0 + 3, H = j1 - j0 + 3, R = 2;
-  let src = new Float32Array(W * H), dst = new Float32Array(W * H);
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) src[j * W + i] = img[((j + j0) * N + i + i0) * 4];
-  for (const [di, dj] of [[1, 0], [0, 1], [1, 0], [0, 1]]) {
-    for (let j = R; j < H - R; j++) for (let i = R; i < W - R; i++) {
-      let v = 0;
-      for (let k = -R; k <= R; k++) v += src[(j + dj * k) * W + i + di * k];
-      dst[j * W + i] = v / (2 * R + 1);
+  let src = new Int32Array(W * H), dst = new Int32Array(W * H);
+  for (let j = 0; j < H; j++) for (let i = 0, p = ((j + j0) * N + i0) * 4, q = j * W; i < W; i++, p += 4, q++) src[q] = img[p];
+  for (let pass = 0; pass < 2; pass++) {
+    for (let j = 0; j < H; j++) {
+      const o = j * W;
+      let v = src[o] + src[o + 1] + src[o + 2] + src[o + 3];
+      for (let i = R; i < W - R; i++) { v += src[o + i + R]; dst[o + i] = v; v -= src[o + i - R]; }
+    }
+    [src, dst] = [dst, src];
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    const sum = new Int32Array(W);
+    for (let j = 0; j < 2 * R; j++) for (let i = 0; i < W; i++) sum[i] += src[j * W + i];
+    for (let j = R; j < H - R; j++) {
+      const add = (j + R) * W, sub = (j - R) * W, o = j * W;
+      for (let i = 0; i < W; i++) { const v = sum[i] + src[add + i]; dst[o + i] = v; sum[i] = v - src[sub + i]; }
     }
     [src, dst] = [dst, src];
   }
   const at = (i: number, j: number) => src[(j - j0) * W + i - i0];
-  const T0 = 127.5, Q = 2;
+  const T0 = 127.5 * 625, Q = 2;
   for (let j = j0 + 4; j < j1 - 4; j += Q) for (let i = i0 + 4; i < i1 - 4; i += Q) {
     const a = at(i, j), b = at(i + Q, j), c = at(i + Q, j + Q), d = at(i, j + Q);
     const k = (a > T0 ? 1 : 0) | (b > T0 ? 2 : 0) | (c > T0 ? 4 : 0) | (d > T0 ? 8 : 0);
@@ -145,7 +155,7 @@ function kerbs(img: Uint8ClampedArray) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardNodeMaterial({ color: 0x9b9890, roughness: 0.9, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(paint(geo, 0x9b9890), painted(0.9, 0, THREE.DoubleSide));
   mesh.receiveShadow = true;
   return mesh;
 }

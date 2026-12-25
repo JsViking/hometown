@@ -5,6 +5,11 @@ export interface Shape { name: string; stations: Station[]; glassFrom: number; g
 
 /** Body outline from sill to roof centre, right half. Quads between points 5-6 are side glass, 8-10 the screens. */
 export function section(sh: Shape, s: Station) {
+  const half = profile(sh, s);
+  return [...half, ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y] as [number, number])].map(([x, y]) => [x, y, s[0]]);
+}
+/** The right half of the outline alone, from the sill up. */
+export function profile(sh: Shape, s: Station) {
   const [z, low, hw, belt, roof, rw] = s, h = belt - low;
   let arch = 0;
   for (const a of sh.axles) {
@@ -14,7 +19,7 @@ export function section(sh: Shape, s: Station) {
   const bx = hw * 0.955, ex = rw, ey = roof - 0.05, mix = (t: number): [number, number] => [bx + (ex - bx) * t, belt + (ey - belt) * t];
   const half: [number, number][] = [[hw * 0.86, low], [hw * 0.975, low + 0.05], [hw * 0.995, low + h * 0.36], [hw, low + h * 0.7], [bx, belt], mix(0.08), mix(0.9), [ex, ey], [rw * 0.93, roof - 0.014], [rw * 0.55, roof + 0.012], [0, roof + 0.025]];
   for (let i = 0; i < 4; i++) half[i][1] = Math.max(half[i][1], arch);
-  return [...half, ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y] as [number, number])].map(([x, y]) => [x, y, z]);
+  return half;
 }
 export const ARCH = 0.055;
 /** Height of the roof. */

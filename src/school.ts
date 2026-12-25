@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { town, inside, type P2 } from './map';
-import { T, box, cyl, instanced, merge, paint, painted, place, sign } from './util';
+import { T, box, cyl, instanced, merge, paint, painted, place, sign, tiled } from './util';
 import { Face } from './places';
 import type { Collision } from './collision';
 import { LAYER } from './view';
@@ -53,7 +53,7 @@ export function buildSchool(scene: THREE.Scene, col: Collision) {
   };
   const text = (w: Face, t: string, wd: number, h: number, bg: string, fg: string, s: number, y: number, o: number) => {
     const m = sign(t, wd, h, bg, fg), [x, z] = w.at(s, o);
-    (m.material as THREE.MeshStandardNodeMaterial).roughness = 0.75;
+    m.userData.board.matt = true;
     m.position.set(x, y, z); m.rotation.y = w.yaw; scene.add(m);
   };
   const door = (w: Face, s: number, y: number, wd: number, h: number, c: number, o = 0.3) => { slab(w, wd + 0.2, h + 0.1, 0.08, s, y + (h + 0.1) / 2, o - 0.04, 0xb9bdbf); slab(w, wd, h, 0.08, s, y + h / 2, o, c); slab(w, 0.05, 0.4, 0.07, s + wd * 0.32, y + 1.05, o + 0.05, 0xc9ccce); };
@@ -240,7 +240,7 @@ export function buildSchool(scene: THREE.Scene, col: Collision) {
       for (const g of parts) solid.push(g.rotateY(yaw).translate(x, 0, z));
       for (const o of [-1.35, 1.35]) col.disc(x + dx * o, z + dz * o, 0.08);
       // notice board beside the gate facing house 2 к2
-      if (i === ring.length - 2) { const s = sign('Школа № 1573 · здание № 2', 2.2, 0.5, '#f1f1ec', '#26384a'); s.position.set(x - dx * 3.2 - dz * -0.12, 1.75, z - dz * 3.2 + dx * -0.12); s.rotation.y = yaw + Math.PI; (s.material as THREE.Material).side = THREE.DoubleSide; scene.add(s); for (const o of [-1.13, 1.13]) solid.push(box(0.06, 2, 0.06, s.position.x + dx * o, 1, s.position.z + dz * o, 0x4a4f53)); }
+      if (i === ring.length - 2) { const s = sign('Школа № 1573 · здание № 2', 2.2, 0.5, '#f1f1ec', '#26384a', true); s.position.set(x - dx * 3.2 - dz * -0.12, 1.75, z - dz * 3.2 + dx * -0.12); s.rotation.y = yaw + Math.PI; scene.add(s); for (const o of [-1.13, 1.13]) solid.push(box(0.06, 2, 0.06, s.position.x + dx * o, 1, s.position.z + dz * o, 0x4a4f53)); }
     }
   }
   {
@@ -267,16 +267,11 @@ export function buildSchool(scene: THREE.Scene, col: Collision) {
   })(), leafMat = painted(); leafMat.side = THREE.DoubleSide;
 
   // ---- meshes
-  const mat = painted(), glassMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.55 });
+  const mat = painted(), glassMat = painted(0.06, 0.55);
   const add = (g: THREE.BufferGeometry, m: THREE.Material, cast: boolean) => { const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
   add(merge(solid), mat, true); add(merge(glass), glassMat, false);
   add(merge(flowers.map((g) => { g.deleteAttribute('uv'); return g; })), mat, false); add(merge(lines), mat, false);
-  const tileMat = (hex: number) => {
-    const { uv, fract, min, smoothstep, mix, color } = T, m = new THREE.MeshStandardNodeMaterial({ roughness: 0.45 });
-    const t = fract(uv().div(0.2)), e = min(min(t.x, t.y), min(t.x.oneMinus(), t.y.oneMinus()));
-    m.colorNode = mix(color(hex).mul(1.35), color(hex), smoothstep(0.03, 0.09, e));
-    return m;
-  };
+  const tileMat = (hex: number) => tiled(hex, 0.2, 1.35, 0.03, 0.09, 0.45);
   add(mergeGeometries(tiles), tileMat(0x6fa3ae), false); add(mergeGeometries(tilesPale), tileMat(0xa3c6c8), false);
   scene.add(instanced(panelGeo(FH, ...WIN), mat, panels, true, tints), instanced(panelGeo(TOP, ...SMALL), mat, tops, true, topTints), instanced(thuja, leafMat, thujas));
   const FR = 0xf2f2ef, [ww, wh] = WIN;
@@ -290,7 +285,7 @@ export function buildSchool(scene: THREE.Scene, col: Collision) {
   // stair glazing: three tall lights and a transom per storey, set back between the panels
   const G = 0x9aa3a6, w = BAY;
   const lights = merge([...[-0.5, -1 / 6, 1 / 6, 0.5].map((k) => box(0.09, FH, 0.12, k * (w - 0.09), FH / 2, 0.08, G)), ...[0.05, 0.95, FH - 0.05].map((y) => box(w, 0.1, 0.1, 0, y, 0.08, G))]);
-  const bays = instanced(lights, mat, stairs, false), bayGlass = instanced(new THREE.PlaneGeometry(w, FH).translate(0, FH / 2, 0.05), new THREE.MeshStandardNodeMaterial({ color: 0x4b5f66, roughness: 0.05, metalness: 0.6 }), stairs, false);
+  const bays = instanced(lights, mat, stairs, false), bayGlass = instanced(paint(new THREE.PlaneGeometry(w, FH).translate(0, FH / 2, 0.05), 0x4b5f66), painted(0.05, 0.6), stairs, false);
   for (const m of [frames, panes]) m.layers.set(LAYER.detail);
   scene.add(frames, panes, bays, bayGlass);
 }

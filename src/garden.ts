@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { town, type P2 } from './map';
-import { T, box, cyl, merge, noiseTexture, painted, sign } from './util';
+import { box, cyl, merge, painted, patchy, sign, tiled } from './util';
 import { Face } from './places';
 import type { Collision } from './collision';
 import { LAYER } from './view';
@@ -208,19 +208,16 @@ export function buildGarden(scene: THREE.Scene, col: Collision) {
   const mat = painted(); mat.side = THREE.DoubleSide;
   const add = (g: THREE.BufferGeometry, m: THREE.Material, cast: boolean) => { const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); return mesh; };
   add(merge(solid), mat, true); add(merge(fine), mat, false).layers.set(LAYER.detail);
-  add(merge(glass), new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.55 }), false);
-  const { uv, fract, min, smoothstep, mix, color, texture, positionWorld } = T, noise = (k: number) => texture(noiseTexture(), positionWorld.xz.mul(k));
+  add(merge(glass), painted(0.06, 0.55), false);
   for (const [hex, list] of clads) {
-    const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.4 }), t = fract(uv().div(0.6)), e = min(min(t.x, t.y), min(t.x.oneMinus(), t.y.oneMinus()));
-    m.colorNode = mix(color(hex).mul(0.5), color(hex), smoothstep(0.008, 0.03, e));
-    add(mergeGeometries(list), m, false);
+    add(mergeGeometries(list), tiled(hex, 0.6, 0.5, 0.008, 0.03, 0.4), false);
   }
-  const flat = (pts: P2[], y: number, node: unknown) => {
-    const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.96 }); m.colorNode = node as typeof m.colorNode;
+  const flat = (pts: P2[], y: number, m: THREE.Material) => {
     add(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, y, 0), m, false);
   };
-  flat(PLAY, 0.02, mix(T.vec3(0.4, 0.29, 0.17), T.vec3(0.5, 0.39, 0.25), noise(0.09).g).mul(noise(0.9).r.mul(0.4).add(0.75)));
-  flat(COURT, 0.025, color(0x3b6b48).mul(noise(0.6).r.mul(0.4).add(0.8)));
+  flat(PLAY, 0.02, patchy(new THREE.Color(0.4, 0.29, 0.17), new THREE.Color(0.5, 0.39, 0.25), 0.9, 0.4, 0.75));
+  const turf = new THREE.Color(0x3b6b48);
+  flat(COURT, 0.025, patchy(turf, turf, 0.6, 0.4, 0.8));
   const line = (a0: number, b0: number, a1: number, b1: number) => { const p = court((a0 + a1) / 2, (b0 + b1) / 2), l = Math.hypot(a1 - a0, b1 - b0); lines.push(box(a1 !== a0 ? l : 0.06, 0.01, a1 !== a0 ? 0.06 : l, 0, 0, 0, 0xe8e8e2).rotateY(-Math.atan2(0.663, 0.748)).translate(p[0], 0.035, p[1])); };
   const lines: THREE.BufferGeometry[] = [];
   line(0.5, 0.5, CW - 0.5, 0.5); line(0.5, CL - 0.5, CW - 0.5, CL - 0.5); line(0.5, CL / 2, CW - 0.5, CL / 2); line(0.5, 0.5, 0.5, CL - 0.5); line(CW - 0.5, 0.5, CW - 0.5, CL - 0.5);

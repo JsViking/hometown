@@ -1,7 +1,7 @@
 // Tools for recognisable cars: a body swept from cross-sections, and flat outlines (windows, lamps, trim) projected onto it.
 import * as THREE from 'three/webgpu';
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ARCH, section, smooth, type Shape } from './carbody';
+import { ARCH, profile, section, smooth, type Shape } from './carbody';
 import { merge, paint } from './util';
 
 export type P2 = [number, number];
@@ -41,9 +41,11 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
   const H = sh.half;
   const at = smooth(sh.stations);
   const ring = (z: number) => section(sh, at(z));
+  const known = new Map<number, [number, number][]>();
   /** Half width of the body at a height, or -1 above it. */
   function widthAt(z: number, y: number) {
-    const r = ring(z);
+    let r = known.get(z);
+    if (!r) known.set(z, r = profile(sh, at(z)));
     if (y <= r[0][1]) return r[0][0];
     for (let i = 0; i < 10; i++) if (y <= r[i + 1][1]) { const a = r[i], b = r[i + 1]; return a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1] || 1); }
     return -1;

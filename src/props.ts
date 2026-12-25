@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { town, inside, inPlay, along, isCarRoad, isStreet, lineDist, segDist, centroid, rng, type P2 } from './map';
-import { box, cyl, merge, painted, instanced, place, sign } from './util';
+import { box, cyl, merge, paint, painted, instanced, place, sign } from './util';
 import type { Collision } from './collision';
 import { YARD, buildYard } from './yard';
 import { buildPlaces } from './places';
@@ -114,7 +114,7 @@ function playgrounds(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
   }
   // artificial turf inside the school's running track
   for (const a of town.areas) if (a.sport === 'soccer') {
-    const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(a.pts.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, 0.03, 0), new THREE.MeshStandardNodeMaterial({ color: 0x3f7a35, roughness: 0.95 }));
+    const m = new THREE.Mesh(paint(new THREE.ShapeGeometry(new THREE.Shape(a.pts.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, 0.03, 0), 0x3f7a35), painted(0.95));
     m.receiveShadow = true; scene.add(m);
   }
   for (const [g, m] of sets) scene.add(instanced(g, mat, m));
@@ -140,9 +140,9 @@ function stops(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
     const pane = new THREE.Mesh(new THREE.BoxGeometry(3.9, 1.9, 0.02), glass);
     pane.position.set(X + nx * 0.7, 1.35, Z + nz * 0.7); pane.rotation.y = yaw; scene.add(pane);
     col.box(X + nx * 0.6, Z + nz * 0.6, 2.05, 0.15, yaw, 2.5);
-    const s = sign('А', 0.5, 0.5, '#1c57b5', '#ffffff');
+    const s = sign('А', 0.5, 0.5, '#1c57b5', '#ffffff', true);
     s.position.set(X - nx * 1.9 + dir[0] * 3.2, 2.5, Z - nz * 1.9 + dir[1] * 3.2); s.rotation.y = Math.atan2(dir[0], dir[1]);
-    (s.material as THREE.Material).side = THREE.DoubleSide; scene.add(s);
+    scene.add(s);
     const pole = new THREE.Mesh(cyl(0.035, 0.035, 2.8, 0, 1.4, 0, 0x9a9ea0), mat); pole.position.set(s.position.x, 0, s.position.z); scene.add(pole);
   }
   scene.add(instanced(shelter, mat, m));

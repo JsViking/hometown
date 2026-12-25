@@ -14,3 +14,15 @@ export async function waitForGPU(gpu: any = (navigator as any).gpu, onRetry = ()
   }
   return false;
 }
+
+/**
+ * Draws once with every new shader compiled in the background, all at the same time, and returns the unfinished jobs.
+ * An ordinary first frame compiles them one after another, which takes about twice as long.
+ * Objects whose shader is not ready are simply left out of this frame.
+ */
+export function compileTogether(renderer: any, draw: () => void) {
+  const backend = renderer.backend, own = backend.createRenderPipeline, jobs: Promise<unknown>[] = [];
+  backend.createRenderPipeline = (object: unknown, promises: unknown[] | null) => own.call(backend, object, promises ?? jobs);
+  try { draw(); } finally { delete backend.createRenderPipeline; }
+  return jobs;
+}

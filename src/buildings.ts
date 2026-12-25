@@ -1,7 +1,7 @@
 import { LAYER } from './view';
 import * as THREE from 'three/webgpu';
 import { town, inPlay, centroid, rng, type Building, type P2 } from './map';
-import { T, noiseTexture, box, merge, place, painted, instanced, sign } from './util';
+import { T, noiseTexture, box, merge, paint, place, painted, instanced, sign } from './util';
 import type { Collision } from './collision';
 import { yardBench } from './yard';
 
@@ -154,7 +154,7 @@ function hipRoof(b: Building, y: number, color: number, over = 0.5) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute([A, R1, B, A, R0, R1, C, R0, D, C, R1, R0, B, R1, C, D, R0, A, A, B, C, A, C, D].flat(), 3));
   geo.computeVertexNormals();
-  return new THREE.Mesh(geo, new THREE.MeshStandardNodeMaterial({ color, roughness: 0.8, side: THREE.DoubleSide }));
+  return new THREE.Mesh(paint(geo, color), painted(0.8, 0, THREE.DoubleSide));
 }
 
 export function buildBuildings(scene: THREE.Scene, col: Collision) {

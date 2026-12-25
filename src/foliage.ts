@@ -97,10 +97,10 @@ function woodMaterial(birch: boolean) {
 /** Sky light on matt foliage as two colours, from above and from below, plus a faint sheen: a lookup in the sky map for every leaf costs far more and looks the same. */
 export const SKYLIGHT = { up: T.uniform(new THREE.Color(0.46, 0.67, 0.85)), down: T.uniform(new THREE.Color(0.47, 0.77, 0.67)), sheen: T.uniform(new THREE.Color(0.007, 0.003, 0.0135)) };
 function leafMaterial(tex: THREE.Texture, a: number, b: number, sway: number) {
-  const { texture, uv, attribute, mix, color, positionLocal, time, sin, vec3, vec4, float, normalView, positionViewDirection, cameraViewMatrix, uniform } = T;
+  const { texture, uv, attribute, mix, positionLocal, time, sin, vec3, vec4, float, normalView, positionViewDirection, cameraViewMatrix, uniform } = T;
   const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
   const t = texture(tex, uv()), tint = texture(noiseTexture(), positionLocal.xz.mul(0.021)).g;
-  const c = mix(color(a), color(b), tint).mul(t.rgb).mul(attribute('shade', 'float'));
+  const c = mix(uniform(new THREE.Color(a)), uniform(new THREE.Color(b)), tint).mul(t.rgb).mul(attribute('shade', 'float'));
   m.colorNode = vec4(c, 1);
   m.opacityNode = t.a.mul(T.positionView.z.negate().mul(0.011).add(1).min(3)).clamp(0, 1); // mipmaps thin leaves out with distance
   m.alphaTest = 0.42; m.alphaToCoverage = true;
@@ -111,7 +111,7 @@ function leafMaterial(tex: THREE.Texture, a: number, b: number, sway: number) {
   m.emissiveNode = c.mul(vec3(1.0, 1.05, 0.35).mul(through).mul(float(0.55)).add(skylight)).add(SKYLIGHT.sheen);
   m.normalNode = normalView.mul(T.frontFacing.select(1, -1)); // cards share the crown's outward normal on both faces
   const p = positionLocal, ph = p.x.mul(0.31).add(p.z.mul(0.27));
-  m.positionNode = p.add(vec3(sin(time.mul(1.3).add(ph)), sin(time.mul(2.1).add(ph.mul(3))).mul(0.4), sin(time.mul(1.1).add(ph.mul(1.7)))).mul(p.y.mul(0.006).min(0.08)).mul(sway));
+  m.positionNode = p.add(vec3(sin(time.mul(1.3).add(ph)), sin(time.mul(2.1).add(ph.mul(3))).mul(0.4), sin(time.mul(1.1).add(ph.mul(1.7)))).mul(p.y.mul(0.006).min(0.08)).mul(uniform(sway)));
   return m;
 }
 export const SUN_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 43), THREE.MathUtils.degToRad(-52));

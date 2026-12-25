@@ -4,7 +4,7 @@ import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { depthAwareBlur } from 'three/addons/tsl/display/depthAwareBlur.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { T } from './util';
+import { T, mergeSigns } from './util';
 import { Collision } from './collision';
 import { buildGround } from './ground';
 import { buildBuildings } from './buildings';
@@ -15,7 +15,7 @@ import { Player } from './player';
 import { Sound } from './sound';
 import { buildBumps, surface } from './surface';
 import { Hud } from './hud';
-import { waitForGPU } from './gpu';
+import { compileTogether, waitForGPU } from './gpu';
 import { roofOf } from './carbody';
 import { LAYER, View } from './view';
 import { PLAY } from './map';
@@ -68,16 +68,8 @@ async function boot() {
 
   const col = new Collision();
   const tick = () => new Promise((r) => setTimeout(r, 0));
-  hud.progress('Прокладываю улицы…'); await tick();
-  const ground = buildGround(scene);
   hud.progress('Строю дома…'); await tick();
-  buildBuildings(scene, col); buildProps(scene, col);
-  hud.progress('Сажаю деревья…'); await tick();
-  const foliage = new Foliage(scene, ground, col);
-  buildBumps(scene);
-  const under = surface(ground), sound = new Sound();
-  const cars = new Cars(scene, col, { x: -17.4, z: -0.6, yaw: 0.309 }, (x, z) => ground.sample(x, z, 0) > 128 && ground.sample(x, z, 1) < 128);
-  const player = new Player();
+  buildBuildings(scene, col); buildProps(scene, col); mergeSigns(scene);
 
   // ---- rendering: normals + depth first, then ambient occlusion feeds the lit pass
   let quality = Number(localStorage.getItem('quality') ?? 1);
@@ -135,6 +127,35 @@ async function boot() {
     csm.updateFrustums();
   };
   addEventListener('resize', resize); resize();
+
+  // The graphics card needs longer to compile the shaders than everything else takes together, so it starts on the houses while the rest is still being built.
+  const jobs: Promise<unknown>[] = [];
+  let compiled = 0, counting = false;
+  const report = () => { if (counting) hud.progress(`Готовлю графику: ${Math.round((100 * compiled) / jobs.length)}%. В первый раз это дольше обычного…`); };
+  const compile = () => {
+    // everything counts as visible for one frame, whatever the camera sees
+    const hidden: (() => void)[] = [];
+    scene.traverse((o) => {
+      const m = o as THREE.InstancedMesh;
+      if (!m.isMesh) return;
+      const { visible: shown, frustumCulled, count } = m;
+      hidden.push(() => { m.visible = shown; m.frustumCulled = frustumCulled; if (m.isInstancedMesh) m.count = count; });
+      m.visible = true; m.frustumCulled = false; if (m.isInstancedMesh) m.count = Math.max(1, count);
+    });
+    camera.position.set(-16, 3, -6); camera.lookAt(-9, 1.4, 14);
+    for (const job of compileTogether(renderer, () => pipeline.render())) jobs.push(job.then(() => { compiled++; report(); }));
+    hidden.forEach((restore) => restore());
+  };
+  compile();
+  hud.progress('Прокладываю улицы…'); await tick();
+  const ground = buildGround(scene);
+  hud.progress('Сажаю деревья…'); await tick();
+  const foliage = new Foliage(scene, ground, col);
+  buildBumps(scene);
+  hud.progress('Расставляю машины…'); await tick();
+  const under = surface(ground), sound = new Sound();
+  const cars = new Cars(scene, col, { x: -17.4, z: -0.6, yaw: 0.309 }, (x, z) => ground.sample(x, z, 0) > 128 && ground.sample(x, z, 1) < 128);
+  const player = new Player();
 
   // ---- input
   const keys = new Set<string>();
@@ -253,12 +274,16 @@ async function boot() {
     for (const q of cars.list) q.jolt = q.hit = 0; // heard and seen once
     draw();
   };
+  let odd = false;
   const draw = () => {
     const moved = visible.update(camera);
     cars.sync(visible, moved);
     sun.target.position.copy(camera.position); sun.position.copy(camera.position).addScaledVector(SUN_DIR, 300);
     if (moved) foliage.update(visible, quality === 2 ? 95 : quality === 1 ? 60 : 30);
     sky.position.copy(camera.position);
+    // the two farther shadow maps take turns: their shadows change too slowly for it to show
+    odd = !odd;
+    csm.lights.forEach((l, i) => { if (i) (l as any).shadow.autoUpdate = (i === 1) === odd; });
     pipeline.render();
   };
   const refreshHud = () => {
@@ -266,19 +291,9 @@ async function boot() {
     hud.update({ x: at.x, z: at.z, yaw: driving ? driving.yaw : look.yaw + Math.PI, look: look.yaw + Math.PI, kmh: driving ? Math.abs(cars.speed(driving)) * 3.6 : null,
       hint: driving ? (Math.abs(cars.speed(driving)) < 3 ? 'E — выйти' : '') : cars.nearest(player.x, player.z, 2.6) ? 'E — сесть в машину' : '', fps, gpu: isGPU });
   };
-  // compile everything before showing the start button, so the first steps do not stutter
-  hud.progress('Готовлю графику. В первый раз это может занять до 20 секунд…'); await tick();
-  const hidden: (() => void)[] = [];
-  scene.traverse((o) => {
-    const m = o as THREE.InstancedMesh;
-    if (!m.isMesh) return;
-    const { visible: shown, frustumCulled, count } = m;
-    hidden.push(() => { m.visible = shown; m.frustumCulled = frustumCulled; if (m.isInstancedMesh) m.count = count; });
-    m.visible = true; m.frustumCulled = false; if (m.isInstancedMesh) m.count = Math.max(1, count);
-  });
-  camera.position.set(-16, 3, -6); camera.lookAt(-9, 1.4, 14); pipeline.render();
-  hidden.forEach((restore) => restore());
-  await tick();
+  // finish compiling before showing the start button, so the first steps do not stutter
+  counting = true; compile(); report();
+  await Promise.all(jobs);
   frame(1 / 60); refreshHud();
   await (renderer.backend as any).device?.queue?.onSubmittedWorkDone();
   renderer.setAnimationLoop(() => {

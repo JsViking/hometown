@@ -163,7 +163,7 @@ export class Cars {
     const paintMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.42, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide });
     // black paint: lacquer only, with weak reflections, because the sky map has no dark ground and would turn the sides grey
     const blackMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.6, metalness: 0, specularIntensity: 0, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide });
-    const glassMat = new THREE.MeshStandardNodeMaterial({ color: 0x39444c, roughness: 0.03, metalness: 0.6, side: THREE.DoubleSide });
+    const glassMat = painted(0.03, 0.6, THREE.DoubleSide);
     const trimMat = painted(); trimMat.roughness = 0.35; trimMat.side = THREE.DoubleSide;
     for (const [m, k] of [[paintMat, 0.3], [blackMat, 0.13], [glassMat, 0.6]] as const) { m.envMap = scene.environment; m.envMapIntensity = k; }
     const r = rng(21);
@@ -179,7 +179,7 @@ export class Cars {
       SHAPES.forEach((s, t) => {
         const g = s === XTRAIL ? (own ??= xtrailGeo()) : lod === 0 && DETAILED.has(s) ? DETAILED.get(s)!() : carGeo(s, lod === 0), n = this.list.filter((c) => c.type === t).length, body = add(g.body, s === XTRAIL ? blackMat : paintMat, n, true);
         body.setColorAt(0, new THREE.Color());
-        this.parts[lod].push({ body, glass: add(g.glass, glassMat, n, true), trim: add(g.trim, trimMat, n, lod === 0) });
+        this.parts[lod].push({ body, glass: add(paint(g.glass, 0x39444c), glassMat, n, true), trim: add(g.trim, trimMat, n, lod === 0) });
       });
       this.wheels.push(add(wheelGeo(lod === 0), trimMat, this.list.length * 4, lod === 0));
     }

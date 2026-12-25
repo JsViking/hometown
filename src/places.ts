@@ -42,7 +42,7 @@ export function buildPlaces(scene: THREE.Scene, col: Collision) {
   const wall = (f: Face, s: number, o: number, w: number, d: number, h: number) => { const [x, z] = f.at(s, o); col.box(x, z, w / 2, d / 2, f.yaw, h); };
   const text = (f: Face, t: string, w: number, h: number, bg: string, fg: string, s: number, y: number, o: number) => {
     const m = sign(t, w, h, bg, fg), [x, z] = f.at(s, o);
-    (m.material as THREE.MeshStandardNodeMaterial).roughness = 0.75;
+    m.userData.board.matt = true;
     m.position.set(x, y, z); m.rotation.y = f.yaw; scene.add(m);
   };
   const window = (f: Face, s: number, y: number, w: number, h: number, o = 0.06, frame = 0xe9eae8) => {
@@ -243,5 +243,5 @@ export function buildPlaces(scene: THREE.Scene, col: Collision) {
   const mat = painted(); mat.side = THREE.DoubleSide;
   const add = (g: THREE.BufferGeometry[], m: THREE.Material, cast: boolean) => { const mesh = new THREE.Mesh(merge(g), m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
   add(solid, mat, true); add(flowers.map((g) => { g.deleteAttribute('uv'); return g; }), mat, false);
-  add(glass, new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.55 }), false);
+  add(glass, painted(0.06, 0.55), false);
 }
