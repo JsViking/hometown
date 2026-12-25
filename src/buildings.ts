@@ -4,6 +4,7 @@ import { town, inPlay, centroid, rng, type Building, type P2 } from './map';
 import { T, noiseTexture, box, cyl, merge, paint, place, painted, instanced, sign } from './util';
 import type { Collision } from './collision';
 import { RECESS } from './places';
+import { walls10, LOBBY_DEPTH, OFFICE_10 } from './house10';
 import { yardBench, slatBench, SIDE_DOORS } from './yard';
 
 /** How one bay (a vertical strip of wall) looks. */
@@ -49,7 +50,10 @@ const STYLES: Record<string, Style> = {
   veranda: S({ base: 0xb98a4a, fh: 2.5, bay: 3, seams: 0, plinth: 0.3, top: 0.1, street: '_', yard: '_', end: '_' }),
 };
 
-const styleOf = (b: Building) => STYLES[b.num === '6' && b.style === 'slab' ? 'ribbed' : b.style];
+// 10 к1, from panoramas: the same series as 2 к1, with a blank belt under the roof
+STYLES.blueTen = { ...STYLES.blue, accent: 0x587f94, top: 1.9 };
+const isTen = (b: Building) => b.num === '10 к1';
+const styleOf = (b: Building) => STYLES[isTen(b) ? 'blueTen' : b.num === '6' && b.style === 'slab' ? 'ribbed' : b.style];
 export const heightOf = (b: Building) => { const s = styleOf(b); return s.plinth + b.levels * s.fh + s.top; };
 
 function wallMaterial() {
@@ -129,13 +133,17 @@ function windowGeo(w: number, h: number) {
   for (const x of cuts) parts.push(box(0.06, h, d, x, 0, 0.02, FRAME));
   return { solid: merge(parts), glass: new THREE.PlaneGeometry(w, h).translate(0, 0, 0.022) };
 }
-function loggiaGeo(w: number, fh: number) {
+/** `kind`: plain, with a parapet of corrugated sheet, or such a one left open. */
+function loggiaGeo(w: number, fh: number, kind: '' | 'sheet' | 'open' = '') {
   const d = 1.1, sill = 1.05, W = w - 0.12, solid = [
     box(w, 0.16, d + 0.06, 0, 0.08, d / 2, 0xb4b3ae), // slab
     box(W, sill - 0.16, 0.08, 0, sill / 2 + 0.08, d, 0xffffff), // parapet, tinted per building
     box(0.1, fh, d, -w / 2 + 0.05, fh / 2, d / 2, 0xffffff), box(0.1, fh, d, w / 2 - 0.05, fh / 2, d / 2, 0xffffff),
-    box(W, 0.06, 0.08, 0, sill, d, FRAME), box(W, 0.08, 0.08, 0, fh - 0.04, d, FRAME),
+    box(W, 0.06, 0.08, 0, sill, d, FRAME),
   ];
+  if (kind) for (let i = 0; i < 9; i++) solid.push(box(W / 18, sill - 0.24, 0.05, W * ((i + 0.5) / 9 - 0.5), sill / 2 + 0.08, d + 0.05, 0xdcdcdc));
+  if (kind === 'open') return { solid: merge(solid), glass: undefined };
+  solid.push(box(W, 0.08, 0.08, 0, fh - 0.04, d, FRAME));
   for (let i = 0; i <= 3; i++) solid.push(box(0.06, fh - sill, 0.07, -W / 2 + (W * i) / 3, (fh + sill) / 2, d, FRAME));
   return { solid: merge(solid), glass: new THREE.PlaneGeometry(W, fh - sill).translate(0, (fh + sill) / 2, d) };
 }
@@ -170,8 +178,8 @@ function porchWhite() {
 
 /** Entrance of 2 к1, from photos: a deep flat-roofed lobby. On the left an open recess with a side door, on the right a glazed steel front. */
 const LOBBY = { left: -4.05, mid: -2.2, right: 2.3, depth: 3.4 };
-function porchLobby() {
-  const { left: A, mid: M, right: B, depth: D } = LOBBY, TOP = 2.95, WHITE = 0xe6e6e2, STEEL = 0x6d7274, FRAME_C = 0x5d6264, DARK = 0x2f3336, g: THREE.BufferGeometry[] = [], glass: THREE.BufferGeometry[] = [];
+function porchLobby(D = LOBBY.depth) {
+  const { left: A, mid: M, right: B } = LOBBY, TOP = 2.95, WHITE = 0xe6e6e2, STEEL = 0x6d7274, FRAME_C = 0x5d6264, DARK = 0x2f3336, g: THREE.BufferGeometry[] = [], glass: THREE.BufferGeometry[] = [];
   const W = B - A, X = (A + B) / 2;
   // roof: a fascia of three grey boards
   for (let i = 0; i < 3; i++) g.push(box(W + 0.7, 0.17, D + 0.75, X, TOP + 0.1 + i * 0.19, (D + 0.75) / 2, 0xa3a6a2));
@@ -262,7 +270,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
   const winCache = new Map<string, ReturnType<typeof windowGeo>>();
   const attrs = { position: [] as number[], normal: [] as number[], face: [] as number[], grid: [] as number[], base: [] as number[], accent: [] as number[], plinthC: [] as number[] };
   const farAttrs = structuredClone(attrs);
-  const porch = porchWhite(), porchBlue = porchLobby(), porches: THREE.Matrix4[] = [], porchesBlue: THREE.Matrix4[] = [], benches: THREE.Matrix4[] = [], benchesWhite: THREE.Matrix4[] = [];
+  const porch = porchWhite(), porchBlue = porchLobby(), porches: THREE.Matrix4[] = [], porchTen = porchLobby(LOBBY_DEPTH), porchesBlue: THREE.Matrix4[] = [], porchesTen: THREE.Matrix4[] = [], benches: THREE.Matrix4[] = [], benchesWhite: THREE.Matrix4[] = [];
   const C = new THREE.Color(), ribs: THREE.BufferGeometry[] = [];
 
   for (const b of town.buildings) {
@@ -292,9 +300,10 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
       // the yard side of 2 к2 looks west; elsewhere it looks towards the block's middle
       const yard = b.num === '2 к2' ? nx < 0 : (-120 - (p[0] + q[0]) / 2) * nx + (-20 - (p[1] + q[1]) / 2) * nz > 0;
       const step = b.num === '2 к1' ? BLUE_CORNER.find(([x, z]) => Math.hypot(p[0] - x, p[1] - z) < 0.5)?.[2] : undefined;
-      const pat = step ?? (L <= st.endMax ? st.end : yard ? st.yard : st.street);
-      let n = step?.length ?? Math.max(1, Math.round(L / st.bay));
-      if (long && pat.length > 4) n = Math.max(1, Math.round(n / pat.length)) * pat.length;
+      const ten = isTen(b) ? walls10(p, L) : undefined;
+      const pat = ten?.pat ?? step ?? (L <= st.endMax ? st.end : yard ? st.yard : st.street);
+      let n = ten?.pat.length ?? step?.length ?? Math.max(1, Math.round(L / st.bay));
+      if (!ten && long && pat.length > 4) n = Math.max(1, Math.round(n / pat.length)) * pat.length;
       if (L < 1.6) n = 1;
       // the stairwell of 2 к1 is wider than its neighbours
       const blue = b.style === 'blue', wide = (k: number) => (blue && L >= 1.6 && pat[k % pat.length] === 'S' ? 1.5 : 1);
@@ -306,14 +315,15 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
         const ch = L < 1.6 ? '_' : pat[k % pat.length];
         const kind = blue ? (ch === 'A' ? BLUE_WINDOW : ch === 'S' ? BLUE_STAIR : WHITE_TILES) : ch === 'O' ? SMOOTH : st === STYLES.ribbed ? RIBBED : ch === 'A' ? TILED : ch === 'S' ? STAIR : st.seams ? PLAIN : SMOOTH;
         const open = ch === 'O', deep = open ? RECESS : 0, x0 = p[0] + dx * from - nx * deep, z0 = p[1] + dz * from - nz * deep, x1 = x0 + dx * w, z1 = z0 + dz * w;
-        for (const [X, Y, Z, U] of [[x0, 0, z0, 0], [x0, H, z0, 0], [x1, H, z1, w], [x0, 0, z0, 0], [x1, H, z1, w], [x1, 0, z1, w]]) {
-          out.position.push(X, Y, Z); out.normal.push(nx, 0, nz); out.face.push(U, Y, w, kind);
+        const belt = H - (ten ? st.top : 0);
+        for (const [Y0, Y1, look] of ten ? [[0, belt, kind], [belt, H, WHITE_TILES]] : [[0, H, kind]]) for (const [X, Y, Z, U] of [[x0, Y0, z0, 0], [x0, Y1, z0, 0], [x1, Y1, z1, w], [x0, Y0, z0, 0], [x1, Y1, z1, w], [x1, Y0, z1, w]]) {
+          out.position.push(X, Y, Z); out.normal.push(nx, 0, nz); out.face.push(U, Y, w, look);
           out.grid.push(st.fh, open ? 0 : st.plinth, open ? 0 : st.seams, !near && ch !== '_' && !(blue && ch === 'S') ? 1 : b.num === '2 к2' && yard && long ? -1 : 0);
           out.base.push(...(open ? [0.76, 0.78, 0.79] : base)); out.accent.push(...accent); out.plinthC.push(...plinthC);
         }
         if (!near || ch === '_' || open) continue;
         const mx = x0 + (dx * w) / 2, mz = z0 + (dz * w) / 2;
-        const office = b.num === '2 к1' && yard && L > 100 ? SIDE_DOORS.find((d) => Math.abs(d.s - from - w / 2) < 0.5) : undefined;
+        const office = b.num === '2 к1' && yard && L > 100 ? SIDE_DOORS.find((d) => Math.abs(d.s - from - w / 2) < 0.5) : ten && L > 100 && nz > 0 && Math.abs(OFFICE_10.s - from - w / 2) < 0.5 ? OFFICE_10 : undefined;
         if (office) {
           const { top, landing, foot, half } = SIDE_STAIR, at = (x: number, o: number): P2 => [mx + dx * x + nx * o, mz + dz * x + nz * o];
           ribs.push(sideDoor(office.color).applyMatrix4(place(mx, 0, mz, yaw)));
@@ -323,7 +333,12 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
         }
         for (let f = 0; f < b.levels; f++) {
           const y = st.plinth + f * st.fh;
-          if (ch === 'L' && !(blue && f === 0)) { put(logs, w.toFixed(2), place(mx, y, mz, yaw)); continue; }
+          if (ch === 'L' && !(blue && f === 0)) {
+            const open = ten && rand() < 0.14;
+            put(logs, w.toFixed(2) + (open ? 'xopen' : ten ? 'xsheet' : ''), place(mx, y, mz, yaw));
+            if (open) put(wins, `1.4x${st.win[1]}`, place(mx + nx * 0.02, y + st.fh * 0.55, mz + nz * 0.02, yaw));
+            continue;
+          }
           if (ch === 'S') {
             if (f === 0) continue;
             if (white) { for (const o of [-0.16, 1.08]) put(wins, '0.6x0.85', place(mx + dx * o + nx * 0.02, y + st.fh * 0.3, mz + dz * o + nz * 0.02, yaw)); continue; }
@@ -338,10 +353,15 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
           }
           if (white && f === 0 && yard && pat[(k + n - 1) % pat.length] === 'S') continue; // the entrance is here
           if (office && f === 0) continue;
-          if (blue && f === 0 && k > 0 && pat[(k - 1) % pat.length] === 'S') continue; // the lobby stands here
-          const ww = ch === 'D' ? 2.4 : ch === 'N' ? 1.3 : Math.min(st.win[0], w - 0.7);
+          if (blue && f === 0 && (ten?.side === 'street' ? pat[k + 1] === 'S' : k > 0 && pat[(k - 1) % pat.length] === 'S')) continue; // the lobby stands here
+          const ww = ch === 'D' ? 2.4 : ch === 'N' ? (blue ? 0.7 : 1.3) : Math.min(st.win[0], w - 0.7);
           if (ww < 0.5) continue;
           put(wins, `${ww.toFixed(1)}x${st.win[1]}`, place(mx + nx * 0.02, y + st.fh * 0.55, mz + nz * 0.02, yaw));
+        }
+        if (ten && ch === 'L') {
+          // a slab over the top balcony and the dark screen that stands above the roof line
+          const y = H - st.top, m = place(mx, 0, mz, yaw);
+          ribs.push(box(w, 0.14, 1.24, 0, y + 0.07, 0.6, 0xa9aba9).applyMatrix4(m), box(w, 1.5, 0.08, 0, y + 0.85, 1.14, 0x4d4d4b).applyMatrix4(m));
         }
         if (ch === 'S') {
           const rx = nz, rz = -nx; // local +x of the porch
@@ -361,10 +381,19 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
             col.box(bx + nx * 0.25, bz + nz * 0.25, 1.45, 0.35, yaw + Math.PI / 2, 0.9);
             continue;
           }
-          const lx = step ? 1.65 : 0, X = mx + rx * lx, Z = mz + rz * lx;
-          porchesBlue.push(place(X, 0, Z, yaw));
-          const wall = (x0: number, x1: number) => { const x = (x0 + x1) / 2, d = LOBBY.depth / 2; col.box(X + rx * x + nx * d, Z + rz * x + nz * d, (x1 - x0) / 2, d, yaw, 3); };
+          const lx = ten ? ten.shift : step ? 1.65 : 0, X = mx + rx * lx, Z = mz + rz * lx, depth = ten ? LOBBY_DEPTH : LOBBY.depth;
+          (ten ? porchesTen : porchesBlue).push(place(X, 0, Z, yaw));
+          const wall = (x0: number, x1: number) => { const x = (x0 + x1) / 2, d = depth / 2; col.box(X + rx * x + nx * d, Z + rz * x + nz * d, (x1 - x0) / 2, d, yaw, 3); };
           wall(LOBBY.left - 0.1, LOBBY.left + 0.1); wall(LOBBY.mid - 0.1, LOBBY.right + 0.1);
+          if (ten) {
+            // a tall white block over the whole recess, a bench to the right of the door
+            ribs.push(box(L, 2.6, 0.4, 0, H + 1.28, -0.21, 0xd6d7d3).applyMatrix4(place((p[0] + q[0]) / 2, 0, (p[1] + q[1]) / 2, yaw)));
+            if (ten.side === 'corner') continue;
+            const bx = X + rx * 3.3 + nx * (depth + 1.7), bz = Z + rz * 3.3 + nz * (depth + 1.7);
+            benches.push(place(bx, 0, bz, yaw - Math.PI / 2));
+            col.box(bx, bz, 1, 0.3, yaw - Math.PI / 2, 0.9);
+            continue;
+          }
           ribs.push(box(w, 1.5, 0.3, 0, H + 0.7, -0.12, 0xd6d7d3).applyMatrix4(place(mx, 0, mz, yaw)));
           if (step) continue;
           // a bench on that side of the path, facing the drive: the pavement of 2 к1 runs close to the wall, so it stands on the lawn, past the office door if there is one
@@ -376,6 +405,8 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
           for (const o of [-rib, rib]) ribs.push(box(0.26, H - 0.9, 0.24, 0, 0, 0, 0xb9b6ab).translate(o, (H + 0.9) / 2 + 0.1, 0.06).applyMatrix4(place(mx, 0, mz, yaw)));
         }
       }
+      // a white pier where two sections meet between the recesses
+      if (ten && pat === 'AAAA') ribs.push(box(0.3, H - 0.9, 0.2, 0, (H + 0.9) / 2 + 0.1, 0.06, 0xc9c9c4).applyMatrix4(place((p[0] + q[0]) / 2, 0, (p[1] + q[1]) / 2, yaw)));
       // house number plates near the corners
       if (near && ri === 0 && b.num && L > 12 && labelled < 4) {
         labelled++;
@@ -394,8 +425,11 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
       scene.add(frames, panes);
     }
     for (const [k, ms] of logs) {
-      const g = loggiaGeo(+k, st.fh), tint = new THREE.Color(st.loggia);
-      scene.add(instanced(g.solid, solidMat, ms, true, ms.map(() => tint)), instanced(g.glass, glassMat, ms, false));
+      const [wide, kind = ''] = k.split('x') as [string, '' | 'sheet' | 'open'], g = loggiaGeo(+wide, st.fh, kind);
+      // every flat has clad its balcony in its own way
+      const tints = (kind ? [0xc9ccca, 0xb4babd, 0xdedcd2, 0xa3abb0, 0xd3d6d6] : [st.loggia]).map((c) => new THREE.Color(c));
+      scene.add(instanced(g.solid, solidMat, ms, true, ms.map(() => tints[(rand() * tints.length) | 0])));
+      if (g.glass) scene.add(instanced(g.glass, glassMat, ms, false));
     }
 
     // roof slab, then a pitched roof or lift housings on top
@@ -410,10 +444,12 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
     if (b.levels >= 12) {
       const g = lifts[near ? 0 : 1];
       const ring = rings[0];
-      let bi = 0, bl = 0;
-      ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > bl) { bl = l; bi = i; } });
-      const p = ring[bi], q = ring[(bi + 1) % ring.length], dx = (q[0] - p[0]) / bl, dz = (q[1] - p[1]) / bl;
+      const walls = ring.map((p, i) => { const q = ring[(i + 1) % ring.length]; return { p, q, bl: Math.hypot(q[0] - p[0], q[1] - p[1]) }; }).sort((a, b) => b.bl - a.bl);
+      // 10 к1 has two wings
+      for (const { p, q, bl } of walls.slice(0, isTen(b) ? 2 : 1)) {
+      const dx = (q[0] - p[0]) / bl, dz = (q[1] - p[1]) / bl;
       for (let s = 11.6; s < bl - 5; s += 23.2) g.push(box(5, 2.4, 4, 0, 0, 0, 0xc4c3be).rotateY(Math.atan2(dz, -dx)).translate(p[0] + dx * s - dz * 6, H + 1.2, p[1] + dz * s + dx * 6));
+      }
     }
   }
 
@@ -431,5 +467,5 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
     scene.add(m);
   }
   if (ribs.length) { const m = new THREE.Mesh(merge(ribs), solidMat); m.castShadow = m.receiveShadow = true; scene.add(m); }
-  scene.add(instanced(porch, solidMat, porches), instanced(porchBlue.solid, solidMat, porchesBlue), instanced(porchBlue.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesBlue, false), instanced(yardBench(), solidMat, benches), instanced(slatBench(), solidMat, benchesWhite));
+  scene.add(instanced(porch, solidMat, porches), instanced(porchBlue.solid, solidMat, porchesBlue), instanced(porchBlue.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesBlue, false), instanced(porchTen.solid, solidMat, porchesTen), instanced(porchTen.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesTen, false), instanced(yardBench(), solidMat, benches), instanced(slatBench(), solidMat, benchesWhite));
 }

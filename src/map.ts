@@ -19,6 +19,9 @@ export const town = data as unknown as TownMap;
   own('2А').style = 'pavilion'; own('2Б').style = 'lodge'; own('10 к2').style = 'nursery'; own('12 к3').style = 'campus'; own('2 к3').style = 'garden';
   for (const b of town.buildings) if (b.style === 'retail' && Math.hypot(b.outer[0][0] + 173, b.outer[0][1] - 116) < 9) b.style = 'kiosk';
   for (const b of town.barriers) if (b.style === 'school' && b.pts[0][0] === -197.55) b.style = 'sheet';
+  // the fence behind school 12 к3 stands on the grass past the kerb of the drive, not on its asphalt
+  const ring = town.barriers.find((b) => b.style === 'school' && b.pts[0][0] === -92.86)!;
+  ring.pts[1] = [-180.02, -84.11]; ring.pts[2] = [-92.5, -176.32];
 }
 
 // Псковская street by the railway, from panoramas: a strip of grass behind the kerb, an asphalt pavement on the side of the houses only.
