@@ -32,6 +32,26 @@ export const town = data as unknown as TownMap;
   for (const r of town.roads) if (r.kind === 'footway' && [-188.17, -282.07].some((x) => r.pts.some((p) => p[0] === x))) { r.asphalt = true; r.width = 2.6; }
 }
 
+// Fences along the streets of the cottages: the map has them where the carriageway drawn here already ends, so they move out, behind the pavement where there is one.
+{
+  const behind = (first: P2, name: string, gap: number) => {
+    const fence = town.barriers.find((b) => b.pts[0][0] === first[0] && b.pts[0][1] === first[1])!;
+    const ways = town.roads.filter((r) => r.name === name).flatMap((r) => r.pts.slice(1).map((b, i) => [r.pts[i], b, r.width / 2 + gap] as const));
+    fence.pts = fence.pts.map(([x, z]): P2 => {
+      let best = Infinity, out: P2 = [x, z];
+      for (const [a, b, need] of ways) {
+        const ux = b[0] - a[0], uz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[1]) * uz) / (ux * ux + uz * uz)));
+        const qx = a[0] + ux * t, qz = a[1] + uz * t, d = Math.hypot(x - qx, z - qz);
+        if (d >= best) continue;
+        best = d; out = d > 0.5 && d < need ? [qx + ((x - qx) * need) / d, qz + ((z - qz) * need) / d] : [x, z];
+      }
+      return out;
+    });
+  };
+  behind([-76.67, -473.49], 'Зональная улица', 2.7);
+  behind([93.19, 56.83], 'улица Кренкеля', 0.9);
+}
+
 /** The first detailed part, around the home yard. What is strewn at random is laid here first and with its own numbers, so it stays put when the world grows. */
 const CORE = { x0: -350, x1: 170, z0: -255, z1: 300 };
 /** The detailed part of the world: the whole ring of Зональная and Псковская. */

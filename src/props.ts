@@ -38,6 +38,8 @@ function fences(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
         // leave a gap where a road or a path goes through
         if (town.roads.some((r) => { const lim = r.width / 2 + (isCarRoad(r) ? 1.4 : 0.5); return crossing(r.pts, ax, az, bx, bz) && lineDist(x, z, r.pts) < lim; })) continue;
         const key = b.style + (b.style === 'school' && k[inCore(x, z, 90) && !b.north ? 0 : 1]++ % 5 === 2 ? '-y' : '');
+        // no panel stands on the carriageway itself, whatever the map says
+        if (town.roads.some((r) => isCarRoad(r) && !r.tunnel && [-0.5, 0, 0.5].some((e) => lineDist(x + dx * w * e, z + dz * w * e, r.pts) < r.width / 2 + 0.2))) continue;
         (sets.get(key) ?? sets.set(key, []).get(key)!).push(place(x, 0, z, yaw, w / PANEL, 1, 1));
         col.segment(x - dx * w / 2, z - dz * w / 2, x + dx * w / 2, z + dz * w / 2, b.style === 'concrete' ? 2.3 : 1.9);
       }
