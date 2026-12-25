@@ -6,6 +6,7 @@ import { T, box, cyl, merge, paint, painted, sign } from './util';
 import { BAKERY, Face, LODGE, LODGE_END, LODGE_WEST } from './places';
 import { shopGlass } from './rooms';
 import { Halls, type Hall } from './halls';
+import { plantFlowers, type Plant } from './flowers';
 import { Stains } from './stains';
 import type { Collision } from './collision';
 
@@ -137,19 +138,18 @@ export function buildCorner(scene: THREE.Scene, col: Collision) {
   { const f = edge(14); text(f, 'Псковская ул., 2А', 1.5, 0.3, '#14408c', '#ffffff', 1.3, 3.7, 0.46); }
 
   // ------------------------------------------------ marigolds behind painted walls, litter bins
-  const flowers: G[] = [], WALL = 0xa4acaf;
+  const flowers: Plant[] = [], WALL = 0xa4acaf;
   for (const [s0, s1] of [[0.5, 14.5], [16.8, 28.6]]) {
     // the end towards the drive is cut off at an angle
     const o0 = 6.5, o1 = 9, cut = s1 > 20 ? 1.3 : 0, m = (s0 + s1) / 2, pts: P2[] = [[s0, o0], [s1 - cut, o0], [s1, o0 + cut], [s1, o1], [s0, o1]];
     pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.1) return;
       const l = Math.hypot(q[0] - p[0], q[1] - p[1]), a = -Math.atan2(q[1] - p[1], q[0] - p[0]);
       for (const [w, h, y, c] of [[0.2, 0.54, 0.27, WALL], [0.27, 0.06, 0.55, 0xb7bdbf]]) put(K, box(l + w, h, w, 0, 0, 0, c).rotateY(a).translate(0, y, 0), (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); });
-    slab(K, s1 - s0 - cut - 0.2, 0.44, o1 - o0 - 0.1, (s0 + s1 - cut) / 2, 0.22, (o0 + o1) / 2, 0x3d5a22); if (cut) slab(K, cut, 0.44, o1 - o0 - cut, s1 - cut / 2 - 0.05, 0.22, (o0 + o1 + cut) / 2, 0x3d5a22);
-    for (let s = s0 + 0.22; s < s1 - 0.12; s += 0.165) for (let o = o0 + 0.2; o < o1 - 0.12; o += 0.165) {
-      if (s1 - cut + (o - o0) < s + 0.15 && cut) continue;
-      const j = Math.sin(s * 91.7 + o * 47.3) * 43758.5, t = j - Math.floor(j), k = Math.sin(s * 37.1 + o * 71.9) * 12543.3, u = k - Math.floor(k), mid = Math.abs(o - (o0 + o1) / 2) < 0.45, leaf = t > 0.88, q = 0.058 + u * 0.024, g = leaf ? new THREE.IcosahedronGeometry(0.1).scale(1, 0.6, 1) : new THREE.SphereGeometry(q, 7, 3, 0, 6.2832, 0, 1.75).scale(1, 0.72, 1);
-      g.rotateY(u * 6).rotateX((t - 0.5) * 0.7).translate((u - 0.5) * 0.12, 0.47 + (leaf ? 0 : t * 0.09), (t - 0.5) * 0.1);
-      put(K, paint(g, leaf ? 0x4d7528 : (mid ? u < 0.72 : u < 0.1) ? 0xeab11a : t < 0.6 ? 0xe5690f : 0xd24f0a), s, o, flowers);
+    slab(K, s1 - s0 - cut - 0.2, 0.44, o1 - o0 - 0.1, (s0 + s1 - cut) / 2, 0.22, (o0 + o1) / 2, 0x1f2a14); if (cut) slab(K, cut, 0.44, o1 - o0 - cut, s1 - cut / 2 - 0.05, 0.22, (o0 + o1 + cut) / 2, 0x1f2a14);
+    for (let s = s0 + 0.33; s < s1 - 0.32; s += 0.155) for (let o = o0 + 0.33; o < o1 - 0.3; o += 0.155) {
+      if (s1 - cut + (o - o0) < s + 0.45 && cut) continue;
+      const j = Math.sin(s * 91.7 + o * 47.3) * 43758.5, t = j - Math.floor(j), k = Math.sin(s * 37.1 + o * 71.9) * 12543.3, u = k - Math.floor(k), mid = Math.abs(o - (o0 + o1) / 2) < 0.45, [x, z] = K.at(s + (u - 0.5) * 0.1, o + (t - 0.5) * 0.1);
+      flowers.push({ x, y: 0.44, z, color: (mid ? u < 0.72 : u < 0.1) ? 0xf2b40c : t < 0.6 ? 0xee6a08 : 0xcf3f06 });
     }
     wall(K, s0 - 0.1, s1 + 0.1, o0 - 0.1, o1 + 0.1, 0.55); void m;
   }
@@ -209,13 +209,15 @@ export function buildCorner(scene: THREE.Scene, col: Collision) {
     const deep = faces.find((f) => f !== F && Math.abs(f.n[0] * F.n[0] + f.n[1] * F.n[1]) < 0.3)!.L;
     slab(F, W + 1.5, 0.2, deep + 1.7, m + 0.1, 3.02, -deep / 2 + 0.25, 0x333a42); slab(F, W + 1.56, 0.03, deep + 1.76, m + 0.1, 3.13, -deep / 2 + 0.25, 0x4a525b); slab(F, W + 1.42, 0.03, deep + 1.62, m + 0.1, 2.91, -deep / 2 + 0.25, 0x6d4722);
     for (const s of [a, m - 0.6, m + 0.6, b]) disc(F, 0.001, 0.001, INK, s, 2.9, 0.3), put(F, cyl(0.06, 0.06, 0.02, 0, 2.89, 0, 0xfff3d0, 14), s, 0.62, fine);
-    // the side door stands open
+    // the side door, shut: a pale frame, tinted glass over a dark panel
     const D = faces.find((f) => f !== F && Math.hypot(f.at(f.L)[0] - F.at(0)[0], f.at(f.L)[1] - F.at(0)[1]) < 0.4)!;
     if (D) {
-      panel(D, D.L - 1.75, D.L - 0.62, 0.2, 2.45, 0.13, 0.08, 0xdfe2e2); panel(D, D.L - 1.68, D.L - 0.69, 0.24, 2.38, 0.17, 0.02, 0x8d9496); slab(D, 0.03, 2.1, 0.02, D.L - 1.2, 1.3, 0.185, 0xc9cdce, fine);
-      const o = 0.17, s = D.L - 0.64, leaf = (y0: number, y1: number, a0: number, a1: number, c: number, list = solid) => { const [x, z] = D.at(s, o + (a0 + a1) / 2); list.push(box(0.05, y1 - y0, a1 - a0, 0, (y0 + y1) / 2, 0, c).rotateY(D.yaw).translate(x, 0, z)); };
-      leaf(0.22, 0.3, 0, 1, 0xd5dadb); leaf(2.36, 2.44, 0, 1, 0xd5dadb); leaf(0.3, 2.36, 0, 0.07, 0xd5dadb); leaf(0.3, 2.36, 0.93, 1, 0xd5dadb); leaf(0.3, 1.2, 0.07, 0.93, 0x343b43); leaf(1.2, 2.36, 0.07, 0.93, 0x5b6a74, glass);
-      wall(D, s - 0.05, s + 0.05, 0, 1.2, 2.4);
+      const s0 = D.L - 1.75, s1 = D.L - 0.62, FRAME = 0xd5dadb;
+      panel(D, s0, s1, 0.2, 2.45, 0.13, 0.1, 0x8d9496); // the door case
+      panel(D, s0 + 0.06, s0 + 0.15, 0.24, 2.39, 0.18, 0.05, FRAME); panel(D, s1 - 0.15, s1 - 0.06, 0.24, 2.39, 0.18, 0.05, FRAME);
+      for (const [y0, y1] of [[0.24, 0.34], [1.12, 1.21], [2.29, 2.39]]) panel(D, s0 + 0.15, s1 - 0.15, y0, y1, 0.18, 0.05, FRAME);
+      panel(D, s0 + 0.15, s1 - 0.15, 0.34, 1.12, 0.175, 0.03, 0x343b43); panel(D, s0 + 0.15, s1 - 0.15, 1.21, 2.29, 0.175, 0.03, 0x5b6a74, tinted);
+      slab(D, 0.035, 0.34, 0.05, s0 + 0.105, 1.2, 0.225, 0x2a3037, fine); slab(D, s1 - s0 + 0.1, 0.14, 0.4, (s0 + s1) / 2, 0.07, 0.3, 0x8f9496);
     }
   }
 
@@ -286,7 +288,7 @@ export function buildCorner(scene: THREE.Scene, col: Collision) {
 
   const add = (g: G[], m: THREE.Material, cast: boolean) => { for (const q of g) if (q.attributes.uv) q.deleteAttribute('uv'); const mesh = new THREE.Mesh(merge(g), m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
   const mat = masonry(2, THREE.DoubleSide);
-  add(solid, mat, true); add([...fine, ...flowers], painted(0.7, 0, THREE.DoubleSide), false); add(glass, shopGlass('office'), false); add(wine, shopGlass('wine', 0.6), false);
+  add(solid, mat, true); add(fine, painted(0.7, 0, THREE.DoubleSide), false); add(glass, shopGlass('office'), false); add(wine, shopGlass('wine', 0.6), false);
   // the green pavilion has tinted panes: only a dim reflection, nothing of the inside
   const film = painted(0.05, 0.85); film.colorNode = T.vertexColor().rgb.mul(0.5); add(tinted, film, false);
   // water below the sills, at the drain pipes and the air conditioner; rust under the bolts of the ledge
@@ -297,5 +299,5 @@ export function buildCorner(scene: THREE.Scene, col: Collision) {
   for (const f of [LODGE_WEST, LODGE_END]) for (const s of [0.25, f.L - 0.25, f.L * 0.37]) marks.add(f, s, 3.1, 0.7, 2.3, 0.012);
   for (const s of [11.4, 21.6, 24.2, 27.2, 29.6]) marks.add(K, s, 3.05, 0.55, 1.9, 0.096, false, 0.25);
   for (const f of near) for (const s of [0.7, f.L * 0.6]) if (f.L > 1.4) marks.add(f, s, 3.05, 0.6, 1.8, 0.096, false, 0.2);
-  marks.build(scene); halls.build(scene);
+  marks.build(scene); halls.build(scene); plantFlowers(scene, flowers);
 }

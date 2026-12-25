@@ -1,4 +1,5 @@
 // School 12 к3, set out by hand from street panoramas and aerial photos (used as reference only): a square block around a courtyard, open to the south through an arcade.
+import { plantFlowers, type Plant } from './flowers';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { town, inside, type P2 } from './map';
@@ -180,13 +181,14 @@ export function buildSchool(scene: THREE.Scene, col: Collision) {
   }
 
   // ---- in front: flower beds, benches, address plate
-  const flowers: THREE.BufferGeometry[] = [], bed = (w: Face, s0: number, s1: number, o0: number, o1: number, cs: number[], kerb = true) => {
-    slab(w, s1 - s0, 0.16, o1 - o0, (s0 + s1) / 2, 0.08, (o0 + o1) / 2, 0x4a3a28);
+  const flowers: Plant[] = [], bed = (w: Face, s0: number, s1: number, o0: number, o1: number, cs: number[], kerb = true) => {
+    const soil = kerb ? 0.16 : 0.09, rim = kerb ? 0.24 : 0.13;
+    slab(w, s1 - s0, soil, o1 - o0, (s0 + s1) / 2, soil / 2, (o0 + o1) / 2, 0x3a2e20);
     if (kerb) for (const o of [o0, o1]) slab(w, s1 - s0 + 0.1, 0.2, 0.1, (s0 + s1) / 2, 0.1, o, 0xb4b3ae);
-    for (let s = s0 + 0.2; s < s1; s += 0.23) for (let o = o0 + 0.15; o < o1 - 0.05; o += 0.23) { const j = Math.sin(s * 91.7 + o * 47.3) * 43758.5, t = j - Math.floor(j); put(w, paint(new THREE.OctahedronGeometry(0.065 + t * 0.04).translate((t - 0.5) * 0.18, 0.24 + t * 0.09, 0), cs[(t * cs.length) | 0]), s, o, flowers); }
+    for (let s = s0 + 0.2; s < s1 - 0.15; s += 0.17) for (let o = o0 + rim; o < o1 - rim + 0.05; o += 0.16) { const j = Math.sin(s * 91.7 + o * 47.3) * 43758.5, t = j - Math.floor(j); const [x, z] = w.at(s + (t - 0.5) * 0.12, o + (((t * 7.3) % 1) - 0.5) * 0.1); flowers.push({ x, y: soil, z, color: cs[(t * cs.length) | 0] }); }
   };
-  bed(SOUTH, 0.5, 13, 2.6, 4.2, [0xe2650f, 0xe9b01c, 0x4c7a2c, 0xb83a0c]); wall(SOUTH, 6.75, 3.4, 12.5, 1.6, 0.25);
-  for (const [s0, s1] of [[14, 20.5], [25.5, SOUTH.L + 2]]) bed(SOUTH, s0, s1, 8.9, 9.8, [0xf0c419, 0xf4d03a, 0x5a8a34], false);
+  bed(SOUTH, 0.5, 13, 2.6, 4.2, [0xee6a08, 0xf2b40c, 0xcf3f06]); wall(SOUTH, 6.75, 3.4, 12.5, 1.6, 0.25);
+  for (const [s0, s1] of [[14, 20.5], [25.5, SOUTH.L + 2]]) bed(SOUTH, s0, s1, 8.9, 9.8, [0xf4c010, 0xf7d232], false);
   const seat = yardBench([0x9a6a3a, 0x8f6235, 0xa57341], 0x3a3e41, false), seats: THREE.Matrix4[] = [];
   for (const s of [18, 24, 36, 42]) { const [x, z] = SOUTH.at(s, 7.62); seats.push(place(x, 0, z, SOUTH.yaw + Math.PI)); wall(SOUTH, s, 7.65, 1.9, 0.5, 0.9); }
   scene.add(instanced(seat, equipment(), seats));
@@ -274,7 +276,7 @@ export function buildSchool(scene: THREE.Scene, col: Collision) {
   const mat = masonry(), glassMat = painted(0.06, 0.55);
   const add = (g: THREE.BufferGeometry, m: THREE.Material, cast: boolean) => { const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
   add(merge(solid), mat, true); add(merge(glass), glassMat, false);
-  add(merge(flowers.map((g) => { g.deleteAttribute('uv'); return g; })), mat, false); add(merge(lines), mat, false);
+  plantFlowers(scene, flowers); add(merge(lines), mat, false);
   const tileMat = (hex: number) => tiled(hex, 0.2, 1.35, 0.03, 0.09, 0.45);
   add(mergeGeometries(tiles), tileMat(0x6fa3ae), false); add(mergeGeometries(tilesPale), tileMat(0xa3c6c8), false);
   scene.add(instanced(panelGeo(FH, ...WIN), mat, panels, true, tints), instanced(panelGeo(TOP, ...SMALL), mat, tops, true, topTints), instanced(thuja, leafMat, thujas));
