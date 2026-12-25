@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { town, inPlay, centroid, rng, type Building, type P2 } from './map';
 import { T, noiseTexture, box, cyl, merge, paint, place, painted, instanced, sign } from './util';
 import type { Collision } from './collision';
-import { yardBench, slatBench } from './yard';
+import { yardBench, slatBench, SIDE_DOORS } from './yard';
 
 /** How one bay (a vertical strip of wall) looks. */
 const PLAIN = 0, TILED = 1, STAIR = 2, SMOOTH = 3;
@@ -198,6 +198,26 @@ function porchLobby() {
   return { solid: merge(g), glass: merge(glass) };
 }
 
+/** Office door of 2 к1 above the plinth, from a photo: a rounded dark canopy, a small landing with a stair and rails. */
+const SIDE_STAIR = { top: 1.05, landing: 1.15, foot: 2.8, half: 0.75 };
+function sideDoor(color: number) {
+  const { top, landing, foot, half: W } = SIDE_STAIR, RAIL = 0x7f8588, STONE = 0x9b9c99, CANOPY = 0x37302d, g: THREE.BufferGeometry[] = [];
+  g.push(box(1.12, 2.16, 0.06, 0, top + 1.08, 0.04, 0xd9dad6), box(1, 2.08, 0.08, 0, top + 1.04, 0.06, color), box(0.82, 0.8, 0.02, 0, top + 1.5, 0.105, color), box(0.82, 0.75, 0.02, 0, top + 0.55, 0.105, color), box(0.05, 0.22, 0.06, -0.38, top + 1, 0.13, 0xc9ccce));
+  g.push(box(W * 2, top, landing, 0, top / 2, landing / 2, STONE));
+  const n = 6, run = (foot - landing) / (n - 1);
+  for (let i = 1; i < n; i++) { const h = top - (i * top) / n; g.push(box(W * 2, h, run, 0, h / 2, landing + run * (i - 0.5), STONE)); }
+  const slope = Math.atan2(top, foot - landing), l = Math.hypot(top, foot - landing);
+  for (const x of [-W + 0.04, W - 0.04]) {
+    for (const h of [0.5, 0.92]) g.push(box(0.04, 0.04, landing, x, top + h, landing / 2, RAIL), box(0.04, 0.04, l, 0, 0, 0, RAIL).rotateX(slope).translate(x, top / 2 + h, (landing + foot) / 2));
+    for (const [z, y] of [[0.08, top], [landing, top], [foot, 0]]) g.push(box(0.04, 0.94, 0.04, x, y + 0.47, z, RAIL));
+  }
+  // canopy: a shallow arc of boards on two brackets
+  const R = 1.15, a0 = 0.95;
+  for (let i = 0; i < 9; i++) { const a = -a0 + (2 * a0 * (i + 0.5)) / 9; g.push(box((2 * a0 * R) / 9 + 0.02, 0.05, 1.05, 0, R, 0, CANOPY).rotateZ(-a).translate(0, top + 2.75 - R, 0.53)); }
+  for (const x of [-0.88, 0.88]) g.push(box(0.04, 0.04, 1, x, top + 2.24, 0.5, CANOPY), box(0.04, 0.04, 0.8, 0, 0, 0, CANOPY).rotateX(-0.75).translate(x, top + 1.96, 0.3));
+  return merge(g);
+}
+
 /** Drops points that lie on a straight line, so a facade split into sections becomes one wall. */
 function simplify(ring: P2[]) {
   return ring.filter((p, i) => {
@@ -280,6 +300,14 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
         }
         if (!near || ch === '_') continue;
         const mx = x0 + (dx * w) / 2, mz = z0 + (dz * w) / 2;
+        const office = b.num === '2 к1' && yard && L > 100 ? SIDE_DOORS.find((d) => Math.abs(d.s - from - w / 2) < 0.5) : undefined;
+        if (office) {
+          const { top, landing, foot, half } = SIDE_STAIR, at = (x: number, o: number): P2 => [mx + dx * x + nx * o, mz + dz * x + nz * o];
+          ribs.push(sideDoor(office.color).applyMatrix4(place(mx, 0, mz, yaw)));
+          col.floor(at(0, 0), at(0, landing), half, top); col.floor(at(0, foot), at(0, landing), half, 0, top);
+          for (const x of [-half, half]) { const a = at(x, 0), b = at(x, foot); col.segment(a[0], a[1], b[0], b[1], 2); }
+          const a = at(-half, foot), c = at(half, foot); col.segment(a[0], a[1], c[0], c[1], 0.15);
+        }
         for (let f = 0; f < b.levels; f++) {
           const y = st.plinth + f * st.fh;
           if (ch === 'L' && !(blue && f === 0)) { put(logs, w.toFixed(2), place(mx, y, mz, yaw)); continue; }
@@ -296,6 +324,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
             continue;
           }
           if (white && f === 0 && yard && pat[(k + n - 1) % pat.length] === 'S') continue; // the entrance is here
+          if (office && f === 0) continue;
           if (blue && f === 0 && k > 0 && pat[(k - 1) % pat.length] === 'S') continue; // the lobby stands here
           const ww = Math.min(st.win[0], w - 0.7);
           if (ww < 0.5) continue;
@@ -306,6 +335,12 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
           if (white) {
             const X = mx + rx * PORCH_SHIFT, Z = mz + rz * PORCH_SHIFT;
             porches.push(place(X, 0, Z, yaw));
+            // platform, steps and ramp to walk on; their edges stop those who come from the side, their feet stop cars
+            const at = (x: number, z: number): P2 => [X + rx * x + nx * z, Z + rz * x + nz * z], F = 0.48;
+            const edge = (x0: number, z0: number, x1: number, z1: number, h = F - 0.01) => { const a = at(x0, z0), b = at(x1, z1); col.segment(a[0], a[1], b[0], b[1], h); };
+            col.floor(at(0, 0), at(0, 2.5), 2.95, F); col.floor(at(0.35, 3.14), at(0.35, 2.5), 0.93, 0, F); col.floor(at(1.85, 3.9), at(1.85, 2.4), 0.58, 0, F);
+            edge(-2.95, 0, -2.95, 2.5); edge(-2.95, 2.5, -0.6, 2.5); edge(2.43, 2.5, 2.95, 2.5); edge(2.95, 2.5, 2.95, 0); edge(2.43, 2.5, 2.43, 3.6, 0.3);
+            edge(-0.42, 2.42, -0.42, 3.1, 1.4); edge(-0.6, 3.14, 1.28, 3.14, 0.15); edge(1.28, 3.9, 2.43, 3.9, 0.15);
             // the lattice and the post, the bench on the left of the path with a litter bin at its far end
             col.box(X - rx * 1.1 + nx * 2.1, Z - rz * 1.1 + nz * 2.1, 0.78, 0.12, yaw, 3);
             const bx = X - rx * 3.9 + nx * 4.6, bz = Z - rz * 3.9 + nz * 4.6;
@@ -319,8 +354,8 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
           wall(LOBBY.left - 0.1, LOBBY.left + 0.1); wall(LOBBY.mid - 0.1, LOBBY.right + 0.1);
           ribs.push(box(w, 1.5, 0.3, 0, H + 0.7, -0.12, 0xd6d7d3).applyMatrix4(place(mx, 0, mz, yaw)));
           if (step) continue;
-          // a bench on that side of the path, facing the drive: the pavement of 2 к1 runs close to the wall, so it stands on the lawn
-          const a = 5.6, o = 2.8, bx = mx + rx * a + nx * o, bz = mz + rz * a + nz * o;
+          // a bench on that side of the path, facing the drive: the pavement of 2 к1 runs close to the wall, so it stands on the lawn, past the office door if there is one
+          const a = SIDE_DOORS.some((d) => Math.abs(d.s - (from + w / 2 - 5.6)) < 2.5) ? 10 : 5.6, o = 2.8, bx = mx + rx * a + nx * o, bz = mz + rz * a + nz * o;
           benches.push(place(bx, 0, bz, yaw));
           col.box(bx, bz, 1, 0.3, yaw, 0.9);
           // concrete ribs beside the bays next to the stairwell

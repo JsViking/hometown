@@ -192,8 +192,7 @@ export function buildMagnit(scene: THREE.Scene, col: Collision) {
   frame(31.6, 36.4, 3.85); door(F, 33.2, PLINTH, 1, 2.2, 0x5a2f26, 0.13); door(F, 35, PLINTH, 1, 2.2, 0x5a2f26, 0.13); slab(F, 3.6, PLINTH, 1.1, 34.3, PLINTH / 2, 0.55, STONE);
   { const end = steps(F, 34.3, 3.6, PLINTH, 1.1, STONE); wall(F, 32.5, 36.1, 0, end, 0.75); }
   const BG = '#d9d6c4';
-  text(F, 'СМЕШНЫЕ ЦЕНЫ', 2.7, 0.42, BG, '#cf2a22', 9.5, 4.55, 0.1); text(F, 'АПТЕКА', 2.6, 0.72, BG, '#0b7a45', 14.7, 4.5, 0.1); text(F, 'Столички', 2.2, 0.62, BG, '#b3263a', 17.3, 4.5, 0.1); text(F, 'ПРОДУКТЫ', 2.7, 0.62, BG, '#0f6f78', 21.4, 4.5, 0.1); text(F, 'ОВОЩИ ФРУКТЫ', 3, 0.5, BG, '#1c8a3a', 25.6, 4.5, 0.1);
-  for (const [w, h] of [[0.62, 0.2], [0.2, 0.62]]) slab(F, w, h, 0.08, 12.95, 4.5, 0.12, 0x0c8a45);
+  text(F, 'ФЕРМЕРСКИЕ ПРОДУКТЫ', 7.2, 0.72, BG, '#12803a', 12.1, 4.48, 0.1); text(F, 'ОВОЩИ ФРУКТЫ', 3.7, 0.5, BG, '#2a9420', 18.4, 4.5, 0.1);
   for (let s = 9; s < E; s += 4) { put(F, box(0.03, 0.03, 0.9, 0, 0, 0, 0x3a3e41).rotateX(-0.35).translate(0, 5.5, 0), s, 0.5, fine); slab(F, 0.28, 0.1, 0.18, s, 5.66, 0.95, 0x3a3e41, fine); }
 
   // ---- the back passage and the little court under the tower

@@ -1,4 +1,4 @@
-// Three cars from the yard, built like the X-Trail: published dimensions, photographs used as reference only.
+// Four cars from the yard, built like the X-Trail: published dimensions, photographs used as reference only.
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Shape } from './carbody';
@@ -9,7 +9,7 @@ const LENS = 0xb7c1c8, DEEP = 0x59636b, AMBER = 0xd98420, PLATE = 0xeceae4, COAR
 type Kit = ReturnType<typeof carKit>;
 const bar = (x0: number, x1: number, y0: number, y1: number): P2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
-/** Mirrors and handles, alike on all three. */
+/** Mirrors and handles, alike on all of them. */
 function fittings(k: Kit, s: number, side: Face, mirrorAt: P2, handles: P2[], painted: boolean) {
   const [mz, my] = mirrorAt, w = k.widthAt(mz, my - 0.06), x = s * (w + 0.12);
   const cap = new RoundedBoxGeometry(0.2, 0.13, 0.1, 2, 0.035).translate(x, my, mz);
@@ -152,5 +152,63 @@ export function passatGeo() {
   put('rear', disc(0, 0.93, 0.045), CHROME, 0.012, 0.045); put('rear', disc(0, 0.93, 0.035), 0x2b3034, 0.016, 0.045);
   plates(k, 0.45, 0.78, k.endAt(0, 0.78, -1) - 0.014); filler(k, 1.14, 0.44);
   trim.push(cyl(0.025, 0.025, 0.12, 0, 0, 0, 0x8b8f92).rotateX(Math.PI / 2).translate(0.5, 0.25, -H + 0.08), cyl(0.004, 0.002, 0.45, 0, 0, 0, GAP, 5).rotateX(-0.9).translate(0, 1.5, -0.95));
+  return k.done();
+}
+
+// ---------------------------------------------------------------- BMW 5 series Touring (E34): 4720 x 1751 x 1417 mm, wheelbase 2761
+export const E34: Shape = {
+  name: 'BMW E34 Touring', half: 2.36, hw: 0.8755, wheel: 0.318, axles: [-1.236, 1.525], glassFrom: -1.8, glassTo: 0.5, pillars: [-1.02, -0.24],
+  stations: [
+    [-2.36, 0.4, 0.74, 0.6, 0.64, 0.66], [-2.31, 0.28, 0.83, 0.86, 0.92, 0.74], [-2.2, 0.25, 0.855, 0.925, 1.03, 0.74], [-1.78, 0.22, 0.87, 0.94, 1.35, 0.61],
+    [-1.0, 0.2, 0.8755, 0.935, 1.385, 0.595], [-0.3, 0.19, 0.8755, 0.925, 1.392, 0.595], [0.18, 0.19, 0.8755, 0.915, 1.355, 0.585], [0.98, 0.2, 0.8755, 0.9, 0.965, 0.73],
+    [1.6, 0.21, 0.868, 0.865, 0.92, 0.74], [2.08, 0.23, 0.85, 0.8, 0.85, 0.73], [2.27, 0.25, 0.83, 0.74, 0.785, 0.72], [2.32, 0.29, 0.81, 0.58, 0.63, 0.71], [2.36, 0.38, 0.75, 0.5, 0.53, 0.63]],
+};
+export function e34Geo() {
+  const k = carKit(E34, { front: 0.27, rear: 0.3, sill: 0.25 }, COARSE), { put, glass, decal, trim, at, H } = k, BLUE = 0x1f6fb5;
+  put('front', round([[-0.68, 0.985], [0.68, 0.985], [0.54, 1.325], [-0.54, 1.325]], 0.04), GAP, 0.004);
+  glass.push(decal('front', round([[-0.65, 1.0], [0.65, 1.0], [0.52, 1.31], [-0.52, 1.31]], 0.04), 0.009));
+  put('rear', round([[-0.65, 1.0], [0.65, 1.0], [0.55, 1.32], [-0.55, 1.32]], 0.04), GAP, 0.004);
+  glass.push(decal('rear', round([[-0.62, 1.015], [0.62, 1.015], [0.53, 1.305], [-0.53, 1.305]], 0.04), 0.009));
+  /** The last side window ends in the kink that every BMW has. */
+  const quarter = (z: number, low: number, m: number): P2[] => [...Array.from({ length: 7 }, (_, i): P2 => { const q = z + ((-1.72 + m - z) * i) / 6; return [q, at(q)[4] - 0.062 - m]; }), [-1.86 + m, 1.05], [-1.77 + m, low], [z, low]];
+  for (const s of [1, -1]) {
+    const side: Face = s > 0 ? 'left' : 'right', m = (p: P2[]) => (s > 0 ? p : mirror(p));
+    put(side, k.pane(0.85, -1.05, 0.94, 0.012), GAP, 0.004); put(side, quarter(-1.04, 0.94, 0), GAP, 0.004);
+    glass.push(decal(side, k.pane(0.76, -0.2, 0.96, 0.035), 0.009), decal(side, k.pane(-0.28, -0.98, 0.96, 0.035), 0.009), decal(side, quarter(-1.07, 0.96, 0.025), 0.009));
+    k.gap(side, [[0.86, 0.9], [0.92, 0.74], [0.9, 0.27]]); k.gap(side, [[-0.24, 0.92], [-0.25, 0.27]]); k.gap(side, [[-1.02, 0.93], [-1.0, 0.78], [-0.82, 0.58], [-0.78, 0.27]]);
+    // the crease below the windows and the rubbing strip, carried on round the bumpers
+    k.gap(side, [[2.05, 0.735], [0.9, 0.79], [-0.9, 0.81], [-2.1, 0.8]], 0.003);
+    put(side, bar(-0.84, 1.1, 0.46, 0.515), BLACK, 0.009); put(side, bar(1.95, 2.3, 0.46, 0.515), BLACK, 0.009); put(side, bar(-2.3, -1.66, 0.5, 0.555), BLACK, 0.009);
+    fittings(k, s, side, [0.66, 0.99], [[-0.1, 0.845], [-0.86, 0.855]], true);
+    put(side, round([[2.19, 0.6], [2.315, 0.6], [2.29, 0.69], [2.19, 0.705]], 0.01), AMBER, 0.007, 0.045);
+    // black roof rails
+    const rail = [-1.7, -1.62, -1.0, -0.4, 0.02, 0.1].map((z, i) => new THREE.Vector3(s * 0.55, at(z)[4] + (i % 5 ? 0.045 : 0), z));
+    trim.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rail), 18, 0.014, 6), BLACK));
+    // two round headlamps side by side in the dark band
+    put('front', m(round(bar(0.17, 0.76, 0.592, 0.725), 0.015)), BLACK, 0.006, 0.045);
+    for (const [x, r] of [[0.43, 0.058], [0.62, 0.064]]) {
+      put('front', m(disc(x, 0.658, r)), CHROME, 0.011, 0.045); put('front', m(disc(x, 0.658, r * 0.88)), LENS, 0.015, 0.045); put('front', m(disc(x, 0.658, r * 0.4)), 0xf4f8fa, 0.019, 0.045);
+    }
+    for (const y of [0.625, 0.658, 0.691]) put('front', m(bar(0.18, 0.35, y - 0.004, y + 0.004)), 0x4a4f53, 0.011);
+    // kidney: bright rim, dark inside, upright bars
+    put('front', m(round(bar(0.012, 0.142, 0.585, 0.742), 0.03)), CHROME, 0.013, 0.045); put('front', m(round(bar(0.024, 0.13, 0.597, 0.73), 0.025)), BLACK, 0.018, 0.045);
+    for (const x of [0.045, 0.068, 0.091, 0.114]) put('front', m(bar(x - 0.004, x + 0.004, 0.605, 0.722)), 0x7b8287, 0.022);
+    put('front', m(round(rect(0.6, 0.36, 0.17, 0.075), 0.015)), 0xd5dbdf, 0.009, 0.045);
+    // tail lamp: a tall outer part on the wing, a low inner part on the tailgate
+    put('rear', m(round([[0.57, 0.64], [0.81, 0.64], [0.81, 0.84], [0.57, 0.84]], 0.015)), RED, 0.006, 0.045); put('rear', m(bar(0.585, 0.775, 0.775, 0.832)), AMBER, 0.01, 0.045);
+    put('rear', m(round(bar(0.32, 0.555, 0.64, 0.765), 0.012)), RED, 0.006, 0.045); put('rear', m(bar(0.335, 0.54, 0.7, 0.755)), 0xe9dcd8, 0.01, 0.045);
+    put(side, round([[-2.335, 0.64], [-2.17, 0.64], [-2.15, 0.84], [-2.31, 0.84]], 0.012), RED, 0.006, 0.045);
+    k.gap('rear', m([[0.563, 0.6], [0.563, 0.9], [0.68, 0.99]]));
+    trim.push(cyl(0.022, 0.022, 0.12, 0, 0, 0, 0x8b8f92).rotateX(Math.PI / 2).translate(-0.48 - s * 0.03, 0.25, -H + 0.08));
+  }
+  put('front', bar(-0.74, 0.74, 0.46, 0.515), BLACK, 0.012); put('front', round(bar(-0.46, 0.46, 0.31, 0.415), 0.02), BLACK, 0.007);
+  put('rear', bar(-0.76, 0.76, 0.5, 0.555), BLACK, 0.012); put('rear', bar(-0.56, 0.56, 0.612, 0.62), GAP, 0.004);
+  // badges: white and blue quarters in a dark ring
+  const by = at(2.2)[4] + 0.027, tilt = Math.atan2(at(2.12)[4] - at(2.26)[4], 0.14);
+  const badge = [cyl(0.041, 0.041, 0.008, 0, 0, 0, 0x1a1c1e, 20), cyl(0.028, 0.028, 0.01, 0, 0.001, 0, 0xf2f4f5, 16), box(0.019, 0.004, 0.019, 0.0095, 0.006, 0.0095, BLUE), box(0.019, 0.004, 0.019, -0.0095, 0.006, -0.0095, BLUE)];
+  for (const g of badge) trim.push(g.rotateX(tilt).translate(0, by, 2.2));
+  put('rear', disc(0, 0.9, 0.041), 0x1a1c1e, 0.01, 0.045); put('rear', disc(0, 0.9, 0.028), 0xf2f4f5, 0.014, 0.045); put('rear', bar(0, 0.019, 0.9, 0.919), BLUE, 0.018, 0.045); put('rear', bar(-0.019, 0, 0.881, 0.9), BLUE, 0.018, 0.045);
+  plates(k, 0.4, 0.71, k.endAt(0, 0.71, -1) - 0.014); filler(k, 1.14, 0.44);
+  trim.push(box(0.36, 0.012, 0.012, 0.16, 1.02, k.endAt(0.16, 1.02, -1) - 0.02, GAP));
   return k.done();
 }

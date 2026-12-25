@@ -61,6 +61,8 @@ const COURT = strip([-210.87, 4.7], [-167.34, 41.5], true);
 /** Car park by the sports field, metres from the drive's middle. */
 const FIELD = strip([-192.12, -77.63], [-151.05, -41.09], false);
 const BLUE_DOORS = [10.9, 32.8, 54.7, 76.6, 98.5, 120.5];
+/** Doors of offices on the ground floor by entrance 1 of 2 к1, from a photo: metres along the wall, colour. */
+export const SIDE_DOORS = [{ s: 4.38, color: 0x8b9092 }, { s: 23.36, color: 0x4b2d25 }];
 /** Yard side of the short wing of 2 к1, metres from the wall: lawn up to the kerb of the drive at 9.4. */
 const BLUE_WING = strip([-30.9, 151.91], [20.31, 93], true);
 const WING_DOORS = [13, 39, 65.1];
@@ -82,7 +84,7 @@ const NORTH_WALK: P2[] = [HOUSE.at(-6, 11.5), HOUSE.at(-9, 11.5), LANE.at(40, 10
 /** Drive between 2 к2 and 2 к1 out to Зональная, metres from its middle towards 2 к2, and the pavements on both sides of it. */
 const PASS = strip([9.91, 85.61], [49.41, 86.44], true);
 const PASS_WALKS: P2[][] = [
-  [HOUSE.at(128, 8.4), HOUSE.at(128, 11.5), [13.1, 80.5], [13.4, 82.2], [14.6, 83], [44.6, 83.2], [43.9, 80.9], [17, 80.5], [15.9, 79.6]],
+  [HOUSE.at(128, 8.4), HOUSE.at(128, 11.5), [12.7, 80.5], [12.8, 82.7], [14.6, 83.2], [44.6, 83.2], [43.9, 80.9], [17, 80.5], [15.9, 79.6]],
   [BLUE_WING.at(5, 9.2), BLUE_WING.at(73.5, 9.25), [12.6, 88.8], [49, 89.5], [47.7, 91.8], [16.3, 91.1], BLUE_WING.at(73.5, 6.6), BLUE_WING.at(5, 6.6)],
 ];
 const LANE_WALK: P2[] = [LANE.at(55, 9.9), LANE.at(127, 9.9), LANE.at(170, 6.9), LANE.at(170, 8.9), LANE.at(127, 12), LANE.at(55, 12)];
@@ -122,13 +124,13 @@ export const YARD = {
   lawns: MAGNIT_GROUND.lawns,
   /** Asphalt pavement along the kerb and the paths to the entrances, behind a kerb. */
   walks: [HOUSE.quad(55.6, 57.6, BAY, FENCE + 0.6), ...GARDEN_GROUND.walks, NORTH_WALK, LANE_WALK, ...PASS_WALKS, HOUSE.quad(-6.2, 129, 8.4, KERB + 0.1), ...ENTRANCES.map((e) => HOUSE.quad(e.s - 3.1, e.s + 3.1, 1, KERB)),
-    BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.6, s + 4.3, 1, 6.2)), ...WING_DOORS.map((s) => BLUE_WING.quad(s - 2.6, s + 4.3, 1, 8.7)), BLUE_BACK.quad(0, 134, 0.6, 2.2), CORNER.quad(-1.4, 7.9, 0.3, 5), ...FORECOURTS.walks, ...MAGNIT_GROUND.walks, ...SCHOOL_GROUND.walks],
+    BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.6, s + 4.3, 1, 6.2)), ...WING_DOORS.map((s) => BLUE_WING.quad(s - 2.6, s + 4.3, 1, 8.7)), ...SIDE_DOORS.map((d) => BLUE_YARD.quad(d.s - 0.9, d.s + 0.9, 1, 4)), BLUE_BACK.quad(0, 134, 0.6, 2.2), CORNER.quad(-1.4, 7.9, 0.3, 5), ...FORECOURTS.walks, ...MAGNIT_GROUND.walks, ...SCHOOL_GROUND.walks],
   /** No kerbs here: paths and drives go through on the level. */
   flush: [HOUSE.quad(55.7, 57.5, BAY, FENCE + 1), ...GARDEN_GROUND.flush, ...MAGNIT_GROUND.flush],
   /** Kept free of random trees; the lawn and the islands are planted by hand. */
   noTrees: [PASS.quad(2, 36, -9, 12), ...GARDEN_GROUND.noTrees, BLUE_WING.quad(0, 78, 0, 9.4), CORNER.quad(-4, 9, 0, 6), LANE.quad(3, 172, 0.3, 14.4), HOUSE.quad(-14, 136, 0, FENCE + 0.8), SOUTH.quad(6, 66, 0, 10), SAND, BLUE_YARD.quad(-5, 125, 0, 18.6), BLUE_BACK.quad(-2, 160, 0, 15.4), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, ...FORECOURTS.walks, ...MAGNIT_GROUND.asphalt, ...MAGNIT_GROUND.walks, ...MAGNIT_GROUND.noTrees, ...SCHOOL_GROUND.noTrees],
   /** Porches, their paths and benches: no bushes here. */
-  porch: (x: number, z: number) => CORNER.has(x, z, -4, 9, -1, 7) || ENTRANCES.some((e) => HOUSE.has(x, z, e.s - 6, e.s + 4.5, -1, 11)) || BLUE_DOORS.some((s) => BLUE_YARD.has(x, z, s - 8.5, s + 8.5, -1, 7)) || WING_DOORS.some((s) => BLUE_WING.has(x, z, s - 8.5, s + 5.5, -1, 10)),
+  porch: (x: number, z: number) => BLUE_YARD.has(x, z, -2, 3, -1, 7) || SIDE_DOORS.some((d) => BLUE_YARD.has(x, z, d.s - 2, d.s + 2, -1, 7)) || CORNER.has(x, z, -4, 9, -1, 7) || ENTRANCES.some((e) => HOUSE.has(x, z, e.s - 6, e.s + 4.5, -1, 11)) || BLUE_DOORS.some((s) => BLUE_YARD.has(x, z, s - 8.5, s + 8.5, -1, 7)) || WING_DOORS.some((s) => BLUE_WING.has(x, z, s - 8.5, s + 5.5, -1, 10)),
   /** Places where cars and lamps are set by hand. */
   own: (x: number, z: number) => PASS.has(x, z, 1, 40, -6, 6.5) || HOUSE.has(x, z, -13, 136, 3, 25) || SOUTH.has(x, z, 6, 66, 1, 10) || WING_DOORS.some((s) => BLUE_WING.has(x, z, s - 5.5, s + 7, 0, 12)) || nearOwn(x, z) || [...FORECOURTS.asphalt, ...FORECOURTS.walks, ...MAGNIT_GROUND.asphalt, ...MAGNIT_GROUND.walks].some((p) => inside(x, z, p)),
 };
@@ -177,11 +179,11 @@ export function yardTrees() {
   }));
   for (const [s, o, kind] of [[-7, 6, 3], [54.2, 20.8, 0], [85.9, 21, 2]]) { const p = HOUSE.at(s, o); out.push([p[0], p[1], kind, 0.95]); }
   for (const [s, o, kind, k] of [[95, 13.2, 3, 0.9], [102, 13, 2, 0.95], [110, 13.3, 3, 0.8], [119, 13, 0, 0.9], [130, 13, 2, 1], [142, 12.6, 0, 0.85], [153, 12.4, 3, 0.9], [90, 13.3, 2, 0.8], [27, 14.2, 2, 0.85], [13, 17.5, 0, 1.05]]) { const p = LANE.at(s, o); out.push([p[0], p[1], kind, k]); }
-  // along the pavements between 2 к2 and 2 к1: broad trees and a pine on the lawn of 2 к2, birches by the wing
-  for (const [s, o, kind, k] of [[9.5, 8.6, 2, 0.85], [14.6, 11, 4, 0.8], [18.8, 7.6, 3, 0.95], [25, 8.2, 2, 1], [31, 7.4, 3, 0.8]]) { const p = PASS.at(s, o); out.push([p[0], p[1], kind, k]); }
+  // along the pavements between 2 к2 and 2 к1: broad trees and pines on the lawn of 2 к2, birches by the wing
+  for (const [s, o, kind, k] of [[9.5, 8.6, 2, 0.85], [7.6, 12.4, 6, 0.95], [14.2, 11.2, 6, 1.05], [22, 12.6, 6, 0.9], [18.8, 7.6, 3, 0.95], [25, 8.2, 2, 1], [31, 7.4, 3, 0.8]]) { const p = PASS.at(s, o); out.push([p[0], p[1], kind, k]); }
   for (const [s, o, k] of [[56.2, 5.2, 0.95], [73.5, 4.4, 1.05]]) { const p = BLUE_WING.at(s, o); out.push([p[0], p[1], 0, k]); }
   out.push(...GARDEN_GROUND.trees, ...MAGNIT_GROUND.trees);
-  BLUE_DOORS.forEach((m, i) => [-8.8, 9.6].forEach((o, j) => { const p = BLUE_YARD.at(m + o, 2.9); if ((i + j) % 4 < 3) out.push([p[0], p[1], (i + j) % 2 ? 2 : 0, 0.7]); }));
+  BLUE_DOORS.forEach((m, i) => [-8.8, 9.6].forEach((o, j) => { const s = m + o, p = BLUE_YARD.at(s, 2.9); if ((i + j) % 4 < 3 && !SIDE_DOORS.some((d) => Math.abs(d.s - s) < 2.5)) out.push([p[0], p[1], (i + j) % 2 ? 2 : 0, 0.7]); }));
   return out;
 }
 

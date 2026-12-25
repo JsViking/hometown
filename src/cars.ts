@@ -8,7 +8,7 @@ import { ARCH, roofOf, section, smooth, type Shape, type Station } from './carbo
 import type { View } from './view';
 import type { Surface } from './surface';
 import { XTRAIL, xtrailGeo } from './xtrail';
-import { JAZZ, PASSAT, SORENTO, jazzGeo, passatGeo, sorentoGeo } from './models';
+import { E34, JAZZ, PASSAT, SORENTO, e34Geo, jazzGeo, passatGeo, sorentoGeo } from './models';
 
 const SEDAN: Shape = {
   name: 'седан', half: 2.25, hw: 0.88, wheel: 0.32, axles: [-1.32, 1.38], glassFrom: -0.95, glassTo: 0.42, pillars: [-0.25],
@@ -27,9 +27,9 @@ const VAN: Shape = {
   stations: [[-2.75, 0.45, 0.95, 1.2, 2.3, 0.84], [-2.7, 0.35, 1.0, 1.22, 2.42, 0.88], [0.75, 0.32, 1.0, 1.22, 2.42, 0.88], [1.55, 0.32, 1.0, 1.16, 2.2, 0.82], [2.15, 0.34, 0.99, 1.08, 1.14, 0.86], [2.62, 0.4, 0.94, 0.9, 0.95, 0.78], [2.75, 0.52, 0.84, 0.74, 0.76, 0.68]],
 };
 /** The last type is the player's own car and is never parked around the district. */
-const SHAPES = [SEDAN, HATCH, SUV, VAN, SORENTO, JAZZ, PASSAT, XTRAIL];
+const SHAPES = [SEDAN, HATCH, SUV, VAN, SORENTO, JAZZ, PASSAT, E34, XTRAIL];
 /** Detailed close-up models; the far version is swept from the same cross-sections. */
-const DETAILED = new Map([[SORENTO, sorentoGeo], [JAZZ, jazzGeo], [PASSAT, passatGeo]]);
+const DETAILED = new Map([[SORENTO, sorentoGeo], [JAZZ, jazzGeo], [PASSAT, passatGeo], [E34, e34Geo]]);
 
 function carGeo(sh: Shape, fine: boolean) {
   const src = [...sh.stations].sort((a, b) => a[0] - b[0]).map((q) => [...q] as Station);
@@ -134,10 +134,11 @@ const PARKED = 0.55;
 /** Factory colours of the real models; the rest take any of COLORS. */
 const LIVERY: Record<number, number[]> = {
   4: [0xf0f0ee, 0xf0f0ee, 0xa9adb1, 0x15161a, 0x1c2c44, 0x8f8676], 5: [0xb3241c, 0xb3241c, 0xe9e8e2, 0x2f5f8f, 0xa9adb1], 6: [0x1b2f5c, 0xa9adb1, 0x5a1420, 0x1f3a33, 0x15161a, 0xe6e7e8],
+  7: [0x173a20], // Oxford Green metallic
 };
 const CIRCLES = [-0.68, 0, 0.68];
 /** Engine power over mass by car type, W/kg, and engine revs per m/s in each gear. */
-const POWER = [44, 42, 48, 30, 52, 46, 46, 54], RPM = [540, 310, 205, 148, 112];
+const POWER = [44, 42, 48, 30, 52, 46, 46, 60, 54], RPM = [540, 310, 205, 148, 112];
 
 export class Cars {
   list: Car[] = [];
@@ -157,9 +158,9 @@ export class Cars {
     });
     // nor inside a fence
     this.list = this.list.filter((c, i) => !i || ![-1.6, 0, 1.6].some((k) => col.resolve(c.x + Math.sin(c.yaw) * k, c.z + Math.cos(c.yaw) * k, 0.8).hit));
-    // the three real models from the yard always wait next to the start
+    // the four real models from the yard always wait next to the start
     const [own1, ...rest] = this.list, model = (sh: Shape, c?: Car) => { if (c) { c.shape = sh; c.type = SHAPES.indexOf(sh); } };
-    rest.filter((c) => c.shape !== VAN).sort((a, b) => Math.hypot(a.x - own1.x, a.z - own1.z) - Math.hypot(b.x - own1.x, b.z - own1.z)).slice(0, 3).forEach((c, i) => model([JAZZ, PASSAT, SORENTO][i], c));
+    rest.filter((c) => c.shape !== VAN).sort((a, b) => Math.hypot(a.x - own1.x, a.z - own1.z) - Math.hypot(b.x - own1.x, b.z - own1.z)).slice(0, 4).forEach((c, i) => model([JAZZ, PASSAT, SORENTO, E34][i], c));
     const paintMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.42, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide });
     // black paint: lacquer only, with weak reflections, because the sky map has no dark ground and would turn the sides grey
     const blackMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.6, metalness: 0, specularIntensity: 0, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide });

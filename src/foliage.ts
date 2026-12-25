@@ -84,6 +84,25 @@ function spruce() {
   return { wood: limb(new THREE.Vector3(0, -0.1, 0), new THREE.Vector3(0, 8.5, 0), 0.17, 0.04), near: crown(blobs, 420, 1.25, r), far: crown(blobs, 110, 2, r), tiny: crown([[0, 3, 0, 1.5, 2.6], [0, 6.6, 0, 0.7, 2.2]], 16, 3, r) };
 }
 
+/** A forest pine: a tall bare trunk with a loose flat crown of a few boughs at the top. */
+function pine() {
+  const r = rng(17), v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), limbs = [limb(v(0, -0.1, 0), v(0.12, 7, 0.05), 0.2, 0.14), limb(v(0.12, 7, 0.05), v(-0.05, 12.6, 0.1), 0.14, 0.05)];
+  const blobs: [number, number, number, number, number][] = [[-0.05, 12.9, 0.1, 1.2, 0.8]];
+  for (let i = 0; i < 10; i++) {
+    const a = i * 2.4, y = 7.2 + i * 0.55, len = 2.5 * (1 - i / 16) * (0.75 + r() * 0.4), e = v(Math.cos(a) * len, y + 0.7, Math.sin(a) * len);
+    limbs.push(limb(v(0.05, y, 0.06), e, 0.055, 0.02));
+    blobs.push([e.x, e.y + 0.15, e.z, 0.95 + r() * 0.4, 0.5 + r() * 0.2]);
+  }
+  return { wood: merge(limbs), near: crown(blobs, 420, 1.05, r), far: crown(blobs, 110, 1.8, r), tiny: crown([[0, 10.6, 0, 2.4, 2.4]], 16, 3, r) };
+}
+
+/** Pine bark is grey-brown below and orange above. */
+function pineMaterial() {
+  const { texture, positionWorld, vec2, vec3, mix, smoothstep } = T, m = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 }), p = positionWorld;
+  const n = texture(noiseTexture(), vec2(p.x.add(p.z).mul(0.9), p.y.mul(0.35))).g;
+  m.colorNode = mix(mix(vec3(0.07, 0.05, 0.038), vec3(0.2, 0.13, 0.09), n), mix(vec3(0.27, 0.11, 0.045), vec3(0.5, 0.24, 0.11), n), smoothstep(1.5, 5, p.y));
+  return m;
+}
 function woodMaterial(birch: boolean) {
   const { texture, positionWorld, vec2, vec3, mix, smoothstep } = T;
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 });
@@ -119,7 +138,7 @@ export const SUN_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathU
 interface Plant { s: number; m: THREE.Matrix4; x: number; z: number; h: number; d: number }
 interface Meshes { wood: THREE.InstancedMesh; near: THREE.InstancedMesh; far: THREE.InstancedMesh; tiny: THREE.InstancedMesh; woodShadow: THREE.InstancedMesh; leafShadow: THREE.InstancedMesh }
 /** Plant heights by species, for deciding what is in the picture. */
-const HEIGHT = [12, 15, 11, 14, 9, 1.6];
+const HEIGHT = [12, 15, 11, 14, 9, 1.6, 13.8];
 /** Where the tip of a one-metre shadow falls. */
 const CAST = { x: -SUN_DIR.x / SUN_DIR.y, z: -SUN_DIR.z / SUN_DIR.y };
 
@@ -139,6 +158,7 @@ export class Foliage {
       { ...broad(41, 14, 5.2, 760, 1.4, 0), woodMat: bark, leafMat: green },
       { ...spruce(), woodMat: bark, leafMat: needles },
       { wood: limb(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.8, 0), 0.05, 0.02), near: crown([[0, 0.85, 0, 0.85, 0.75], [0.6, 0.7, 0.3, 0.6, 0.6], [-0.5, 0.65, -0.3, 0.65, 0.6]], 90, 0.75, rng(3)), far: crown([[0, 0.8, 0, 1.1, 0.75]], 20, 1.25, rng(4)), tiny: crown([[0, 0.8, 0, 1, 0.7]], 4, 2, rng(6)), woodMat: bark, leafMat: bushLeaf },
+      { ...pine(), woodMat: pineMaterial(), leafMat: leafMaterial(spruceT, 0x3f5f38, 0x6b8548, 0.6) },
     ];
     this.lists = this.species.map(() => []);
     this.scatter(ground, col);
@@ -180,10 +200,10 @@ export class Foliage {
     const r = rng(99), woods = town.areas.filter((a) => a.kind === 'wood');
     const add = (s: number, x: number, z: number, k: number) => {
       this.lists[s].push({ s, x, z, h: HEIGHT[s] * k, d: 0, m: place(x, 0, z, r() * 6.3, k * (0.9 + r() * 0.2), k, k * (0.9 + r() * 0.2)) });
-      if (s < 5 && inPlay(x, z, 60)) col.disc(x, z, 0.24 * k);
+      if (s !== 5 && inPlay(x, z, 60)) col.disc(x, z, 0.24 * k);
     };
     const pick = () => { const t = r(); return t < 0.2 ? 0 : t < 0.38 ? 1 : t < 0.68 ? 2 : t < 0.94 ? 3 : 4; };
-    for (const [x, z] of town.trees) if (ground.sample(x, z, 0) < 60) add(pick(), x, z, 0.9 + r() * 0.3);
+    for (const [x, z] of town.trees) if (ground.sample(x, z, 0) < 60) { const s = pick(), k = 0.9 + r() * 0.3; if (ground.sample(x, z, 1) < 60) add(s, x, z, k); else { r(); r(); r(); } }
     for (const [x, z, s, k] of yardTrees()) add(s, x, z, k);
     const step = 6.2;
     for (let x = REGION.x + 4; x < REGION.x + N - 4; x += step) for (let z = REGION.z + 4; z < REGION.z + N - 4; z += step) {
@@ -195,7 +215,8 @@ export class Foliage {
       const byRails = inPlay(X, Z) && Math.min(...town.rails.map((l) => lineDist(X, Z, l))) < 17;
       const p = byRails ? 0.75 : park ? 0.62 : industrial ? 0.06 : belt ? 0.55 : inPlay(X, Z) ? 0.4 : 0.22;
       if (r() > p || busy(all, X, Z)) continue;
-      add(pick(), X, Z, 0.75 + r() * 0.5);
+      const s = pick(), k = 0.75 + r() * 0.5;
+      if (ground.sample(X, Z, 1) < 60) add(s, X, Z, k); else { r(); r(); r(); } // the same draws either way, so the other trees stay where they are
     }
     // bushes under the windows
     for (const b of town.buildings) {
@@ -227,7 +248,7 @@ export class Foliage {
         // a tree outside the picture can still throw its shadow into it
         if (p.d < nearRadius + 75 && view.sees(p.x + CAST.x * p.h * 0.5, p.h * 0.4, p.z + CAST.z * p.h * 0.5, p.h * 0.95)) {
           m.leafShadow.setMatrixAt(ls++, p.m);
-          if (p.s < 5) m.woodShadow.setMatrixAt(ws++, p.m);
+          if (p.s !== 5) m.woodShadow.setMatrixAt(ws++, p.m);
         }
       }
       shown.sort((a, b) => a.d - b.d);
