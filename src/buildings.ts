@@ -3,18 +3,21 @@ import * as THREE from 'three/webgpu';
 import { town, inPlay, centroid, rng, type Building, type P2 } from './map';
 import { T, noiseTexture, box, cyl, merge, paint, place, painted, instanced, sign } from './util';
 import type { Collision } from './collision';
+import { RECESS } from './places';
 import { yardBench, slatBench, SIDE_DOORS } from './yard';
 
 /** How one bay (a vertical strip of wall) looks. */
 const PLAIN = 0, TILED = 1, STAIR = 2, SMOOTH = 3;
 /** 2 к1, from photos: white tiles with blue insets round a window, round the stairwell, and none at all. */
 const BLUE_WINDOW = 4, BLUE_STAIR = 5, WHITE_TILES = 6;
+/** House 6, from a photo: panels with upright ribs between smooth bands. */
+const RIBBED = 7;
 
 interface Style {
   fh: number; bay: number; plinth: number; top: number;
   base: number; accent: number; plinthColor: number;
   win: [number, number]; loggia: number; seams: number;
-  /** Letters repeat along the facade: W window, A window in an accent panel, L loggia, S stairwell, _ blank. */
+  /** Letters repeat along the facade: W window, D wide window, N narrow one, A window in an accent panel, L loggia, O open recess, S stairwell, _ blank. */
   street: string; yard: string; end: string;
   /** Walls up to this length take the `end` letters. */
   endMax: number;
@@ -27,6 +30,7 @@ const STYLES: Record<string, Style> = {
   white: S({ endMax: 20, yard: 'WWWSWWW', street: 'LWWLWWL', accent: 0xcb7a22, base: 0xcfc8b7, plinth: 1.2, plinthColor: 0x57585c }),
   blue: S({ endMax: 20, base: 0xdadbd7, accent: 0x6c95a9, loggia: 0xc9c6bb, street: 'ALLALLA', yard: 'AAASAAA', end: '____', win: [1.45, 1.45], plinth: 1.1, plinthColor: 0x2a2c30 }),
   slab: S({ endMax: 20, base: 0xd3d5d3, loggia: 0xe6e5e0, bay: 3.06, street: 'LLLLLLLLLLLL', yard: 'WWWWWLLWWWWW', end: '_W__W', win: [1.9, 1.5], plinth: 1.2, plinthColor: 0x25272a, top: 1.4 }),
+  ribbed: S({ endMax: 20, base: 0xc2c7ca, loggia: 0xd2d5d5, bay: 3.06, street: 'LLLLLLLLLLLL', yard: 'DNDNDOODNDND', end: '_W__W', win: [1.9, 1.5], plinth: 1.2, plinthColor: 0x25272a, top: 1.4 }),
   tower: S({ endMax: 20, base: 0xc9ccca, accent: 0xa8adae, loggia: 0xb8b2a6, street: 'LWWL', yard: 'LWWL', end: 'W_LW', top: 1.6 }),
   brickYellow: S({ base: 0xe2d2a4, accent: 0xe0c48e, plinthColor: 0x7e2f27, fh: 3.2, bay: 3, seams: 0, win: [1.3, 1.75], plinth: 0.8, top: 0.5, end: 'W' }),
   school: S({ base: 0xe4e6e6, accent: 0x9dbccb, fh: 3.4, bay: 3.6, win: [2.7, 1.9], street: 'WAAW', yard: 'WAAW', end: 'WA', plinth: 0.6 }),
@@ -45,7 +49,8 @@ const STYLES: Record<string, Style> = {
   veranda: S({ base: 0xb98a4a, fh: 2.5, bay: 3, seams: 0, plinth: 0.3, top: 0.1, street: '_', yard: '_', end: '_' }),
 };
 
-export const heightOf = (b: Building) => { const s = STYLES[b.style]; return s.plinth + b.levels * s.fh + s.top; };
+const styleOf = (b: Building) => STYLES[b.num === '6' && b.style === 'slab' ? 'ribbed' : b.style];
+export const heightOf = (b: Building) => { const s = styleOf(b); return s.plinth + b.levels * s.fh + s.top; };
 
 function wallMaterial() {
   const { attribute, texture, mix, smoothstep, fract, abs, step, vec2, vec3, float, min, positionWorld } = T;
@@ -81,9 +86,12 @@ function wallMaterial() {
   const aroundWin = inside(side, 0.07, reach).mul(inside(v, 0.72, 2.2)).max(inside(v, 2.48, 2.72));
   const strips = inside(l, 0.05, 0.27).max(inside(l, 1.75, 1.95)).max(inside(l, 2.15, 3)).max(inside(l, 3.35, 4.05));
   const inset = is(BLUE_WINDOW).mul(aroundWin).add(is(BLUE_STAIR).mul(strips)).mul(inCell);
-  const isBlue = step(3.5, kind);
+  const isBlue = step(3.5, kind).mul(step(kind, 6.5));
   c = mix(c, mix(base, accent, inset).mul(n.r.mul(0.14).add(0.9)).mul(grout), isBlue);
   c = c.mul(mix(float(1), seam.mul(0.38).add(0.62), grid.z.mul(is(STAIR).oneMinus())));
+  // upright ribs, averaged out far away
+  const pitch = u.div(0.19), groove = mix(float(0.3), smoothstep(0.24, 0.36, abs(fract(pitch).sub(0.5))), smoothstep(0.5, 0.15, fwidth(pitch)));
+  c = c.mul(groove.mul(0.34).mul(inside(cell, 0.1, 0.9)).mul(is(RIBBED)).oneMinus());
   c = c.mul(streak.b.mul(0.2).add(0.88));
   // painted windows for buildings in the distance
   const wx = smoothstep(0.24, 0.22, abs(s.sub(0.5))), wy = smoothstep(0.27, 0.25, abs(cell.sub(0.55)));
@@ -258,7 +266,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
   const C = new THREE.Color(), ribs: THREE.BufferGeometry[] = [];
 
   for (const b of town.buildings) {
-    const st = STYLES[b.style], [cx, cz] = centroid(b.outer), near = inPlay(cx, cz, 40), H = heightOf(b), rand = rng(b.id);
+    const st = styleOf(b), [cx, cz] = centroid(b.outer), near = inPlay(cx, cz, 40), H = heightOf(b), rand = rng(b.id);
     const out = near ? attrs : farAttrs;
     let baseHex = st.base;
     if (b.style === 'cottage') baseHex = [0xc9b797, 0xb06a4a, 0xd9d3c2, 0x8a6b4f, 0xa9b3a0, 0xe0c890][(rand() * 6) | 0];
@@ -269,7 +277,12 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
 
     const rings = [simplify(b.outer), ...b.holes.map(simplify)];
     const own = b.style === 'campus' || b.style === 'garden'; // their walls are made by hand in school.ts and garden.ts
-    if (!own && inPlay(cx, cz, 120)) rings.forEach((r) => col.ring(r, H));
+    if (!own && inPlay(cx, cz, 120)) rings.forEach((r) => col.ring(st !== STYLES.ribbed ? r : r.flatMap((p, i): P2[] => {
+      // the entrance of house 6 lies in a recess
+      const q = r[(i + 1) % r.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / l, uz = (q[1] - p[1]) / l;
+      if (l < 30 || ux < 0) return [p];
+      return [p, ...([[5, 0], [5, RECESS], [7, RECESS], [7, 0]] as const).map(([k, d]): P2 => [p[0] + (ux * l * k) / 12 - uz * d, p[1] + (uz * l * k) / 12 + ux * d])];
+    }), H));
     let labelled = 0;
     if (!own) rings.forEach((ring, ri) => ring.forEach((p, i) => {
       const q = ring[(i + 1) % ring.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -291,14 +304,14 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
         const w = (L * wide(k)) / units, from = (L * done) / units;
         done += wide(k);
         const ch = L < 1.6 ? '_' : pat[k % pat.length];
-        const kind = blue ? (ch === 'A' ? BLUE_WINDOW : ch === 'S' ? BLUE_STAIR : WHITE_TILES) : ch === 'A' ? TILED : ch === 'S' ? STAIR : st.seams ? PLAIN : SMOOTH;
-        const x0 = p[0] + dx * from, z0 = p[1] + dz * from, x1 = x0 + dx * w, z1 = z0 + dz * w;
+        const kind = blue ? (ch === 'A' ? BLUE_WINDOW : ch === 'S' ? BLUE_STAIR : WHITE_TILES) : ch === 'O' ? SMOOTH : st === STYLES.ribbed ? RIBBED : ch === 'A' ? TILED : ch === 'S' ? STAIR : st.seams ? PLAIN : SMOOTH;
+        const open = ch === 'O', deep = open ? RECESS : 0, x0 = p[0] + dx * from - nx * deep, z0 = p[1] + dz * from - nz * deep, x1 = x0 + dx * w, z1 = z0 + dz * w;
         for (const [X, Y, Z, U] of [[x0, 0, z0, 0], [x0, H, z0, 0], [x1, H, z1, w], [x0, 0, z0, 0], [x1, H, z1, w], [x1, 0, z1, w]]) {
           out.position.push(X, Y, Z); out.normal.push(nx, 0, nz); out.face.push(U, Y, w, kind);
-          out.grid.push(st.fh, st.plinth, st.seams, !near && ch !== '_' && !(blue && ch === 'S') ? 1 : b.num === '2 к2' && yard && long ? -1 : 0);
-          out.base.push(...base); out.accent.push(...accent); out.plinthC.push(...plinthC);
+          out.grid.push(st.fh, open ? 0 : st.plinth, open ? 0 : st.seams, !near && ch !== '_' && !(blue && ch === 'S') ? 1 : b.num === '2 к2' && yard && long ? -1 : 0);
+          out.base.push(...(open ? [0.76, 0.78, 0.79] : base)); out.accent.push(...accent); out.plinthC.push(...plinthC);
         }
-        if (!near || ch === '_') continue;
+        if (!near || ch === '_' || open) continue;
         const mx = x0 + (dx * w) / 2, mz = z0 + (dz * w) / 2;
         const office = b.num === '2 к1' && yard && L > 100 ? SIDE_DOORS.find((d) => Math.abs(d.s - from - w / 2) < 0.5) : undefined;
         if (office) {
@@ -326,7 +339,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
           if (white && f === 0 && yard && pat[(k + n - 1) % pat.length] === 'S') continue; // the entrance is here
           if (office && f === 0) continue;
           if (blue && f === 0 && k > 0 && pat[(k - 1) % pat.length] === 'S') continue; // the lobby stands here
-          const ww = Math.min(st.win[0], w - 0.7);
+          const ww = ch === 'D' ? 2.4 : ch === 'N' ? 1.3 : Math.min(st.win[0], w - 0.7);
           if (ww < 0.5) continue;
           put(wins, `${ww.toFixed(1)}x${st.win[1]}`, place(mx + nx * 0.02, y + st.fh * 0.55, mz + nz * 0.02, yaw));
         }

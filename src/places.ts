@@ -19,6 +19,8 @@ export class Face {
 }
 
 const TOWER_NE = new Face([-214.89, 19.37], [-186.94, 43.2]), TOWER_SW = new Face([-197.3, 55.3], [-223.76, 32.72]);
+/** Depth of the open recess over the entrance of house 6. */
+export const RECESS = 1.3;
 const BAKERY = new Face([-144.31, 142.72], [-167.75, 122.39]);
 const LODGE = new Face([-125.48, 163.56], [-137.37, 153.02]), LODGE_END = new Face([-117.5, 154.57], [-125.48, 163.56]), LODGE_WEST = new Face([-137.37, 153.02], [-129.38, 144.03]);
 const FOUR_YARD = new Face([-173.23, 60.76], [-124.18, 6.47]), FOUR_STREET = new Face([-114.72, 15.01], [-163.78, 69.31]);
@@ -27,7 +29,7 @@ const EIGHT_YARD = new Face([-179.51, -40.85], [-228.11, 14]), EIGHT_BACK = new 
 /** Ground around the shops, added to the hand-made yards. */
 export const FORECOURTS = {
   asphalt: [FOUR_YARD.quad(-15, 62, 5.2, 8.8)] as P2[][],
-  walks: [BAKERY.quad(-1, 31.5, 0.4, 11.4), LODGE.quad(4.5, 11.5, 0.4, 5), TOWER_NE.quad(15.8, 20.6, 0.4, 7.4),
+  walks: [BAKERY.quad(-1, 31.5, 0.4, 11.4), LODGE.quad(4.5, 11.5, 0.4, 5), TOWER_NE.quad(14.7, 22, 0.4, 7.4),
     ...[FOUR_YARD, EIGHT_YARD].flatMap((f) => [0, 1, 2, 3].map((i) => f.quad((f.L * (i + 0.5)) / 4 - 1.1, (f.L * (i + 0.5)) / 4 + 1.1, 0.4, 5.3)))] as P2[][],
 };
 
@@ -86,12 +88,60 @@ export function buildPlaces(scene: THREE.Scene, col: Collision) {
 
   // ------------------------------------------------ house 6: the tower
   const white = 0xe2e3e1, canopy = 0x8b95a0;
-  for (const [f, s, w] of [[TOWER_NE, TOWER_NE.L / 2, 6.4], [TOWER_SW, 14, 5.2]] as const) {
-    slab(f, w, 0.45, 3.2, s, 3.35, 1.6, canopy);
-    for (const o of [-w / 2 + 0.2, w / 2 - 0.2, ...(w > 6 ? [1.1] : [])]) { slab(f, 0.4, 3.15, 2.4, s + o, 1.57, 1.75, white); wall(f, s + o, 1.75, 0.4, 2.4, 3); }
-    slab(f, w, 3.1, 0.1, s, 1.55, 0.06, white);
-    door(f, s - 0.6, w > 6 ? 0.9 : 0.15, 1.3, 2.2, 0x3a3d40, 0.14);
-    if (w > 6) { slab(f, 2.6, 0.9, 1.2, s - 0.8, 0.45, 0.7, 0x9a9b99); steps(f, s - 0.8, 2.4, 0.75, 1.3, 0x9a9b99, 0xe0b01e); rail(f, s + 0.55, 1.3, 2.7, 0.9, 0, 0x4a4f53); wall(f, s - 0.8, 1.3, 2.6, 2.4, 0.9); }
+  {
+    // front, from a photo: an open recess the height of the house, and before it three walls under a grey canopy
+    const f = TOWER_NE, m = f.L / 2, W = f.L / 6, D = RECESS, FH = 2.8, FOOT = 1.2, TOP = 3.9, LAND = 1.35, METAL = 0x4a5257, STONE = 0x9a9b99, H = FOOT + 14 * FH + 1.4;
+    for (const q of [-1, 1]) slab(f, 0.12, H - 0.05, D, m + q * (W / 2 - 0.06), H / 2, -D / 2, 0xd3d6d6);
+    slab(f, W, 1.5, 0.2, m, H - 0.76, -0.1, 0xc2c7ca);
+    for (let fl = 1; fl < 14; fl++) {
+      const y = FOOT + fl * FH;
+      slab(f, W - 0.2, 0.18, D + 0.08, m, y - 0.02, -D / 2 + 0.04, 0xcfd1d0);
+      for (const [x, w] of [[-1.55, 0.85], [-0.2, 0.85], [1.35, 0.65]]) window(f, m + x, y + 1.55, w, 1.35, -D + 0.03, 0xc9cccc);
+      if (fl === 1) continue; // here the canopy serves as the floor
+      // parapet of weathered ribbed concrete
+      slab(f, W - 0.3, 0.86, 0.07, m, y + 0.55, 0.07, 0x74756f); slab(f, W - 0.22, 0.1, 0.16, m, y + 1.02, 0.08, 0x8f908a); slab(f, W - 0.22, 0.08, 0.14, m, y + 0.12, 0.08, 0xa9aaa5);
+      for (let x = -W / 2 + 0.24; x < W / 2 - 0.2; x += 0.236) slab(f, 0.13, 0.8, 0.06, m + x, y + 0.55, 0.12, 0xa6a7a1);
+      for (const q of [-1, 1]) slab(f, 0.3, 0.5, 0.2, m + q * (W / 2 - 0.02), y + 0.1, 0.1, 0x9b9c96);
+    }
+    // white ledge over the dark plinth
+    for (const [s0, s1] of [[0, m - W / 2], [m + W / 2, f.L]]) slab(f, s1 - s0, 0.3, 0.1, (s0 + s1) / 2, FOOT + 0.02, 0.05, white);
+    // canopy: grey sheets over a white soffit
+    const X = 3.22, out = 3.2;
+    slab(f, 7.1, 0.46, out + 0.25, m, TOP + 0.25, (out + 0.25) / 2, canopy); slab(f, 7.16, 0.04, out + 0.3, m, TOP + 0.49, (out + 0.3) / 2, 0x6d767e); slab(f, 6.9, 0.05, out + D, m, TOP, (out - D) / 2, white);
+    for (const x of [-2.4, -1.2, 0, 1.2, 2.4]) slab(f, 0.012, 0.46, 0.01, m + x, TOP + 0.25, out + 0.255, 0x727c86);
+    for (const x of [-1.9, -0.9, 0.3, 2.3]) slab(f, 0.18, 0.05, 0.18, m + x, TOP - 0.05, 1.4, 0xf2f2ee);
+    for (const [x, o0] of [[-X, 0], [1.3, -D], [X, 0]]) { slab(f, 0.36, TOP, out - o0, m + x, TOP / 2, (out + o0) / 2, white); wall(f, m + x, (out + o0) / 2, 0.36, out - o0, 3); }
+    // landing with the door and a barred window, a stair with yellow treads
+    const x0 = -W / 2 + 0.12, x1 = 1.12, e = -0.95, w = 2.2, edge = 0.3;
+    slab(f, x1 - x0, LAND, D + edge, m + (x0 + x1) / 2, LAND / 2, (edge - D) / 2, 0xd0d2d1); slab(f, x1 - x0, 0.04, D + edge + 0.04, m + (x0 + x1) / 2, LAND, (edge - D) / 2, 0x7d5a4c);
+    slab(f, 1.36, 2.26, 0.06, m - 0.75, LAND + 1.13, -D + 0.04, 0x565e5f); door(f, m - 0.75, LAND + 0.02, 1.22, 2.15, 0x3b4344, -D + 0.08);
+    slab(f, 0.16, 0.36, 0.05, m + 0.07, LAND + 1.35, -D + 0.04, 0xb9bec1); text(f, 'Псковская 6 · кв. 1–112', 1.3, 0.2, '#e6e6e2', '#33373b', m - 0.75, LAND + 2.36, -D + 0.09);
+    window(f, m + 0.72, LAND + 1.5, 0.46, 1.25, -D + 0.03, 0x50585a);
+    for (const y of [-0.42, -0.14, 0.14, 0.42]) for (const t of [-0.75, 0.75]) put(f, box(0.022, 0.42, 0.022, 0, 0, 0, 0xd5d8d8).rotateZ(t).translate(0, LAND + 1.5 + y, 0), m + 0.72, -D + 0.1);
+    const foot = edge + steps(f, m + e, w, LAND, edge, STONE, 0xe0b01e), slope = (o: number) => LAND * Math.min(1, (foot - o) / (foot - edge - 0.32));
+    for (const q of [-1, 1]) {
+      const s = m + e + q * (w / 2 + 0.03), l = Math.hypot(foot - edge, LAND), a = Math.atan2(LAND, foot - edge);
+      for (const h of [0.45, 0.7, 0.95]) put(f, box(0.04, 0.04, l, 0, 0, 0, METAL).rotateX(a).translate(0, LAND / 2 + h, 0), s, (edge + foot) / 2);
+      for (const o of [edge, (edge + foot) / 2, foot]) slab(f, 0.05, 0.95, 0.05, s, slope(o) * (o === edge ? 1 : 0.94) + 0.47, o, METAL);
+      const [a0, a1] = f.at(s, edge), [b0, b1] = f.at(s, foot); col.segment(a0, a1, b0, b1, 2.4);
+      // rail along the free edge of the landing
+      const far = q < 0 ? m + x0 : m + x1, mid = (s + far) / 2, len = Math.abs(far - s);
+      for (const h of [0.35, 0.65, 0.95]) slab(f, len, 0.04, 0.04, mid, LAND + h, edge - 0.05, METAL);
+      for (const p of [s, far]) slab(f, 0.05, 0.95, 0.05, p, LAND + 0.47, edge - 0.05, METAL);
+      const [c0, c1] = f.at(far, edge); col.segment(a0, a1, c0, c1, 2.4);
+    }
+    col.floor(f.at(m + (x0 + x1) / 2, -D), f.at(m + (x0 + x1) / 2, edge), (x1 - x0) / 2, LAND); col.floor(f.at(m + e, edge), f.at(m + e, edge + 0.32), w / 2, LAND); col.floor(f.at(m + e, foot), f.at(m + e, edge + 0.32), w / 2, 0, LAND);
+    { const [a0, a1] = f.at(m + e - w / 2, foot), [b0, b1] = f.at(m + e + w / 2, foot); col.segment(a0, a1, b0, b1, 0.15); }
+    // hatch under the landing, the service door behind the middle wall
+    slab(f, 0.7, 1.1, 0.04, m + 0.72, 0.6, edge + 0.02, 0x39424a); door(f, m + 2.25, 0.05, 1, 2.1, 0x2b3034, -D + 0.08);
+    // air conditioners under some windows
+    for (const [k, fl, d] of [[8, 1, 0.7], [7, 2, -0.8], [3, 0, 0.9], [1, 3, 0.2], [10, 4, 0.5], [2, 6, -0.6], [9, 8, 0.4], [4, 5, 0.6]]) { const s = (f.L * (k + 0.5)) / 12 + d, y = FOOT + fl * FH + 0.42; slab(f, 0.8, 0.55, 0.32, s, y, 0.24, 0xe4e5e2); put(f, cyl(0.2, 0.2, 0.02, 0, 0, 0, 0x55595b, 16).rotateX(Math.PI / 2).translate(-0.12, y, 0), s, 0.41); }
+  }
+  {
+    // back entrance beside the shop
+    const f = TOWER_SW, s = 14, w = 5.2;
+    slab(f, w, 0.45, 3.2, s, 3.35, 1.6, canopy); slab(f, w, 3.1, 0.1, s, 1.55, 0.06, white); door(f, s - 0.6, 0.15, 1.3, 2.2, 0x3a3d40, 0.14);
+    for (const o of [-w / 2 + 0.2, w / 2 - 0.2]) { slab(f, 0.4, 3.15, 2.4, s + o, 1.57, 1.75, white); wall(f, s + o, 1.75, 0.4, 2.4, 3); }
   }
 
   // ------------------------------------------------ 2А: bakery, grocery and the green pavilion

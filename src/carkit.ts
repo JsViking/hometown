@@ -68,7 +68,7 @@ function cut(pos: number[], face: Face, hole: P2[]) {
 
 /** Glyphs five wide and seven high, a base-32 digit for every row from the top. */
 const GLYPHS: Record<string, string> = {
-  '0': 'ehhhhhe', '2': 'eh1248v', '5': 'vgu11he', '7': 'v124444', A: 'ehhvhhh', B: 'uhhuhhu', E: 'vgguggv', I: 'e44444e', K: 'hikokih', L: 'ggggggv', M: 'hrllhhh', N: 'hhpljhh', O: 'ehhhhhe',
+  '0': 'ehhhhhe', '2': 'eh1248v', '5': 'vgu11he', '7': 'v124444', A: 'ehhvhhh', B: 'uhhuhhu', C: 'ehggghe', D: 'uhhhhhu', H: 'hhhvhhh', J: '1111hhe', Z: 'v1248gv', E: 'vgguggv', I: 'e44444e', K: 'hikokih', L: 'ggggggv', M: 'hrllhhh', N: 'hhpljhh', O: 'ehhhhhe',
   P: 'uhhuggg', R: 'uhhukih', S: 'fgge11u', T: 'v444444', X: 'hha4ahh', i: '40c444e', '-': '000v000',
 };
 /** Raised characters facing +z, centred on the origin. */
@@ -108,8 +108,8 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
     return -1;
   }
   /** Where a line along the car first meets the body, coming from the front or the rear. */
-  function endAt(x: number, y: number, dir: number) {
-    let a = dir > 0 ? 0 : -1, b = dir * H;
+  function endAt(x: number, y: number, dir: number, from = dir > 0 ? 0 : -1) {
+    let a = from, b = dir * H;
     if (widthAt(b, y) >= Math.abs(x)) return b;
     for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (widthAt(m, y) >= Math.abs(x)) a = m; else b = m; }
     return a;
@@ -121,8 +121,9 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
     const id = Math.round(y * 400) * 2 + (dir > 0 ? 1 : 0), q = Math.round(y * 400) / 400;
     const known = hoops.get(id);
     if (known) return known;
-    const p: number[][] = [], full = widthAt(dir * (H - 0.55), q) * 0.985;
-    for (let i = 0; i <= 44; i++) { const x = full * Math.sin((i / 44) * Math.PI * 0.5) ** 0.8; p.push([x, endAt(x, q, dir)]); }
+    // measured clear of the wheel arch, where the section is cut away
+    const clear = Math.abs(sh.axles[dir > 0 ? 1 : 0]) + sh.wheel + ARCH + 0.005, p: number[][] = [], full = widthAt(dir * Math.max(H - 0.55, clear), q) * 0.985;
+    for (let i = 0; i <= 44; i++) { const x = full * Math.sin((i / 44) * Math.PI * 0.5) ** 0.8; p.push([x, endAt(x, q, dir, dir * Math.max(H - 0.55, clear))]); }
     for (let z = Math.abs(p[44][1]) - 0.03; z > H - 1.15; z -= 0.03) p.push([Math.max(widthAt(dir * z, q), p[p.length - 1][0] - 0.01), dir * z]);
     let u = 0;
     const out = p.map((c, i) => {
@@ -315,5 +316,5 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
     for (const [f, pos] of rims) trim.push(paint(solid(open(f, pos), 0.6), GAP));
     return { body: merge([solid(open(null, upper), 0.5), ...body.map(plain)]), glass: merge(glass), trim: merge(trim) };
   };
-  return { H, at, widthAt, endAt, decal, body, glass, trim, put, plain, pane, gap, wrap, band, strake, strakeFront, lips, crest, topAt, cabin, done };
+  return { H, at, widthAt, endAt, around, decal, body, glass, trim, put, plain, pane, gap, wrap, band, strake, strakeFront, lips, crest, topAt, cabin, done };
 }

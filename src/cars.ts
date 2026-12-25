@@ -104,9 +104,9 @@ function details(sh: Shape, at: (z: number) => Station) {
   return g;
 }
 
-type Rim = 'plain' | 'split' | 'turbine' | 'star';
+type Rim = 'plain' | 'split' | 'turbine' | 'star' | 'steel';
 /** Rims of the real models. */
-const RIMS: Rim[] = ['plain', 'split', 'turbine', 'star'], RIM_OF = new Map<Shape, Rim>([[XTRAIL, 'split'], [E34, 'turbine'], [PASSAT, 'star'], [SORENTO, 'split']]);
+const RIMS: Rim[] = ['plain', 'split', 'turbine', 'star', 'steel'], RIM_OF = new Map<Shape, Rim>([[XTRAIL, 'split'], [E34, 'turbine'], [PASSAT, 'star'], [SORENTO, 'split'], [JAZZ, 'steel']]);
 /** Unit-radius wheel, axle along x: tyre with grooves, dished rim, brake disc and the spokes of the model. */
 function rimGeo(kind: Rim) {
   const lathe = (p: [number, number][], c: number, seg = 40) => paint(new THREE.LatheGeometry(p.map(([r, x]) => new THREE.Vector2(r, x)), seg).rotateZ(Math.PI / 2), c);
@@ -122,6 +122,13 @@ function rimGeo(kind: Rim) {
     g.push(paint(b.rotateX(a), c));
   };
   for (const s of [-1, 1]) {
+    if (kind === 'steel') { // pressed steel: dished, with a ring of cooling slots and a black cap
+      g.push(lathe([[0, s * 0.2], [0.13, s * 0.2], [0.17, s * 0.15], [0.33, s * 0.15], [0.4, s * 0.21], [0.52, s * 0.2], [0.585, s * 0.13]], SILVER));
+      for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6; g.push(cyl(0.036, 0.036, 0.012, 0, 0, 0, DARK, 10).scale(1, 1, 1.35).rotateZ(Math.PI / 2).translate(s * 0.207, 0.468, 0).rotateX(a)); }
+      for (let i = 0; i < 4; i++) { const a = ((i + 0.5) * Math.PI) / 2; g.push(cyl(0.03, 0.03, 0.04, 0, 0, 0, 0x7f8487, 6).rotateZ(Math.PI / 2).translate(s * 0.165, Math.cos(a) * 0.25, Math.sin(a) * 0.25)); }
+      g.push(cyl(0.11, 0.12, 0.05, 0, 0, 0, 0x2b3034, 16).rotateZ(-s * Math.PI / 2).translate(s * 0.215, 0, 0));
+      continue;
+    }
     g.push(lathe([[0, s * 0.05], [0.45, s * 0.05], [0.45, s * 0.02]], 0x7f8487), box(0.09, 0.2, 0.16, s * 0.06, 0.38, 0, 0x4a4e52).rotateX(1.9)); // disc and caliper
     const n = kind === 'turbine' ? 20 : 5;
     for (let i = 0; i < n; i++) {

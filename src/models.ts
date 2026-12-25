@@ -5,7 +5,7 @@ import type { Shape } from './carbody';
 import { BLACK, CHROME, COVER, GAP, RED, carKit, disc, lettering, mirror, numberPlate, rect, round, type Face, type P2 } from './carkit';
 import { box, cyl, paint } from './util';
 
-const LENS = 0xb7c1c8, AMBER = 0xd98420, PLATE = 0xeceae4, COARSE = 1.7;
+const AMBER = 0xd98420;
 type Kit = ReturnType<typeof carKit>;
 const bar = (x0: number, x1: number, y0: number, y1: number): P2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
@@ -21,7 +21,6 @@ function fittings(k: Kit, s: number, side: Face, mirrorAt: P2, handles: P2[], pa
     if (painted) k.body.push(k.plain(bar)); else k.trim.push(paint(bar, BLACK));
   }
 }
-const plates = (k: Kit, front: number, rear: number, z: number) => k.trim.push(box(0.52, 0.112, 0.014, 0, front, k.H + 0.012, PLATE), box(0.52, 0.112, 0.014, 0, rear, z, PLATE));
 const filler = (k: Kit, w: number, y: number) => k.trim.push(box(w, 0.44, k.H * 2 - 0.5, 0, y, 0, GAP));
 
 // ---------------------------------------------------------------- Kia Sorento II: 4685 x 1885 x 1710 mm, wheelbase 2700
@@ -30,45 +29,84 @@ export const SORENTO: Shape = {
   stations: [
     [-2.3425, 0.42, 0.78, 0.66, 0.7, 0.68], [-2.3, 0.32, 0.87, 0.86, 0.92, 0.78], [-2.2, 0.28, 0.915, 1.08, 1.14, 0.8], [-1.85, 0.26, 0.935, 1.18, 1.59, 0.66],
     [-1.1, 0.24, 0.9425, 1.15, 1.665, 0.68], [-0.3, 0.23, 0.9425, 1.13, 1.68, 0.68], [0.25, 0.23, 0.9425, 1.11, 1.61, 0.66], [1.12, 0.23, 0.9425, 1.09, 1.17, 0.8],
-    [1.6, 0.24, 0.935, 1.06, 1.13, 0.8], [2.05, 0.25, 0.9, 0.97, 1.03, 0.78], [2.21, 0.27, 0.86, 0.85, 0.9, 0.75], [2.3, 0.32, 0.8, 0.68, 0.73, 0.69], [2.3425, 0.42, 0.7, 0.56, 0.6, 0.6]],
+    [1.6, 0.24, 0.935, 1.06, 1.13, 0.8], [2.05, 0.25, 0.905, 0.985, 1.05, 0.78], [2.22, 0.27, 0.87, 0.89, 0.95, 0.75], [2.305, 0.32, 0.825, 0.8, 0.855, 0.71], [2.3425, 0.42, 0.74, 0.665, 0.705, 0.63]],
 };
 export function sorentoGeo() {
-  const k = carKit(SORENTO, { front: 0.36, rear: 0.62, sill: 0.4 }, COARSE), { put, glass, decal, trim, at, H } = k;
+  const k = carKit(SORENTO, { front: 0.42, rear: 0.62, sill: 0.4 }, 1.3), { put, glass, decal, trim, at, H } = k, { on, cover, stick, lay, wipers, rails } = corners(k);
   put('front', round([[-0.75, 1.2], [0.75, 1.2], [0.61, 1.575], [-0.61, 1.575]], 0.05), GAP, 0.004);
   glass.push(decal('front', round([[-0.72, 1.215], [0.72, 1.215], [0.59, 1.56], [-0.59, 1.56]], 0.05), 0.009));
-  glass.push(decal('rear', round([[-0.66, 1.2], [0.66, 1.2], [0.58, 1.54], [-0.58, 1.54]], 0.07), 0.008));
+  put('rear', round([[-0.7, 1.18], [0.7, 1.18], [0.6, 1.555], [-0.6, 1.555]], 0.07), GAP, 0.004);
+  glass.push(decal('rear', round([[-0.67, 1.2], [0.67, 1.2], [0.58, 1.54], [-0.58, 1.54]], 0.07), 0.008));
   const belt = (z: number) => 1.135 - z * 0.035 + (z < -1.2 ? (-1.2 - z) * 0.16 : 0);
   for (const s of [1, -1]) {
     const side: Face = s > 0 ? 'left' : 'right', m = (p: P2[]) => (s > 0 ? p : mirror(p));
     put(side, k.pane(0.98, -1.86, (z) => belt(z) - 0.015, 0.02), GAP, 0.004);
-    glass.push(decal(side, k.pane(0.9, -0.25, belt, 0.04), 0.009), decal(side, k.pane(-0.34, -1.02, belt, 0.04), 0.009), decal(side, k.pane(-1.1, -1.72, belt, 0.04), 0.009));
-    k.gap(side, Array.from({ length: 10 }, (_, i): P2 => { const z = 0.93 - i * 0.29; return [z, belt(z) - 0.022]; }), 0.007, CHROME, 0.008);
+    glass.push(decal(side, k.pane(0.9, -0.25, belt, 0.04), 0.009), decal(side, k.pane(-0.34, -1.02, belt, 0.04), 0.009), decal(side, k.pane(-1.1, -1.8, belt, 0.04), 0.009));
+    k.gap(side, Array.from({ length: 10 }, (_, i): P2 => { const z = 0.93 - i * 0.29; return [z, belt(z) - 0.022]; }), 0.006, CHROME, 0.008);
     k.gap(side, [[0.95, 1.07], [0.99, 0.9], [0.97, 0.42]]); k.gap(side, [[-0.295, 1.13], [-0.31, 0.42]]); k.gap(side, [[-1.06, 1.15], [-1.08, 0.95], [-0.88, 0.66], [-0.82, 0.42]]);
-    put(side, bar(-0.78, 0.92, 0.47, 0.5), CHROME, 0.007);
-    fittings(k, s, side, [0.78, 1.2], [[-0.14, 0.98], [-0.9, 1.0]], true);
-    const rail = [-1.85, -1.7, -1.1, -0.4, 0.15, 0.3].map((z, i) => new THREE.Vector3(s * 0.62, at(z)[4] + (i % 5 ? 0.05 : -0.01), z));
-    trim.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rail), 20, 0.022, 6), CHROME));
-    // swept-back headlamp with two lenses and an amber corner
-    put('front', m(round([[0.5, 0.8], [0.74, 0.79], [0.85, 0.86], [0.862, 0.975], [0.74, 0.985], [0.53, 0.9]], 0.03)), 0x24282c, 0.005, 0.045);
-    put('front', m(disc(0.6, 0.845, 0.043)), LENS, 0.01, 0.045); put('front', m(disc(0.71, 0.875, 0.055)), LENS, 0.01, 0.045); put('front', m(disc(0.71, 0.875, 0.034)), 0xf2f6f8, 0.013, 0.045);
-    put('front', m(round([[0.785, 0.86], [0.838, 0.88], [0.845, 0.95], [0.79, 0.95]], 0.01)), AMBER, 0.009, 0.045);
-    put('front', m(round([[0.5, 0.42], [0.72, 0.42], [0.74, 0.56], [0.56, 0.54]], 0.03)), BLACK, 0.006); put('front', m(disc(0.65, 0.485, 0.042)), 0xe8ecee, 0.011, 0.045);
-    // tail lamps lie across, wrapping round the corner
-    put('rear', m(round([[0.52, 0.87], [0.86, 0.86], [0.85, 1.05], [0.79, 1.09], [0.56, 1.05]], 0.03)), RED, 0.006, 0.045);
-    put('rear', m(round([[0.58, 0.93], [0.76, 0.93], [0.76, 0.975], [0.59, 0.975]], 0.015)), 0xf0d8d4, 0.01, 0.045);
-    put(side, round([[-2.29, 0.87], [-2.06, 0.93], [-2.0, 1.05], [-2.2, 1.07]], 0.02), RED, 0.006, 0.045);
-    put('rear', m(rect(0.62, 0.53, 0.2, 0.045)), RED, 0.008);
+    // black sills run into the black arches; a crease rises along the doors above them
+    lay([k.strake(s, 0.95, -0.83, 0.4, 0.5, 0.016)], BLACK); for (const z of [-0.31]) k.gap(side, [[z, 0.4], [z, 0.5]], 0.004, GAP, 0.018);
+    lay([k.strake(s, 0.965, -0.86, 0.26, 0.39, 0.02)], BLACK); lay([k.strake(s, 0.93, -0.84, 0.575, 0.6, 0.006)]);
+    fittings(k, s, side, [0.78, 1.2], [], true);
+    trim.push(box(0.13, 0.018, 0.012, s * (k.widthAt(0.78, 1.14) + 0.13), 1.205, 0.828, 0xf0d8d4));
+    for (const [z, y] of [[-0.14, 0.98], [-0.9, 1.0]]) {
+      put(side, round(rect(z, y, 0.2, 0.06), 0.025), GAP, 0.005);
+      trim.push(paint(new THREE.CapsuleGeometry(0.015, 0.16, 3, 8).rotateX(Math.PI / 2).translate(s * (k.widthAt(z, y) + 0.024), y, z), CHROME));
+    }
+    if (s > 0) { const flap = disc(-1.69, 0.93, 0.08); k.gap(side, [...flap, flap[0]], 0.003); }
+    // headlamp swept back onto the wing: dark bowl, two lenses, long amber corner, clear cover
+    const lamp: P2[] = round([[0.485, 0.755], [0.74, 0.765], [0.94, 0.835], [1.17, 0.95], [1.04, 0.968], [0.76, 0.93], [0.5, 0.865]], 0.02);
+    on(1, m(lamp), 0x202428, 0.005);
+    for (const [x, y, r] of [[0.605, 0.82, 0.04], [0.745, 0.848, 0.052]]) { on(1, m(disc(x, y, r * 1.12)), 0x59636b, 0.008); on(1, m(disc(x, y, r)), CHROME, 0.011); on(1, m(disc(x, y, r * 0.8)), 0x9fb2bf, 0.014); on(1, m(disc(x, y, r * 0.48)), 0xe6edf1, 0.017); on(1, m(disc(x, y, r * 0.2)), 0xf8fbfc, 0.02); }
+    on(1, m([[0.825, 0.825], [0.93, 0.858], [1.1, 0.944], [1.03, 0.952], [0.83, 0.92]]), AMBER, 0.01);
+    for (const x of [0.86, 0.9, 0.94, 0.98]) on(1, m([[x, 0.845 + (x - 0.86) * 0.45], [x + 0.004, 0.845 + (x - 0.86) * 0.45], [x + 0.004, 0.915 + (x - 0.86) * 0.17], [x, 0.915 + (x - 0.86) * 0.17]]), 0xb56a14, 0.013);
+    cover(1, m(lamp), 0.026);
+    // deep black pocket with the fog lamp
+    on(1, m(round([[0.58, 0.47], [0.95, 0.455], [0.97, 0.58], [0.86, 0.635], [0.7, 0.605]], 0.03)), BLACK, 0.016); on(1, m(round([[0.625, 0.485], [0.925, 0.475], [0.935, 0.565], [0.85, 0.605], [0.72, 0.58]], 0.03)), GAP, 0.02);
+    for (const y of [0.505, 0.53, 0.555]) on(1, m(bar(0.68, 0.925, y - 0.002, y + 0.002)), 0x33383d, 0.023);
+    { const { p, n } = k.around(1, s * 0.77, 0.54), yaw = Math.atan2(n[0], n[2]); for (const [r, d, c] of [[0.056, 0.036, 0x7f8487], [0.047, 0.04, 0x59636b], [0.036, 0.043, 0x9fb2bf], [0.014, 0.046, 0xf8fbfc]]) trim.push(cyl(r, r, 0.05, 0, 0, 0, c, 20).rotateX(Math.PI / 2).translate(0, 0, d - 0.025).rotateY(yaw).translate(p[0], 0.54, p[2])); }
+    // tail lamp in two halves, clear strip along the foot
+    const tail: P2[] = round([[0.485, 0.885], [1.03, 0.85], [1.0, 1.085], [0.76, 1.095], [0.545, 1.06]], 0.02);
+    on(-1, m(tail), RED, 0.012); on(-1, m([[0.55, 0.89], [1.015, 0.86], [1.008, 0.915], [0.565, 0.935]]), 0xf0d8d4, 0.016);
+    for (const y of [0.955, 0.985, 1.015, 1.045]) on(-1, m([[0.55, y], [1.0, y - 0.012], [1.0, y - 0.007], [0.55, y + 0.005]]), 0x7a0a0e, 0.017);
+    on(-1, m([[0.7, 0.865], [0.707, 0.865], [0.742, 1.1], [0.735, 1.1]]), GAP, 0.02);
+    k.gap('rear', m([[0.6, 0.64], [0.69, 0.87]]), 0.004, GAP, 0.005); k.gap('rear', m([[0.735, 1.095], [0.72, 1.17]]), 0.004, GAP, 0.005);
+    // bonnet: seams and the two ridges
+    trim.push(paint(k.crest([[s * 0.76, 1.2], [s * 0.77, 1.6], [s * 0.73, 2.0], [s * 0.6, 2.18]], 0.0035), GAP), box(0.03, 0.012, 0.022, s * 0.3, k.topAt(0.3, 1.32) + 0.008, 1.32, BLACK));
+    lay([k.crest([[s * 0.52, 1.25], [s * 0.5, 1.7], [s * 0.43, 2.1]], 0.012, 0.005)]);
+    on(-1, m(round(rect(0.66, 0.565, 0.24, 0.04), 0.012)), RED, 0.05);
   }
-  // the "tiger nose" grille: pinched in the middle, chrome rim
-  const nose = (o: number): P2[] => [[-0.4 - o, 0.75 - o], [-0.12, 0.765 - o], [0.12, 0.765 - o], [0.4 + o, 0.75 - o], [0.45 + o, 0.89 + o], [0.13, 0.872 + o], [-0.13, 0.872 + o], [-0.45 - o, 0.89 + o]];
-  put('front', nose(0.016), CHROME, 0.006, 0.045); put('front', nose(0), BLACK, 0.011, 0.045);
-  put('front', Array.from({ length: 16 }, (_, i): P2 => [0.075 * Math.cos((i * Math.PI) / 8), 0.93 + 0.034 * Math.sin((i * Math.PI) / 8)]), CHROME, 0.012, 0.045);
-  put('front', round([[-0.42, 0.4], [0.42, 0.4], [0.47, 0.53], [-0.47, 0.53]], 0.03), BLACK, 0.006);
-  put('rear', Array.from({ length: 16 }, (_, i): P2 => [0.07 * Math.cos((i * Math.PI) / 8), 1.12 + 0.032 * Math.sin((i * Math.PI) / 8)]), CHROME, 0.012, 0.045);
-  put('rear', rect(0, 1.045, 0.8, 0.035), CHROME, 0.012); put('rear', bar(-0.85, 0.85, 0.625, 0.632), GAP, 0.004);
-  k.cabin({ foot: 1.08, front: -0.36, rear: -1.25, back: -2.0, cloth: 0x34373a, panel: 0x26282b, roof: 0x5f5e5a });
-  plates(k, 0.63, 0.93, k.endAt(0, 0.93, -1) - 0.014); filler(k, 1.26, 0.5);
-  trim.push(box(1.0, 0.025, 0.14, 0, at(-1.87)[4] + 0.01, -1.91, 0x24272a), cyl(0.03, 0.03, 0.12, 0, 0, 0, 0x8b8f92).rotateX(Math.PI / 2).translate(-0.55, 0.33, -H + 0.09));
+  // the "tiger nose" grille: pinched in the middle, bright rim, honeycomb
+  const nose = (o: number): P2[] => [[-0.385 - o, 0.735 - o], [-0.13, 0.735 - o], [-0.1, 0.752 - o], [0.1, 0.752 - o], [0.13, 0.735 - o], [0.385 + o, 0.735 - o], [0.445 + o, 0.905 + o], [0.15, 0.898 + o], [0.11, 0.882 + o], [-0.11, 0.882 + o], [-0.15, 0.898 + o], [-0.445 - o, 0.905 + o]];
+  const half = (p: P2[], s: number) => { const q = p.filter(([x]) => x * s > 0), top = Math.max(...q.filter(([x]) => Math.abs(x) < 0.12).map(([, y]) => y)), low = Math.min(...q.filter(([x]) => Math.abs(x) < 0.12).map(([, y]) => y)); return [...q, [0, s > 0 ? top : low], [0, s > 0 ? low : top]] as P2[]; };
+  for (const s of [1, -1]) {
+    const rot = (p: P2[]) => { const c: P2 = [s * 0.22, 0.82]; return [...p].sort((a, b) => Math.atan2(a[1] - c[1], a[0] - c[0]) - Math.atan2(b[1] - c[1], b[0] - c[0])); };
+    on(1, rot(half(nose(0.018), s)), CHROME, 0.008); on(1, rot(half(nose(0), s)), GAP, 0.013);
+  }
+  [0.752, 0.781, 0.81, 0.839, 0.868].forEach((y, r) => {
+    const w = 0.375 + (y - 0.735) * 0.33;
+    lay([k.strakeFront(-w, w, y - 0.0035, y + 0.0035, 0.02)], 0x33383d);
+    if (r < 4) for (let x = -w + 0.02 + (r % 2) * 0.022; x < w; x += 0.044) on(1, bar(x - 0.003, x + 0.003, y, y + 0.029), 0x33383d, 0.018);
+  });
+  const oval = (r: number, y: number): P2[] => disc(0, 0, r).map(([x, q]): P2 => [x, y + q * 0.5]);
+  for (const [dir, y] of [[1, 0.822], [-1, 1.115]]) { on(dir, oval(0.088, y), CHROME, 0.026); on(dir, oval(0.08, y), 0x17181a, 0.03); stick(lettering('KIA', 0.042, CHROME), dir, 0, y, dir > 0 ? 0.044 : 0.04); }
+  // bumpers: slit under the painted bar, black lower part, chin
+  on(1, round([[-0.5, 0.565], [0.5, 0.565], [0.42, 0.625], [-0.42, 0.625]], 0.015), GAP, 0.006);
+  lay(k.band(1, 0.27, 0.45, 0.026, 1.85), BLACK); on(1, round([[-0.5, 0.31], [0.5, 0.31], [0.46, 0.37], [-0.46, 0.37]], 0.02), GAP, 0.03);
+  for (const g of numberPlate('K CA')) trim.push(g.translate(0, 0.47, H + 0.034));
+  lay(k.band(-1, 0.32, 0.625, 0.035, -1.75), BLACK); on(-1, round([[-0.58, 0.43], [0.58, 0.43], [0.62, 0.51], [-0.62, 0.51]], 0.02), GAP, 0.041);
+  for (const y of [0.45, 0.47, 0.49]) on(-1, bar(-0.57, 0.57, y - 0.002, y + 0.002), 0x33383d, 0.044);
+  lay(k.lips(0.055, 0.016), BLACK);
+  // tailgate: bright bar over the plate, name, wiper, brake light in the spoiler
+  put('rear', bar(-0.6, 0.6, 0.636, 0.643), GAP, 0.005); put('rear', round(bar(-0.3, 0.3, 0.84, 0.995), 0.02), 0x121315, 0.005, 0.045);
+  for (const g of [new RoundedBoxGeometry(0.86, 0.045, 0.03, 2, 0.012)]) trim.push(paint(g.translate(0, 1.025, k.endAt(0, 1.025, -1) - 0.012), CHROME));
+  stick(numberPlate('K CA'), -1, 0, 0.915, 0.018); stick(lettering('SORENTO', 0.036, CHROME), -1, 0.5, 0.8, 0.012);
+  put('rear', [[-0.02, 1.215], [0.02, 1.215], [-0.4, 1.25], [-0.4, 1.237]], BLACK, 0.02); put('rear', disc(0, 1.205, 0.026), BLACK, 0.02);
+  const spoiler = at(-1.87)[4] + 0.012;
+  lay([new RoundedBoxGeometry(1.14, 0.03, 0.17, 2, 0.013).translate(0, spoiler, -1.9)]); trim.push(box(0.34, 0.016, 0.01, 0, spoiler, -1.986, RED));
+  rails(0.62, [-1.8, -1.68, -1.1, -0.4, 0.15, 0.28], CHROME, 0.018, 0.055); wipers(1.14, 0.66);
+  k.cabin({ foot: 1.08, front: -0.36, rear: -1.25, back: -2.0, cloth: 0x34373a, panel: 0x26282b, roof: 0x5f5e5a }); filler(k, 1.26, 0.5);
+  trim.push(cyl(0.03, 0.03, 0.12, 0, 0, 0, 0x8b8f92).rotateX(Math.PI / 2).translate(-0.55, 0.33, -H + 0.05), cyl(0.004, 0.002, 0.3, 0, 0, 0, GAP, 5).rotateX(-0.9).translate(0, at(-1.65)[4] + 0.11, -1.75));
   return k.done();
 }
 
@@ -81,37 +119,73 @@ export const JAZZ: Shape = {
     [1.2, 0.2, 0.778, 0.82, 0.885, 0.7], [1.5, 0.22, 0.77, 0.755, 0.81, 0.7], [1.6, 0.24, 0.76, 0.69, 0.745, 0.7], [1.645, 0.27, 0.745, 0.5, 0.55, 0.69], [1.69, 0.36, 0.7, 0.45, 0.48, 0.65]],
 };
 export function jazzGeo() {
-  const k = carKit(JAZZ, { front: 0.47, rear: 0.53, sill: 0 }, COARSE), { put, glass, decal, trim, H } = k;
+  const k = carKit(JAZZ, { front: 0.47, rear: 0.53, sill: 0 }, 1.3), { put, glass, decal, trim, at, H } = k, { on, stick, lay, wipers } = corners(k), STRIPE = 0xc0281e;
+  /** Round part facing forwards. */
+  const dial = (x: number, y: number, z: number, r0: number, r1: number, d: number, c: number) => trim.push(cyl(r1, r0, d, 0, 0, 0, c, 28).rotateX(Math.PI / 2).translate(x, y, z - d / 2));
   put('front', round([[-0.63, 0.968], [0.63, 0.968], [0.55, 1.35], [-0.55, 1.35]], 0.04), GAP, 0.004, 0.04);
   glass.push(decal('front', round([[-0.6, 1.005], [0.6, 1.005], [0.525, 1.33], [-0.525, 1.33]], 0.04), 0.014, 0.04));
   put('rear', round([[-0.655, 0.94], [0.655, 0.94], [0.58, 1.335], [-0.58, 1.335]], 0.05), GAP, 0.004);
   glass.push(decal('rear', round([[-0.625, 0.96], [0.625, 0.96], [0.555, 1.315], [-0.555, 1.315]], 0.05), 0.009));
+  const lampZ = k.endAt(0.575, 0.57, 1) - 0.012;
   for (const s of [1, -1]) {
     const side: Face = s > 0 ? 'left' : 'right', m = (p: P2[]) => (s > 0 ? p : mirror(p));
     put(side, k.pane(0.76, -1.3, 0.9, 0.015), GAP, 0.004);
     glass.push(decal(side, k.pane(0.68, -0.24, 0.925, 0.04), 0.009), decal(side, k.pane(-0.32, -1.24, 0.925, 0.04), 0.009));
+    put(side, bar(0.4, 0.418, 0.925, at(0.41)[4] - 0.09), GAP, 0.014); // post of the quarter light
+    for (const z of [-1.215, -1.195, -1.175]) k.gap(side, [[z, 0.95], [z + 0.02, 1.2]], 0.004, 0x33383d, 0.013); // air outlet behind the side window
     k.gap(side, [[0.7, 0.88], [0.7, 0.24]]); k.gap(side, [[-0.28, 0.9], [-0.29, 0.24]]);
-    put(side, bar(-0.82, 0.71, 0.48, 0.545), BLACK, 0.008); put(side, bar(1.4, 1.6, 0.48, 0.545), BLACK, 0.008); put(side, bar(-1.62, -1.51, 0.48, 0.545), BLACK, 0.008);
-    fittings(k, s, side, [0.56, 0.99], [[-0.16, 0.78]], false);
-    // round headlamp in a bright square, indicator in the bumper below it
-    put('front', m(round(rect(0.585, 0.615, 0.23, 0.225), 0.03)), BLACK, 0.005, 0.045);
-    put('front', m(disc(0.585, 0.615, 0.105)), CHROME, 0.01, 0.045); put('front', m(disc(0.585, 0.615, 0.09)), 0xdfe6ea, 0.014, 0.045); put('front', m(disc(0.585, 0.615, 0.03)), 0xf8fbfc, 0.017, 0.045);
-    put('front', m(round(rect(0.55, 0.415, 0.17, 0.05), 0.01)), AMBER, 0.01, 0.045);
-    // upright tail lamp: amber, red, white
-    put('rear', m(round(bar(0.565, 0.715, 0.6, 0.87), 0.015)), 0x3a0c0e, 0.005, 0.045);
-    put('rear', m(bar(0.575, 0.705, 0.79, 0.86)), AMBER, 0.01, 0.045); put('rear', m(bar(0.575, 0.705, 0.68, 0.782)), RED, 0.01, 0.045); put('rear', m(bar(0.575, 0.705, 0.61, 0.672)), 0xe8e6e2, 0.01, 0.045);
-    put('rear', m(rect(0.52, 0.45, 0.18, 0.045)), RED, 0.012, 0.045);
+    lay([k.strake(s, 0.71, -0.275, 0.48, 0.55, 0.014)], BLACK); lay([k.strake(s, -0.295, -0.82, 0.48, 0.55, 0.014)], BLACK);
+    for (let i = 0; i < 5; i++) k.gap(side, [[-0.52, 0.49 + i * 0.0125], [-0.76, 0.49 + i * 0.0125]], 0.002, 0x3a3e41, 0.017);
+    lay([k.strake(s, 0.71, -0.82, 0.215, 0.255, 0.008)]);
+    fittings(k, s, side, [0.56, 0.99], [], false);
+    // upright grip in a black cup with the lock below
+    put(side, round(rect(-0.2, 0.79, 0.075, 0.095), 0.02), BLACK, 0.007, 0.045); put(side, round(rect(-0.2, 0.785, 0.05, 0.06), 0.012), GAP, 0.01, 0.045); trim.push(box(0.014, 0.022, 0.06, s * (k.widthAt(-0.2, 0.81) + 0.014), 0.815, -0.2, BLACK)); put(side, disc(-0.2, 0.715, 0.012), CHROME, 0.008, 0.045);
+    put(side, round(rect(0.9, 0.665, 0.05, 0.034), 0.012), AMBER, 0.01, 0.045);
+    if (s > 0) k.gap(side, [[-1.0, 0.7], [-1.0, 0.83], [-0.88, 0.83], [-0.88, 0.7], [-1.0, 0.7]], 0.003);
+    // round headlamp standing out in a black pod
+    const x = s * 0.575, y = 0.64;
+    dial(x, y, lampZ, 0.142, 0.118, 0.16, BLACK); dial(x, y, lampZ + 0.004, 0.107, 0.107, 0.01, CHROME); dial(x, y, lampZ + 0.007, 0.098, 0.098, 0.01, 0x59636b); dial(x, y, lampZ + 0.0085, 0.085, 0.085, 0.01, 0x9fb2bf); dial(x, y, lampZ + 0.01, 0.045, 0.045, 0.01, 0xe6edf1); dial(x, y, lampZ + 0.013, 0.02, 0.02, 0.01, 0xf8fbfc);
+    for (const q of [-0.06, -0.03, 0, 0.03, 0.06]) trim.push(box(0.0025, 2 * Math.sqrt(0.09 ** 2 - q * q), 0.003, x + q, y, lampZ + 0.012, 0xb7c1c8));
+    glass.push(paint(new THREE.SphereGeometry(0.2, 20, 6, 0, Math.PI * 2, 0, 0.55).rotateX(Math.PI / 2).translate(x, y, lampZ - 0.162), COVER));
+    on(1, m(round(rect(0.5, 0.43, 0.17, 0.06), 0.01)), GAP, 0.052); on(1, m(round(rect(0.5, 0.43, 0.155, 0.046), 0.008)), AMBER, 0.056);
+    // upright tail lamp round the corner: amber, red, white
+    on(-1, m(round([[0.575, 0.6], [0.815, 0.6], [0.79, 0.885], [0.565, 0.885]], 0.015)), 0x17181a, 0.012);
+    on(-1, m([[0.588, 0.8], [0.785, 0.8], [0.778, 0.872], [0.585, 0.872]]), AMBER, 0.017); on(-1, m([[0.59, 0.675], [0.795, 0.675], [0.786, 0.793], [0.588, 0.793]]), RED, 0.017); on(-1, m([[0.592, 0.612], [0.8, 0.612], [0.796, 0.668], [0.59, 0.668]]), 0xf0d8d4, 0.017);
+    for (const q of [0.705, 0.735, 0.765]) on(-1, m([[0.592, q], [0.79, q], [0.79, q + 0.004], [0.592, q + 0.004]]), 0x7a0a0e, 0.02);
+    on(-1, m(round(rect(0.49, 0.45, 0.17, 0.05), 0.01)), RED, 0.056);
+    // mud flaps, seams of the bonnet, roof gutters
+    trim.push(box(0.2, 0.2, 0.012, s * 0.665, 0.2, -1.51, BLACK));
+    for (const g of lettering('HONDA', 0.026, 0xd5dbdf)) trim.push(g.rotateY(Math.PI).translate(s * 0.665, 0.15, -1.518));
+    trim.push(paint(k.crest([[s * 0.635, 0.88], [s * 0.64, 1.2], [s * 0.635, 1.56]], 0.0035), GAP), paint(k.crest([[s * 0.592, 0.0], [s * 0.6, -0.5], [s * 0.592, -1.18]], 0.006, 0.007), BLACK));
   }
-  put('front', bar(-0.455, 0.455, 0.53, 0.71), BLACK, 0.006, 0.045);
-  for (const y of [0.565, 0.615, 0.665]) put('front', rect(0, y, 0.88, 0.012), 0x5a5f63, 0.011);
-  put('front', rect(0.3, 0.64, 0.06, 0.05), CHROME, 0.015, 0.045); put('rear', rect(0, 0.9, 0.06, 0.045), CHROME, 0.012, 0.045);
-  k.cabin({ foot: 0.78, front: -0.3, rear: -0.98, back: -1.42, cloth: 0x5a5048, panel: 0x2b2a29, roof: 0x66625a });
-  // proud bumpers of black plastic
-  k.trim.push(paint(new RoundedBoxGeometry(1.48, 0.15, 0.1, 2, 0.035).translate(0, 0.42, H - 0.005), BLACK), paint(new RoundedBoxGeometry(1.48, 0.16, 0.1, 2, 0.035).translate(0, 0.45, -H + 0.005), BLACK));
-  for (const s of [1, -1]) trim.push(box(0.17, 0.05, 0.01, s * 0.55, 0.42, H + 0.047, AMBER), box(0.18, 0.045, 0.01, s * 0.5, 0.46, -H - 0.047, RED));
-  trim.push(box(0.52, 0.112, 0.014, 0, 0.41, H + 0.052, PLATE), box(0.52, 0.112, 0.014, 0, 0.73, k.endAt(0, 0.73, -1) - 0.014, PLATE)); filler(k, 1.0, 0.42);
-  for (const x of [-0.25, 0.2]) trim.push(box(0.42, 0.012, 0.012, x, 0.985, k.endAt(x, 0.985, 1) + 0.02, GAP));
-  trim.push(cyl(0.022, 0.022, 0.12, 0, 0, 0, 0x8b8f92).rotateX(Math.PI / 2).translate(-0.4, 0.24, -H + 0.05));
+  // painted panel with two slots, the badge beside them
+  for (const [y0, y1] of [[0.592, 0.632], [0.648, 0.688]]) {
+    put('front', round(bar(-0.41, 0.23, y0, y1), 0.008), GAP, 0.007, 0.045);
+    for (let x = -0.4; x < 0.225; x += 0.02) put('front', bar(x - 0.002, x + 0.002, y0 + 0.004, y1 - 0.004), 0x33383d, 0.01, 0.09);
+    put('front', bar(-0.405, 0.225, (y0 + y1) / 2 - 0.002, (y0 + y1) / 2 + 0.002), 0x33383d, 0.011, 0.09);
+  }
+  const honda = (dir: number, x: number, y: number, r: number) => {
+    const f: Face = dir > 0 ? 'front' : 'rear', b = (p: P2[]) => put(f, p.map(([u, v]): P2 => [x + u * r, y + v * r]), 0xe6edf1, 0.021, 0.09);
+    put(f, round(([[-0.85, -1], [0.85, -1], [1.1, 1], [-1.1, 1]] as P2[]).map(([u, v]): P2 => [x + u * r, y + v * r]), 0.008), CHROME, 0.009, 0.09); put(f, round(([[-0.7, -0.84], [0.7, -0.84], [0.92, 0.84], [-0.92, 0.84]] as P2[]).map(([u, v]): P2 => [x + u * r, y + v * r]), 0.006), 0x33383d, 0.012, 0.09);
+    for (const q of [1, -1]) b([[q * 0.28, -0.7], [q * 0.52, -0.7], [q * 0.74, 0.7], [q * 0.46, 0.7]]);
+    b([[-0.4, -0.12], [0.4, -0.12], [0.44, 0.14], [-0.44, 0.14]]);
+  };
+  honda(1, 0.335, 0.64, 0.036); honda(-1, 0, 0.892, 0.028);
+  // thick bumpers of black plastic with a red line, wrapped to the arches
+  lay(k.band(1, 0.25, 0.535, 0.048, 1.4), BLACK); lay(k.band(1, 0.488, 0.5, 0.054, 1.42), STRIPE); on(1, round(bar(-0.36, 0.36, 0.3, 0.335), 0.01), GAP, 0.052);
+  lay(k.band(-1, 0.28, 0.585, 0.048, -1.5), BLACK); lay(k.band(-1, 0.54, 0.552, 0.054, -1.52), STRIPE);
+  for (const g of numberPlate('H OH')) trim.push(g.translate(0, 0.405, k.endAt(0, 0.405, 1) + 0.062));
+  // tailgate: plate, black handle, names, wiper
+  stick(numberPlate('H OH'), -1, 0, 0.73, 0.022);
+  trim.push(paint(new RoundedBoxGeometry(0.2, 0.034, 0.03, 2, 0.01).translate(0, 0.825, k.endAt(0, 0.825, -1) - 0.012), BLACK));
+  put('rear', bar(-0.55, 0.55, 0.592, 0.599), GAP, 0.005); for (const s of [1, -1]) k.gap('rear', s > 0 ? [[0.556, 0.6], [0.55, 0.9], [0.66, 0.94]] : [[-0.556, 0.6], [-0.55, 0.9], [-0.66, 0.94]], 0.004, GAP, 0.005);
+  stick(lettering('HONDA', 0.032, 0x17181a), -1, 0.43, 0.85, 0.014); stick(lettering('JAZZ', 0.032, 0x17181a), -1, -0.44, 0.85, 0.014);
+  put('rear', [[-0.1, 0.985], [-0.06, 0.985], [0.28, 1.09], [0.275, 1.102]], BLACK, 0.02); put('rear', disc(-0.08, 0.98, 0.024), BLACK, 0.02);
+  // louvred cowl under the windscreen
+  trim.push(paint(k.crest([[-0.6, 0.81], [0.6, 0.81]], 0.055, 0.007), BLACK)); for (let i = 0; i < 24; i++) { const x = -0.575 + i * 0.05; trim.push(paint(k.crest([[x, 0.768], [x, 0.852]], 0.006, 0.011), GAP)); }
+  wipers(0.79, 0.5);
+  k.cabin({ foot: 0.78, front: -0.3, rear: -0.98, back: -1.42, cloth: 0x5a5048, panel: 0x2b2a29, roof: 0x66625a }); filler(k, 1.0, 0.42);
+  trim.push(cyl(0.022, 0.022, 0.12, 0, 0, 0, 0x8b8f92).rotateX(Math.PI / 2).translate(-0.4, 0.22, -H + 0.03), cyl(0.003, 0.003, 0.5, 0, 0, 0, CHROME, 5).rotateX(-0.75).translate(0.58, at(0.1)[4] + 0.12, 0.02));
   return k.done();
 }
 
