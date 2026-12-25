@@ -1,8 +1,9 @@
 // Tools for recognisable cars: a body swept from cross-sections, and flat outlines (windows, lamps, trim) projected onto it.
 import * as THREE from 'three/webgpu';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ARCH, profile, section, smooth, type Shape } from './carbody';
-import { merge, paint } from './util';
+import { box, merge, paint } from './util';
 
 export type P2 = [number, number];
 export type Face = 'front' | 'rear' | 'left' | 'right';
@@ -34,6 +35,62 @@ export const rect = (x: number, y: number, w: number, h: number): P2[] => [[x - 
 export const disc = (x: number, y: number, r: number): P2[] => Array.from({ length: 20 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 10), y + r * Math.sin((i * Math.PI) / 10)]);
 
 export const BLACK = 0x141517, GAP = 0x0b0b0c, CHROME = 0xc6cbcf, RED = 0xb00c12;
+/** Window glass and the clear covers of lamps; the glass material tells them apart by brightness. */
+export const PANE = 0x1c2528, COVER = 0xe8eef0;
+
+/** Convex hull, counter-clockwise. */
+function hull(p: P2[]) {
+  const q = [...p].sort((a, b) => a[0] - b[0] || a[1] - b[1]), turn = (a: P2, b: P2, c: P2) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const half = (l: P2[]) => { const o: P2[] = []; for (const c of l) { while (o.length > 1 && turn(o[o.length - 2], o[o.length - 1], c) <= 0) o.pop(); o.push(c); } o.pop(); return o; };
+  return [...half(q), ...half(q.reverse())];
+}
+/** Removes from a triangle list everything that lies inside a convex outline when seen from one face of the car. */
+function cut(pos: number[], face: Face, hole: P2[]) {
+  const side = face === 'left' ? 1 : face === 'right' ? -1 : 0, end = face === 'front' ? 1 : -1, out: number[] = [];
+  const us = hole.map((p) => p[0]), ys = hole.map((p) => p[1]), u0 = Math.min(...us), u1 = Math.max(...us), y0 = Math.min(...ys), y1 = Math.max(...ys), k = side ? 2 : 0;
+  for (let i = 0; i < pos.length; i += 9) {
+    let rest = [pos.slice(i, i + 3), pos.slice(i + 3, i + 6), pos.slice(i + 6, i + 9)];
+    const miss = rest.every((p) => p[k] <= u0) || rest.every((p) => p[k] >= u1) || rest.every((p) => p[1] <= y0) || rest.every((p) => p[1] >= y1) || rest.some((p) => (side ? p[0] * side : p[2] * end) <= 0);
+    if (miss) { out.push(...rest.flat()); continue; }
+    for (let e = 0; e < hole.length && rest.length > 2; e++) {
+      const a = hole[e], b = hole[(e + 1) % hole.length], d = (p: number[]) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[k] - a[0]);
+      const [off, on] = [-1, 1].map((keep) => {
+        const o: number[][] = [];
+        rest.forEach((p, j) => { const q = rest[(j + 1) % rest.length], dp = d(p) * keep, dq = d(q) * keep; if (dp >= 0) o.push(p); if (dp * dq < 0) o.push(p.map((v, n) => v + ((q[n] - v) * dp) / (dp - dq))); });
+        return o;
+      });
+      for (let j = 1; j + 1 < off.length; j++) out.push(...off[0], ...off[j], ...off[j + 1]);
+      rest = on;
+    }
+  }
+  return out;
+}
+
+/** Glyphs five wide and seven high, a base-32 digit for every row from the top. */
+const GLYPHS: Record<string, string> = {
+  '0': 'ehhhhhe', '2': 'eh1248v', '5': 'vgu11he', '7': 'v124444', A: 'ehhvhhh', B: 'uhhuhhu', E: 'vgguggv', I: 'e44444e', K: 'hikokih', L: 'ggggggv', M: 'hrllhhh', N: 'hhpljhh', O: 'ehhhhhe',
+  P: 'uhhuggg', R: 'uhhukih', S: 'fgge11u', T: 'v444444', X: 'hha4ahh', i: '40c444e', '-': '000v000',
+};
+/** Raised characters facing +z, centred on the origin. */
+export function lettering(text: string, h: number, color: number) {
+  const u = h / 7, g: THREE.BufferGeometry[] = [], w = (text.length * 6 - 1) * u;
+  [...text].forEach((c, i) => [...(GLYPHS[c] ?? '')].forEach((digit, row) => {
+    const bits = parseInt(digit, 32);
+    for (let b = 0; b < 5; b++) {
+      if (!(bits & (16 >> b))) continue;
+      let n = 1; while (b + n < 5 && bits & (16 >> (b + n))) n++;
+      g.push(paint(new THREE.PlaneGeometry(u * n * 1.02, u * 1.04).translate(-w / 2 + (i * 6 + b + n / 2) * u, h / 2 - (row + 0.5) * u, 0.002), color)); b += n;
+    }
+  }));
+  return g;
+}
+/** Russian number plate facing +z. The digits 000 are never issued, so it cannot be anyone's. */
+export function numberPlate(letters: string) {
+  const [a, b] = letters.split(' ');
+  return [box(0.535, 0.127, 0.012, 0, 0, 0, 0x17181a), box(0.52, 0.112, 0.012, 0, 0, 0.003, 0xeceae4), box(0.003, 0.106, 0.002, 0.132, 0, 0.01, 0x17181a),
+    ...lettering(a + '000' + b, 0.062, 0x17181a).map((g) => g.translate(-0.062, -0.003, 0.01)), ...lettering('77', 0.042, 0x17181a).map((g) => g.translate(0.195, 0.014, 0.01)),
+    box(0.03, 0.006, 0.002, 0.215, -0.03, 0.01, 0xf6f6f6), box(0.03, 0.006, 0.002, 0.215, -0.036, 0.01, 0x2a52a8), box(0.03, 0.006, 0.002, 0.215, -0.042, 0.01, 0xc02a2a)];
+}
 
 
 /** Builds the painted shell. Below `cuts` it is unpainted plastic; `coarse` above 1 saves triangles on cars that stand in numbers. */
@@ -58,8 +115,101 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
     return a;
   }
 
+  /** The outline of the body around one end at a height: points from the middle round the corner, with the way outwards and the distance along it. */
+  const hoops = new Map<number, number[][]>();
+  function hoop(dir: number, y: number) {
+    const id = Math.round(y * 400) * 2 + (dir > 0 ? 1 : 0), q = Math.round(y * 400) / 400;
+    const known = hoops.get(id);
+    if (known) return known;
+    const p: number[][] = [], full = widthAt(dir * (H - 0.55), q) * 0.985;
+    for (let i = 0; i <= 44; i++) { const x = full * Math.sin((i / 44) * Math.PI * 0.5) ** 0.8; p.push([x, endAt(x, q, dir)]); }
+    for (let z = Math.abs(p[44][1]) - 0.03; z > H - 1.15; z -= 0.03) p.push([Math.max(widthAt(dir * z, q), p[p.length - 1][0] - 0.01), dir * z]);
+    let u = 0;
+    const out = p.map((c, i) => {
+      const a = p[Math.max(0, i - 2)], b = p[Math.min(p.length - 1, i + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      if (i) u += Math.hypot(c[0] - p[i - 1][0], c[1] - p[i - 1][1]);
+      return [c[0], c[1], i ? Math.abs(b[1] - a[1]) / l : 0, i ? (dir * Math.abs(b[0] - a[0])) / l : dir, u];
+    });
+    hoops.set(id, out);
+    return out;
+  }
+  /** A point on that outline: position and outward direction, `u` metres from the middle of the car. */
+  function around(dir: number, u: number, y: number) {
+    const p = hoop(dir, y), a = Math.abs(u), s = u < 0 ? -1 : 1;
+    let i = 1; while (i < p.length - 1 && p[i][4] < a) i++;
+    const [m, n] = [p[i - 1], p[i]], t = Math.max(0, Math.min(1, (a - m[4]) / (n[4] - m[4] || 1))), f = (k: number) => m[k] + (n[k] - m[k]) * t;
+    return { p: [s * f(0), y, f(1)], n: [s * f(2), 0, f(3)] };
+  }
+  /** How far round the corner a point of the side lies. */
+  const uAt = (dir: number, y: number, z: number) => { const p = hoop(dir, y); return (p.find((c) => Math.abs(c[1]) <= Math.abs(z)) ?? p[p.length - 1])[4]; };
+  const push3 = (o: number[], a: number[], b: number[], c: number[], n: number[]) => {
+    const e = [0, 1, 2].map((q) => b[q] - a[q]), f = [0, 1, 2].map((q) => c[q] - a[q]);
+    const d = (e[1] * f[2] - e[2] * f[1]) * n[0] + (e[2] * f[0] - e[0] * f[2]) * n[1] + (e[0] * f[1] - e[1] * f[0]) * n[2];
+    o.push(...a, ...(d >= 0 ? [...b, ...c] : [...c, ...b]));
+  };
+  /** Lays an outline of (distance round the corner, height) on an end of the car: lamps that wrap onto the side. */
+  function wrap(dir: number, outline: P2[], lift: number) {
+    const cell = 0.035, pos: number[] = [], us = outline.map((p) => p[0]), ys = outline.map((p) => p[1]);
+    const lay = ([u, y]: P2) => { const { p, n } = around(dir, u, y); return { p: [p[0] + n[0] * lift, y, p[2] + n[2] * lift], n }; };
+    for (let i = Math.floor(Math.min(...us) / cell); i * cell < Math.max(...us); i++) {
+      const col = clip(clip(outline, 0, i * cell, 1), 0, (i + 1) * cell, -1);
+      for (let j = Math.floor(Math.min(...ys) / cell); j * cell < Math.max(...ys) && col.length > 2; j++) {
+        const p = clip(clip(col, 1, j * cell, 1), 1, (j + 1) * cell, -1).map(lay);
+        for (let k = 1; k + 1 < p.length; k++) push3(pos, p[0].p, p[k].p, p[k + 1].p, p[0].n);
+      }
+    }
+    return solid(pos, 0.6);
+  }
+  /** A proud moulding with soft edges, swept along `us`. */
+  function sweep(us: number[], y0: number, y1: number, d: number, lay: (u: number, y: number) => { p: number[]; n: number[] }) {
+    const h = y1 - y0, rows = [[0, -0.01], [0.06, d * 0.72], [0.22, d], [0.78, d], [0.94, d * 0.72], [1, -0.01]], pos: number[] = [];
+    const ring = us.map((u, i) => rows.map(([t, l]) => { const y = y0 + h * t, { p, n } = lay(u, y), k = i === 0 || i === us.length - 1 ? -0.01 : l; return { p: [p[0] + n[0] * k, y, p[2] + n[2] * k], n }; }));
+    for (let i = 0; i + 1 < ring.length; i++) for (let k = 0; k + 1 < rows.length; k++) {
+      const a = ring[i][k], b = ring[i + 1][k], c = ring[i + 1][k + 1], e = ring[i][k + 1], n = [a.n[0], k === 0 ? -0.8 : k === rows.length - 2 ? 0.8 : 0, a.n[2]];
+      push3(pos, a.p, b.p, c.p, n); push3(pos, a.p, c.p, e.p, n);
+    }
+    return solid(pos, 0.75);
+  }
+  const steps = (a: number, b: number, d: number) => { const n = Math.ceil(Math.abs(b - a) / d); return [a, a + (b - a) * 0.004, ...Array.from({ length: n - 1 }, (_, i) => a + ((b - a) * (i + 1)) / n), b - (b - a) * 0.004, b]; };
+  /** Bumper or strip round an end of the car, back to `z` on both sides; `from` leaves the middle out. */
+  const band = (dir: number, y0: number, y1: number, d: number, z: number, from = 0) => {
+    const u = uAt(dir, (y0 + y1) / 2, z), lay = (q: number, y: number) => around(dir, q, y);
+    return from ? [1, -1].map((s) => sweep(steps(s * from, s * u, 0.045), y0, y1, d, lay)) : [sweep(steps(-u, u, 0.045), y0, y1, d, lay)];
+  };
+  /** Strip along a side. */
+  const strake = (s: number, z0: number, z1: number, y0: number, y1: number, d: number) => sweep(steps(z0, z1, 0.09), y0, y1, d, (z, y) => ({ p: [s * widthAt(z, y), y, z], n: [s, 0, 0] }));
+  /** Slat across an end, bent with the body. */
+  const strakeFront = (u0: number, u1: number, y0: number, y1: number, d: number) => sweep(steps(u0, u1, 0.06), y0, y1, d, (u, y) => around(1, u, y));
+  /** Raised edge of the wheel arches. */
+  function lips(w = 0.04, d = 0.012) {
+    const g: THREE.BufferGeometry[] = [];
+    for (const a of sh.axles) for (const s of [1, -1]) {
+      const pos: number[] = [], R = sh.wheel + ARCH, rows = [[0.002, -0.03], [0.002, d], [w * 0.7, d], [w, -0.002]];
+      const ring = Array.from({ length: 25 }, (_, i) => rows.map(([o, l]) => { const t = (i / 24) * Math.PI, z = a + (R + o) * Math.cos(t), y = sh.wheel + (R + o) * Math.sin(t); return [s * (widthAt(z, Math.max(y, at(z)[1] + 0.06)) + l), y, z]; }));
+      for (let i = 0; i + 1 < ring.length; i++) for (let k = 0; k + 1 < rows.length; k++) { push3(pos, ring[i][k], ring[i + 1][k], ring[i + 1][k + 1], [s, 0, 0]); push3(pos, ring[i][k], ring[i + 1][k + 1], ring[i][k + 1], [s, 0, 0]); }
+      g.push(solid(pos, 0.6));
+    }
+    return g;
+  }
+  /** Height of the top surface, for lines on the bonnet and the roof. */
+  function topAt(x: number, z: number) {
+    const r = profile(sh, at(z)), a = Math.abs(x);
+    for (let i = 10; i > 4; i--) if (a <= r[i - 1][0] && a >= r[i][0]) return r[i][1] + ((r[i - 1][1] - r[i][1]) * (a - r[i][0])) / (r[i - 1][0] - r[i][0] || 1);
+    return r[4][1];
+  }
+  /** A thin line on the bonnet or the roof through points (x, z). */
+  function crest(pts: P2[], w: number, lift = 0.004) {
+    const pos: number[] = [];
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [a, b] = [pts[i], pts[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (-(b[1] - a[1]) / l) * w, nz = ((b[0] - a[0]) / l) * w, n = Math.ceil(l / 0.06);
+      const row = Array.from({ length: n + 1 }, (_, j) => { const x = a[0] + ((b[0] - a[0]) * j) / n, z = a[1] + ((b[1] - a[1]) * j) / n; return [[x + nx, z + nz], [x - nx, z - nz]].map(([p, q]) => [p, topAt(p, q) + lift, q]); });
+      for (let j = 0; j < n; j++) { push3(pos, row[j][0], row[j + 1][0], row[j + 1][1], [0, 1, 0]); push3(pos, row[j][0], row[j + 1][1], row[j][1], [0, 1, 0]); }
+    }
+    return solid(pos, 0.6);
+  }
+
   /** Lays a flat outline on the body. End faces take (x, y), sides take (z, y). */
-  function decal(face: Face, outline: P2[], lift = 0.005, cell = 0.05 * coarse) {
+  function laid(face: Face, outline: P2[], lift = 0.005, cell = 0.05 * coarse) {
     const pos: number[] = [], end = face === 'front' ? 1 : face === 'rear' ? -1 : 0, s = face === 'left' ? 1 : -1;
     const lay = ([u, y]: P2) => {
       if (!end) return [s * (Math.max(0, widthAt(u, y)) + lift), y, u];
@@ -77,8 +227,11 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
         }
       }
     }
-    return solid(pos, 0.6);
+    return pos;
   }
+  const holes: [Face, P2[]][] = [];
+  /** A window: glass on the body and a hole in the metal behind it. */
+  const decal = (face: Face, outline: P2[], lift = 0.005, cell = 0.05 * coarse) => { holes.push([face, hull(outline)]); return paint(solid(laid(face, outline, lift, cell), 0.6), PANE); };
   // ---- painted shell
   const zs = [-H, H];
   for (let z = -H; z < H; z += Math.abs(z) > H - 0.515 ? 0.02 * coarse : 0.07 * coarse) zs.push(z);
@@ -113,8 +266,11 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
     }
   }
 
-  const body = [solid(upper, 0.5)], glass: THREE.BufferGeometry[] = [], trim = [paint(solid(under, 0.6), GAP), paint(solid(plastic, 0.5), BLACK)];
-  const put = (face: Face, p: P2[], color: number, lift = 0.005, cell = 0.05 * coarse) => trim.push(paint(decal(face, p, lift, cell), color));
+  const body: THREE.BufferGeometry[] = [], rims: [Face, number[]][] = [], glass: THREE.BufferGeometry[] = [], trim = [paint(solid(under, 0.6), GAP), paint(solid(plastic, 0.5), BLACK)];
+  const put = (face: Face, p: P2[], color: number, lift = 0.005, cell = 0.05 * coarse) => {
+    const pos = laid(face, p, lift, cell);
+    if (color === GAP && lift === 0.004) rims.push([face, pos]); else trim.push(paint(solid(pos, 0.6), color)); // frames of windows are cut open together with the body
+  };
   const plain = (g: THREE.BufferGeometry) => { const o = g.index ? g.toNonIndexed() : g; o.deleteAttribute('uv'); o.deleteAttribute('color'); return o; };
 
   /** A side window between two points along the car: flat sill, top edge following the roof. */
@@ -130,6 +286,34 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
       put(side, [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]], color, lift, 0.09 * coarse);
     }
   };
-  const done = () => ({ body: merge(body), glass: merge(glass), trim: merge(trim) });
-  return { H, at, widthAt, endAt, decal, body, glass, trim, put, plain, pane, gap, done };
+  /** Seats, dashboard, door cards and headlining, seen through the glass. Positions are along the car: windscreen foot, front and rear backrests, tailgate or parcel shelf. */
+  function cabin(o: { foot: number; front: number; rear: number; back: number; cloth: number; panel: number; roof: number }) {
+    const inner = (z: number) => at(z)[2] * 0.955 - 0.045, belt = (z: number) => at(z)[3], sheet = (a: number[][], n: number[], c: number) => { const p: number[] = []; push3(p, a[0], a[1], a[2], n); push3(p, a[0], a[2], a[3], n); trim.push(paint(solid(p, 0.5), c)); };
+    const block = (w: number, h: number, d: number, x: number, y: number, z: number, c: number, tilt = 0, r = 0.05) => trim.push(paint(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, h * 0.45, d * 0.45)).rotateX(tilt).translate(x, y, z), c));
+    const N = 14, zs = Array.from({ length: N + 1 }, (_, i) => o.foot + ((o.back - o.foot) * i) / N);
+    for (let i = 0; i < N; i++) {
+      const [a, b] = [zs[i], zs[i + 1]];
+      for (const s of [1, -1]) {
+        sheet([[s * inner(a), 0.6, a], [s * inner(b), 0.6, b], [s * inner(b), belt(b), b], [s * inner(a), belt(a), a]], [-s, 0, 0], o.panel);
+        sheet([[s * inner(a), belt(a), a], [s * inner(b), belt(b), b], [s * (inner(b) + 0.04), belt(b), b], [s * (inner(a) + 0.04), belt(a), a]], [0, 1, 0], o.panel);
+      }
+      const ra = at(a)[4], rb = at(b)[4], high = roof - 0.13;
+      if (ra > high && rb > high) sheet([[-at(a)[5] + 0.02, ra - 0.056, a], [at(a)[5] - 0.02, ra - 0.056, a], [at(b)[5] - 0.02, rb - 0.056, b], [-at(b)[5] + 0.02, rb - 0.056, b]], [0, -1, 0], o.roof);
+    }
+    const top = (z: number) => at(z)[4] - 0.27, W = inner(o.foot) * 2 - 0.02;
+    block(W, 0.26, 0.5, 0, belt(o.foot) - 0.125, o.foot - 0.27, o.panel); block(0.4, 0.09, 0.24, 0.36, belt(o.foot) + 0.02, o.foot - 0.4, o.panel);
+    const wz = o.foot - 0.66, wy = belt(o.foot) - 0.01;
+    trim.push(paint(new THREE.TorusGeometry(0.185, 0.015, 6, 22).rotateX(0.42).translate(0.36, wy, wz), BLACK)); block(0.13, 0.1, 0.05, 0.36, wy, wz + 0.01, BLACK, 0.42); block(0.34, 0.035, 0.02, 0.36, wy, wz + 0.01, BLACK, 0.42, 0.01);
+    for (const x of [0.36, -0.36]) { block(0.5, 0.64, 0.14, x, top(o.front) - 0.42, o.front + 0.05, o.cloth, -0.2); block(0.26, 0.17, 0.09, x, top(o.front), o.front - 0.04, o.cloth, -0.12); }
+    block(1.22, 0.6, 0.14, 0, top(o.rear) - 0.42, o.rear + 0.05, o.cloth, -0.22); for (const x of [0.38, -0.38]) block(0.26, 0.13, 0.08, x, top(o.rear) - 0.04, o.rear - 0.04, o.cloth, -0.12);
+    if (o.rear - 0.12 > o.back) sheet([[-inner(o.rear), belt(o.rear) - 0.05, o.rear - 0.1], [inner(o.rear), belt(o.rear) - 0.05, o.rear - 0.1], [inner(o.back), belt(o.back) - 0.05, o.back], [-inner(o.back), belt(o.back) - 0.05, o.back]], [0, 1, 0], 0x1d1f21);
+    block(0.24, 0.065, 0.03, 0, roof - 0.12, o.foot - 0.66, BLACK, 0, 0.012);
+  }
+  const roof = Math.max(...sh.stations.map((q) => q[4]));
+  const done = () => {
+    const open = (face: Face | null, pos: number[]) => holes.reduce((p, [f, h]) => (face && f !== face ? p : cut(p, f, h)), pos);
+    for (const [f, pos] of rims) trim.push(paint(solid(open(f, pos), 0.6), GAP));
+    return { body: merge([solid(open(null, upper), 0.5), ...body.map(plain)]), glass: merge(glass), trim: merge(trim) };
+  };
+  return { H, at, widthAt, endAt, decal, body, glass, trim, put, plain, pane, gap, wrap, band, strake, strakeFront, lips, crest, topAt, cabin, done };
 }

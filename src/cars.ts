@@ -2,7 +2,8 @@ import { YARD, yardCars } from './yard';
 import * as THREE from 'three/webgpu';
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { town, inPlay, along, isCarRoad, lineDist, segDist, rng } from './map';
-import { box, cyl, merge, paint, painted } from './util';
+import { T, box, cyl, merge, paint, painted } from './util';
+import { BLACK, CHROME, RED } from './carkit';
 import type { Collision } from './collision';
 import { ARCH, roofOf, section, smooth, type Shape, type Station } from './carbody';
 import type { View } from './view';
@@ -28,6 +29,8 @@ const VAN: Shape = {
 };
 /** The last type is the player's own car and is never parked around the district. */
 const SHAPES = [SEDAN, HATCH, SUV, VAN, SORENTO, JAZZ, PASSAT, E34, XTRAIL];
+/** Painted so dark that they need a material of their own. */
+const DARK = new Set([XTRAIL, PASSAT, E34]);
 /** Detailed close-up models; the far version is swept from the same cross-sections. */
 const DETAILED = new Map([[SORENTO, sorentoGeo], [JAZZ, jazzGeo], [PASSAT, passatGeo], [E34, e34Geo]]);
 
@@ -101,17 +104,52 @@ function details(sh: Shape, at: (z: number) => Station) {
   return g;
 }
 
-/** Unit-radius wheel, axle along x: rounded tyre, rim lip and five split spokes. */
-function wheelGeo(fine: boolean) {
-  if (!fine) return merge([paint(new THREE.CylinderGeometry(1, 1, 0.62, 12).rotateZ(Math.PI / 2), 0x151516), paint(new THREE.CylinderGeometry(0.62, 0.62, 0.66, 10).rotateZ(Math.PI / 2), 0x8d9296)]);
-  const lathe = (p: [number, number][], c: number, seg = 32) => paint(new THREE.LatheGeometry(p.map(([r, x]) => new THREE.Vector2(r, x)), seg).rotateZ(Math.PI / 2), c);
-  const g = [lathe([[0.66, -0.3], [0.9, -0.32], [0.98, -0.25], [1, -0.12], [1, 0.12], [0.98, 0.25], [0.9, 0.32], [0.66, 0.3]], 0x151516),
-    lathe([[0.7, -0.29], [0.66, -0.31], [0.62, -0.26], [0.6, 0], [0.62, 0.26], [0.66, 0.31], [0.7, 0.29]], 0xb4b9bd), lathe([[0, 0.02], [0.61, 0.02]], 0x1b1c1e), lathe([[0, -0.02], [0.61, -0.02]], 0x1b1c1e)];
+type Rim = 'plain' | 'split' | 'turbine' | 'star';
+/** Rims of the real models. */
+const RIMS: Rim[] = ['plain', 'split', 'turbine', 'star'], RIM_OF = new Map<Shape, Rim>([[XTRAIL, 'split'], [E34, 'turbine'], [PASSAT, 'star'], [SORENTO, 'split']]);
+/** Unit-radius wheel, axle along x: tyre with grooves, dished rim, brake disc and the spokes of the model. */
+function rimGeo(kind: Rim) {
+  const lathe = (p: [number, number][], c: number, seg = 40) => paint(new THREE.LatheGeometry(p.map(([r, x]) => new THREE.Vector2(r, x)), seg).rotateZ(Math.PI / 2), c);
+  const SILVER = 0xb4b9bd, DARK = 0x1b1c1e, g: THREE.BufferGeometry[] = [];
+  const half: [number, number][] = [[0.63, 0.29], [0.7, 0.325], [0.76, 0.318], [0.775, 0.332], [0.88, 0.335], [0.955, 0.3], [0.99, 0.24], [1, 0.19], [0.972, 0.185], [0.972, 0.155], [1, 0.15], [1, 0.05], [0.972, 0.045], [0.972, 0.015], [1, 0.01]];
+  g.push(lathe([...half, ...half.map(([r, x]): [number, number] => [r, -x]).reverse()], 0x151516));
+  g.push(lathe([[0.655, -0.31], [0.625, -0.318], [0.6, -0.27], [0.585, -0.1], [0.585, 0.1], [0.6, 0.27], [0.625, 0.318], [0.655, 0.31]], SILVER));
+  /** One spoke as a tapered bar from the hub to the rim, turned by `a` and leaning by `lean`. */
+  const bar = (s: number, a: number, w0: number, w1: number, lean = 0, r0 = 0.1, r1 = 0.6, c = SILVER) => {
+    const b = new THREE.BoxGeometry(0.075, r1 - r0, 1), p = b.attributes.position;
+    for (let i = 0; i < p.count; i++) { const t = p.getY(i) / (r1 - r0) + 0.5, r = r0 + t * (r1 - r0); p.setXYZ(i, p.getX(i) + s * (0.2 + 0.045 * Math.sin(t * Math.PI * 0.6)), r, p.getZ(i) * (w0 + (w1 - w0) * t) + lean * t); }
+    b.computeVertexNormals();
+    g.push(paint(b.rotateX(a), c));
+  };
   for (const s of [-1, 1]) {
-    g.push(cyl(0.13, 0.11, 0.1, 0, 0, 0, 0x9ba1a5, 14).rotateZ(Math.PI / 2).translate(s * 0.22, 0, 0));
-    for (let i = 0; i < 5; i++) for (const o of [-0.13, 0.13]) g.push(box(0.07, 0.56, 0.085, s * 0.21, 0.36, 0, 0x9ba1a5).rotateX((i * Math.PI * 2) / 5 + o));
+    g.push(lathe([[0, s * 0.05], [0.45, s * 0.05], [0.45, s * 0.02]], 0x7f8487), box(0.09, 0.2, 0.16, s * 0.06, 0.38, 0, 0x4a4e52).rotateX(1.9)); // disc and caliper
+    const n = kind === 'turbine' ? 20 : 5;
+    for (let i = 0; i < n; i++) {
+      const a = (i * Math.PI * 2) / n;
+      if (kind === 'turbine') bar(s, a, 0.028, 0.036, 0.09 * s, 0.17, 0.61, 0xa9aeb2);
+      else if (kind === 'star') bar(s, a, 0.21, 0.13);
+      else if (kind === 'split') for (const o of [-1, 1]) bar(s, a, 0.075, 0.055, o * 0.085, 0.12);
+      else for (const o of [-0.13, 0.13]) bar(s, a + o, 0.085, 0.075);
+    }
+    const hub = kind === 'turbine' ? 0.19 : 0.15;
+    g.push(cyl(hub, hub * 0.92, 0.06, 0, 0, 0, SILVER, 20).rotateZ(-s * Math.PI / 2).translate(s * 0.235, 0, 0), cyl(0.085, 0.08, 0.02, 0, 0, 0, kind === 'turbine' ? 0x1f6fb5 : 0x2b3034, 16).rotateZ(-s * Math.PI / 2).translate(s * 0.272, 0, 0));
+    for (let i = 0; i < 5; i++) { const a = ((i + 0.5) * Math.PI * 2) / 5; g.push(cyl(0.016, 0.016, 0.03, 0, 0, 0, DARK, 6).rotateZ(Math.PI / 2).translate(s * 0.255, Math.cos(a) * 0.118, Math.sin(a) * 0.118)); }
   }
   return merge(g);
+}
+/** Surface of trim parts by their colour: roughness and metalness for every vertex, so one material draws rubber, plastic, lenses and chrome. */
+const FINISH = new Map<number, [number, number]>([
+  ...[CHROME, 0xd5dbdf, 0xe6edf1, 0xe3eaef, 0x9fb2bf, 0xdfe6ea].map((c): [number, [number, number]] => [c, [0.14, 0.85]]), [0xb4b9bd, [0.3, 0.6]], [0xa9aeb2, [0.3, 0.6]], [0x7f8487, [0.35, 0.7]],
+  ...[RED, 0xd98420, 0xb7c1c8, 0x59636b, 0xf0d8d4, 0xe9dcd8, 0x7a0a0e].map((c): [number, [number, number]] => [c, [0.12, 0]]), [BLACK, [0.5, 0]], [0x151516, [0.88, 0]]]);
+function finish(g: THREE.BufferGeometry) {
+  const c = g.attributes.color, out = new Float32Array(c.count * 2), col = new THREE.Color();
+  for (let i = 0; i < c.count; i++) out.set(FINISH.get(col.fromBufferAttribute(c, i).getHex()) ?? [0.5, 0], i * 2);
+  g.setAttribute('finish', new THREE.BufferAttribute(out, 2));
+  return g;
+}
+/** Plain wheel for cars in the distance. */
+function wheelGeo() {
+  return merge([paint(new THREE.CylinderGeometry(1, 1, 0.62, 12).rotateZ(Math.PI / 2), 0x151516), paint(new THREE.CylinderGeometry(0.62, 0.62, 0.66, 10).rotateZ(Math.PI / 2), 0x8d9296)]);
 }
 
 export interface Car {
@@ -133,8 +171,8 @@ const COLORS = [0xf2f2f0, 0xf2f2f0, 0xe6e7e8, 0x15161a, 0x15161a, 0x2a2d31, 0x83
 const PARKED = 0.55;
 /** Factory colours of the real models; the rest take any of COLORS. */
 const LIVERY: Record<number, number[]> = {
-  4: [0xf0f0ee, 0xf0f0ee, 0xa9adb1, 0x15161a, 0x1c2c44, 0x8f8676], 5: [0xb3241c, 0xb3241c, 0xe9e8e2, 0x2f5f8f, 0xa9adb1], 6: [0x1b2f5c, 0xa9adb1, 0x5a1420, 0x1f3a33, 0x15161a, 0xe6e7e8],
-  7: [0x173a20], // Oxford Green metallic
+  4: [0xf0f0ee, 0xf0f0ee, 0xa9adb1, 0x15161a, 0x1c2c44, 0x8f8676], 5: [0xb3241c, 0xb3241c, 0xe9e8e2, 0x2f5f8f, 0xa9adb1], 6: [0x0b0c0e],
+  7: [0x1b4327], // Oxford Green metallic
 };
 const CIRCLES = [-0.68, 0, 0.68];
 /** Engine power over mass by car type, W/kg, and engine revs per m/s in each gear. */
@@ -144,6 +182,7 @@ export class Cars {
   list: Car[] = [];
   /** Meshes per detail level (0 close, 1 far), then per car type. */
   private parts: { body: THREE.InstancedMesh; glass: THREE.InstancedMesh; trim: THREE.InstancedMesh }[][] = [[], []];
+  /** Close wheels by rim, then the distant ones. */
   private wheels: THREE.InstancedMesh[] = [];
 
   constructor(scene: THREE.Scene, private col: Collision, spawn: { x: number; z: number; yaw: number }, asphalt: (x: number, z: number) => boolean) {
@@ -165,8 +204,16 @@ export class Cars {
     // black paint: lacquer only, with weak reflections, because the sky map has no dark ground and would turn the sides grey
     const blackMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.6, metalness: 0, specularIntensity: 0, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide });
     const glassMat = painted(0.03, 0.6, THREE.DoubleSide);
-    const trimMat = painted(); trimMat.roughness = 0.35; trimMat.side = THREE.DoubleSide;
-    for (const [m, k] of [[paintMat, 0.3], [blackMat, 0.13], [glassMat, 0.6]] as const) { m.envMap = scene.environment; m.envMapIntensity = k; }
+    const trimMat = painted(); trimMat.side = THREE.DoubleSide;
+    trimMat.roughnessNode = T.attribute('finish', 'vec2').x; trimMat.metalnessNode = T.attribute('finish', 'vec2').y;
+    // see-through glass of the detailed models: nearly clear face on, a mirror at a flat angle; lamp covers are clearer still
+    const clearMat = painted(0.03, 0, THREE.DoubleSide);
+    clearMat.transparent = true; clearMat.depthWrite = false;
+    const edge = T.normalView.dot(T.positionViewDirection).abs().oneMinus().pow(3);
+    clearMat.opacityNode = T.mix(0.42, 0.1, T.step(0.4, T.vertexColor().g)).add(edge.mul(0.5));
+    for (const [m, k] of [[paintMat, 0.3], [blackMat, 0.13], [glassMat, 0.6], [clearMat, 0.7], [trimMat, 0.28]] as const) { m.envMap = scene.environment; m.envMapIntensity = k; }
+    // the sky map has no ground, so surfaces that look down would glow: shade them by hand
+    for (const m of [paintMat, blackMat, trimMat]) m.aoNode = T.smoothstep(-0.75, 0.1, T.normalWorld.y).mul(0.8).add(0.2);
     const r = rng(21);
     for (const c of this.list) c.color.setHex(c === this.list[0] ? 0x0b0c0e : c.type === 3 ? 0xeeeeec : (LIVERY[c.type] ?? COLORS)[(r() * (LIVERY[c.type] ?? COLORS).length) | 0]);
     const add = (g: THREE.BufferGeometry, m: THREE.Material, n: number, cast: boolean) => {
@@ -178,12 +225,13 @@ export class Cars {
     let own: ReturnType<typeof xtrailGeo> | undefined;
     for (const lod of [0, 1]) {
       SHAPES.forEach((s, t) => {
-        const g = s === XTRAIL ? (own ??= xtrailGeo()) : lod === 0 && DETAILED.has(s) ? DETAILED.get(s)!() : carGeo(s, lod === 0), n = this.list.filter((c) => c.type === t).length, body = add(g.body, s === XTRAIL ? blackMat : paintMat, n, true);
+        const g = s === XTRAIL ? (own ??= xtrailGeo()) : lod === 0 && DETAILED.has(s) ? DETAILED.get(s)!() : carGeo(s, lod === 0), n = this.list.filter((c) => c.type === t).length, body = add(g.body, DARK.has(s) ? blackMat : paintMat, n, true);
         body.setColorAt(0, new THREE.Color());
-        this.parts[lod].push({ body, glass: add(paint(g.glass, 0x39444c), glassMat, n, true), trim: add(g.trim, trimMat, n, lod === 0) });
+        this.parts[lod].push({ body, glass: g.glass.hasAttribute('color') ? add(g.glass, clearMat, n, true) : add(paint(g.glass, 0x39444c), glassMat, n, true), trim: add(finish(g.trim), trimMat, n, lod === 0) });
       });
-      this.wheels.push(add(wheelGeo(lod === 0), trimMat, this.list.length * 4, lod === 0));
     }
+    for (const r of RIMS) this.wheels.push(add(finish(rimGeo(r)), trimMat, this.list.filter((c) => (RIM_OF.get(c.shape) ?? 'plain') === r).length * 4, true));
+    this.wheels.push(add(finish(wheelGeo()), trimMat, this.list.length * 4, false));
   }
 
   private park(spawn: { x: number; z: number; yaw: number }) {
@@ -357,16 +405,17 @@ export class Cars {
       }));
     }
     if (!any) return;
-    for (const lod of [0, 1]) { this.wheels[lod].count = 0; for (const p of this.parts[lod]) p.body.count = p.glass.count = p.trim.count = 0; }
+    for (const w of this.wheels) w.count = 0;
+    for (const lod of [0, 1]) { for (const p of this.parts[lod]) p.body.count = p.glass.count = p.trim.count = 0; }
     for (const c of this.list) {
       const d = Math.hypot(c.x - x, c.z - z);
       if (d > 280 || !view.sees(c.x, 0.8, c.z, 4.5)) continue; // the ball also covers the car's shadow
-      const lod = d < 32 ? 0 : 1, p = this.parts[lod][c.type], i = p.body.count, w = this.wheels[lod];
+      const lod = d < 32 ? 0 : 1, p = this.parts[lod][c.type], i = p.body.count, w = this.wheels[lod ? RIMS.length : RIMS.indexOf(RIM_OF.get(c.shape) ?? 'plain')];
       for (const m of [p.body, p.glass, p.trim]) { m.setMatrixAt(i, c.frame); m.count = i + 1; }
       p.body.setColorAt(i, c.color);
       for (const q of c.wheels) w.setMatrixAt(w.count++, q);
     }
-    for (const lod of [0, 1]) for (const m of [this.wheels[lod], ...this.parts[lod].flatMap((p) => [p.body, p.glass, p.trim])]) {
+    for (const m of [...this.wheels, ...this.parts.flat().flatMap((p) => [p.body, p.glass, p.trim])]) {
       m.visible = m.count > 0;
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
