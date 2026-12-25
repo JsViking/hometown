@@ -17,6 +17,13 @@ export const town = data as unknown as TownMap;
   // the cut corner by the street is the open passage built in magnit.ts
   shop.outer = [[-195.9, 50.85], [-169, 73.79], [-191.2, 99.83], [-195.42, 96.23], [-197.56, 98.74], [-238.19, 64.08], [-225.37, 49.04], [-211.58, 60.8], [-202.85, 50.55], [-197.3, 55.3]];
   own('2А').style = 'pavilion'; own('2Б').style = 'lodge'; own('10 к2').style = 'nursery'; own('12 к3').style = 'campus'; own('12 к4').style = 'clinic'; own('2 к3').style = 'garden';
+  // the north: styles from panoramas; the shop at the foot of 9 к1 has one floor only
+  const tower = own('9 к1'), foot: P2[] = [[-203.5, -364.4], [-203.5, -351.6], [-217.9, -335.2], [-235.5, -350.6], [-222.1, -365.8]];
+  town.buildings.push({ ...tower, id: tower.id + 1, num: '', levels: 1, style: 'cafe', holes: [], outer: foot });
+  tower.outer = [[-203.7, -406.1], [-203.5, -364.4], [-222.1, -365.8], [-222.1, -381.8], [-227.1, -381.8], [-227.2, -392.2], [-222.6, -392.3], [-222.6, -406.1]];
+  tower.style = 'brickTower'; own('5 к4').style = 'brickRed'; own('9 к2').style = own('5 к3').style = 'brickWhite'; own('7 к1').style = 'panelCream'; own('13').style = 'dealer';
+  Object.assign(own('11'), { style: 'schoolCream', levels: 3 }); Object.assign(own('11 к2'), { style: 'clinicGrey', levels: 4 });
+  Object.assign(town.buildings.find((b) => b.addr === 'Зональная улица, 8 с1')!, { style: 'manor', levels: 3 });
   for (const b of town.buildings) if (b.style === 'retail' && Math.hypot(b.outer[0][0] + 173, b.outer[0][1] - 116) < 9) b.style = 'kiosk';
   for (const b of town.barriers) if (b.style === 'school' && b.pts[0][0] === -197.55) b.style = 'sheet';
   // the fence behind school 12 к3 stands on the grass past the kerb of the drive, not on its asphalt
@@ -49,6 +56,11 @@ export const town = data as unknown as TownMap;
     });
   };
   behind([-76.67, -473.49], 'Зональная улица', 2.7);
+  // cottages 8 and 10: bars behind an asphalt pavement
+  town.barriers.push({ style: 'bars', north: true, pts: [[-77.7, -478], [-96.4, -541]] });
+  town.roads.push({ kind: 'footway', name: '', width: 1.9, tunnel: false, asphalt: true, north: true, pts: [[-78.7, -477.7], [-97.4, -540.7]] });
+  // the pavements of the north are of asphalt too
+  for (const r of town.roads) if (r.kind === 'footway' && r.pts.every(([x, z]) => z < -370 && z > -625 && x > -240 && x < -55)) r.asphalt = true;
   behind([93.19, 56.83], 'улица Кренкеля', 0.9);
 }
 

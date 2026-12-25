@@ -18,6 +18,10 @@ const BLUE_WINDOW = 4, BLUE_STAIR = 5, WHITE_TILES = 6;
 const RIBBED = 7;
 /** Blank wall whose windows are made by hand elsewhere: no streaks from sills. */
 const BARE = 8;
+/** Courses of bricks; big square cladding tiles. */
+const BRICK = 9, SLABS = 10;
+/** Plaster without floors or windows: water runs down from the roof only. */
+const BLANK = 11;
 
 interface Style {
   fh: number; bay: number; plinth: number; top: number;
@@ -27,6 +31,14 @@ interface Style {
   street: string; yard: string; end: string;
   /** Walls up to this length take the `end` letters. */
   endMax: number;
+  /** Houses of the northern part. Letters there also: B rounded glazed bay, G open gallery, E window over an entrance. The row of letters is centred on every wall. */
+  free?: boolean;
+  /** Colour and look of the wall behind single letters, `W` for those not named. */
+  skins?: Record<string, [number, number]>;
+  /** Belts over all letters: from floor, to floor, colour, look; below zero counts from the top. */
+  bands?: [number, number, number, number][];
+  /** Colour of the rounded bays. */
+  bulge?: number;
 }
 const S = (s: Partial<Style>): Style => ({
   fh: 2.8, bay: 3.3, plinth: 0.9, top: 0.9, base: 0xe6e5e0, accent: 0xe0b23a, plinthColor: 0x6f6e6c,
@@ -56,6 +68,33 @@ const STYLES: Record<string, Style> = {
   veranda: S({ base: 0xb98a4a, fh: 2.5, bay: 3, seams: 0, plinth: 0.3, top: 0.1, street: '_', yard: '_', end: '_' }),
 };
 
+// The northern part of the ring, from panoramas.
+const ORANGE = 0xc68450, RED = 0xb3694a, CREAM = 0xd9c6a0, WHITE = 0xdfe0de;
+Object.assign(STYLES, {
+  // 9 к1: orange brick with cream bays, cream upper floors, a light ground floor
+  brickTower: S({ free: true, fh: 2.95, bay: 3.3, base: ORANGE, plinthColor: 0x7d6a5c, seams: 0, top: 1.6, win: [1.5, 1.5], street: 'WBBWNWBBW', yard: 'WBBWNWBBW', loggia: CREAM, bulge: CREAM,
+    skins: { W: [ORANGE, BRICK], B: [CREAM, BRICK], N: [ORANGE, BRICK] }, bands: [[0, 1.1, 0xd3cec1, SMOOTH], [15.92, 16.12, CREAM, SMOOTH], [-1.9, 99, CREAM, BRICK]] }),
+  // 5 к4: the same bricks over two dark red floors
+  brickRed: S({ free: true, fh: 2.95, bay: 3.4, base: ORANGE, plinthColor: 0x5d2c22, seams: 0, top: 1.6, win: [1.5, 1.5], street: 'WBLWBNBWLBW', yard: 'WBLWBNBWLBW', loggia: CREAM, bulge: CREAM,
+    skins: { W: [ORANGE, BRICK], B: [CREAM, BRICK], L: [CREAM, BRICK] }, bands: [[0, 2, 0x96503f, BRICK], [2, 2.2, CREAM, SMOOTH], [-1.9, 99, CREAM, BRICK]] }),
+  // 9 к2 and 5 к3: red brick between white columns of bays and open galleries, white belts
+  brickWhite: S({ free: true, fh: 2.85, bay: 3.4, base: RED, plinthColor: 0x8b8d8d, seams: 0, top: 1.4, win: [1.5, 1.45], street: 'WGBEWWBGW', yard: 'WGBWWWBGW', loggia: 0xe8e8e6, bulge: 0xe4e5e3,
+    skins: { W: [RED, BRICK], B: [WHITE, SMOOTH], G: [WHITE, SMOOTH] }, bands: [[0, 2.6, 0xc9cac9, SMOOTH], [6.93, 7.13, WHITE, SMOOTH], [11.93, 12.13, WHITE, SMOOTH], [-0.75, 99, WHITE, SMOOTH]] }),
+  // 7 к1: cream panels with columns of loggias over a sand-coloured ground floor
+  panelCream: S({ free: true, fh: 2.8, bay: 3.3, base: 0xdcdad0, plinthColor: 0x8d6a50, top: 1.4, win: [1.5, 1.45], street: 'WLBWEWWLLW', yard: 'WLBWNWWLLW', loggia: 0xd6cdb4, bulge: 0xe6e3d8,
+    skins: { W: [0xdcdad0, PLAIN] }, bands: [[0, 1.05, 0xcdb689, SLABS]] }),
+  // school 11: cream plaster, wide windows
+  schoolCream: S({ free: true, base: 0xe0d2b0, fh: 3.7, bay: 3.8, win: [2.7, 1.95], seams: 0, plinth: 0.7, top: 1.3, street: 'W', yard: 'W', skins: { W: [0xe0d2b0, SMOOTH], _: [0xe0d2b0, BLANK] } }),
+  // 11 к2: grey tiles, blue strips between the parts and a blue ground floor
+  clinicGrey: S({ free: true, base: 0xaaa69d, fh: 3.5, bay: 3.9, win: [3, 1.75], seams: 0, plinth: 0.5, top: 1.5, street: 'WWAWWWAWW', yard: 'WWAWWWAWW', skins: { W: [0xaaa69d, SLABS], A: [0x5c7f9f, SMOOTH] }, bands: [[0, 0.95, 0x5c7f9f, SMOOTH]] }),
+  // 13: a car dealer in dark cladding
+  dealer: S({ free: true, base: 0x3b3f44, fh: 4.6, bay: 6, seams: 0, plinth: 0.3, top: 0.6, street: '_', yard: '_', skins: { W: [0x3b3f44, SLABS] } }),
+  // the shop at the foot of 9 к1
+  cafe: S({ free: true, base: 0xcfc3aa, plinthColor: 0x8a4a34, fh: 4, bay: 4, seams: 0, plinth: 0.7, top: 0.6, street: '_', yard: '_', skins: { W: [0xcfc3aa, SLABS] } }),
+  // Зональная, 8 с1: white with brick between the pilasters
+  manor: S({ free: true, base: 0xe0ded7, plinthColor: 0x8b867c, fh: 3, bay: 1.9, win: [1.25, 1.5], seams: 0, plinth: 1, top: 0.2, street: '_W', yard: '_W', skins: { W: [0xc3ad86, BRICK], _: [0xe0ded7, BLANK] }, bands: [[0, 1, 0xe0ded7, SMOOTH]] }),
+});
+
 // 10 к1, from panoramas: the same series as 2 к1, with a blank belt under the roof
 STYLES.blueTen = { ...STYLES.blue, accent: 0x587f94, top: 1.9 };
 const isTen = (b: Building) => b.num === '10 к1';
@@ -64,7 +103,7 @@ export const baseColor = (b: Building) => new THREE.Color(b.num === '2 к3' ? 0x
 export const heightOf = (b: Building) => { const s = styleOf(b); return s.plinth + b.levels * s.fh + s.top; };
 
 function wallMaterial() {
-  const { attribute, texture, mix, smoothstep, fract, abs, step, vec2, vec3, float, min, positionWorld } = T;
+  const { attribute, texture, mix, smoothstep, fract, abs, step, vec2, vec3, float, min, max, positionWorld } = T;
   const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.88 });
   // face: metres from the bay's left edge, height, bay width, kind; grid: floor height, plinth, seams, far windows
   const face = attribute('face', 'vec4'), grid = attribute('grid', 'vec4');
@@ -103,6 +142,12 @@ function wallMaterial() {
   // upright ribs, averaged out far away
   const pitch = u.div(0.19), groove = mix(float(0.3), smoothstep(0.24, 0.36, abs(fract(pitch).sub(0.5))), smoothstep(0.5, 0.15, fwidth(pitch)));
   c = c.mul(groove.mul(0.34).mul(inside(cell, 0.1, 0.9)).mul(is(RIBBED)).oneMinus());
+  // courses of bricks and big tiles; both fade away with distance
+  const course = y.div(0.085), brick = vec2(fract(u.div(0.26).add(T.floor(course).mul(0.5))), fract(course)), nearBrick = smoothstep(0.6, 0.15, fwidth(course));
+  const mortar = max(smoothstep(0.1, 0.03, min(brick.x, brick.x.oneMinus()).mul(3)), smoothstep(0.16, 0.06, min(brick.y, brick.y.oneMinus())));
+  c = mix(c, c.mul(0.6).add(0.16), mortar.mul(nearBrick).mul(is(BRICK)).mul(0.55));
+  const plate = fract(vec2(u.div(0.6), y.div(0.6))), pj = min(min(plate.x, plate.x.oneMinus()), min(plate.y, plate.y.oneMinus()));
+  c = c.mul(smoothstep(0.03, 0.01, pj).mul(smoothstep(0.35, 0.08, fwidth(y.div(0.6)))).mul(is(SLABS)).mul(0.4).oneMinus());
   c = c.mul(streak.b.mul(0.2).add(0.88));
   // painted windows for buildings in the distance
   const wx = smoothstep(0.24, 0.22, abs(s.sub(0.5))), wy = smoothstep(0.27, 0.25, abs(cell.sub(0.55)));
@@ -115,7 +160,7 @@ function wallMaterial() {
   const wall = step(grid.y, y), skin = onBox(mix(float(layer('concrete')), float(layer('plaster')), wall).add(0.5).floor(), 2), k = AMOUNT.mul(mix(float(1), isBlue.max(is(TILED)).mul(0.6).oneMinus().mul(0.75), wall));
   // water runs from the seams between floors and from the ends of the window sills
   const sill = smoothstep(0.07, 0.02, abs(abs(s.sub(0.5)).sub(0.22))).mul(smoothstep(0, 0.3, cell)).mul(smoothstep(0.34, 0.28, cell)).mul(step(kind, BARE - 0.5));
-  const under = smoothstep(0.55, 1, cell).mul(0.75).add(sill.mul(1.2)).add(0.3).mul(farWin.oneMinus()).mul(wall);
+  const under = smoothstep(0.55, 1, cell).mul(0.75).add(sill.mul(1.2)).mul(is(BLANK).oneMinus()).add(0.3).mul(farWin.oneMinus()).mul(wall);
   mat.colorNode = mix(plinth, c, wall).mul(weathered(y, under)).mul(mix(vec3(1), skin.ratio, k.mul(nearby(30, 0.35))));
   mat.normalNode = skin.normal(k.mul(farWin.oneMinus()));
   mat.roughnessNode = mix(float(0.9), float(0.25), farWin);
@@ -147,18 +192,40 @@ function windowGeo(w: number, h: number) {
   return { solid: merge(parts), glass: new THREE.PlaneGeometry(w, h).translate(0, 0, 0.022) };
 }
 /** `kind`: plain, with a parapet of corrugated sheet, or such a one left open. */
-function loggiaGeo(w: number, fh: number, kind: '' | 'sheet' | 'open' = '') {
+function loggiaGeo(w: number, fh: number, kind: '' | 'sheet' | 'open' | 'bare' = '') {
   const d = 1.1, sill = 1.05, W = w - 0.12, solid = [
     box(w, 0.16, d + 0.06, 0, 0.08, d / 2, 0xb4b3ae), // slab
     box(W, sill - 0.16, 0.08, 0, sill / 2 + 0.08, d, 0xffffff), // parapet, tinted per building
     box(0.1, fh, d, -w / 2 + 0.05, fh / 2, d / 2, 0xffffff), box(0.1, fh, d, w / 2 - 0.05, fh / 2, d / 2, 0xffffff),
     box(W, 0.06, 0.08, 0, sill, d, FRAME),
   ];
+  if (kind === 'bare') return { solid: merge(solid), glass: undefined };
   if (kind) for (let i = 0; i < 9; i++) solid.push(box(W / 18, sill - 0.24, 0.05, W * ((i + 0.5) / 9 - 0.5), sill / 2 + 0.08, d + 0.05, 0xdcdcdc));
   if (kind === 'open') return { solid: merge(solid), glass: undefined };
   solid.push(box(W, 0.08, 0.08, 0, fh - 0.04, d, FRAME));
   for (let i = 0; i <= 3; i++) solid.push(box(0.06, fh - sill, 0.07, -W / 2 + (W * i) / 3, (fh + sill) / 2, d, FRAME));
   return { solid: merge(solid), glass: new THREE.PlaneGeometry(W, fh - sill).translate(0, (fh + sill) / 2, d) };
+}
+/** One floor of a rounded bay: a parapet, a band of panes, a lintel. */
+function bayGeo(w: number, fh: number) {
+  const N = 5, a = w / 2 - 0.06, d = 1.05, sill = 0.95, head = fh - 0.32, solid: THREE.BufferGeometry[] = [], glass: THREE.BufferGeometry[] = [];
+  const at = (i: number): P2 => [-a * Math.cos((Math.PI * i) / N), d * Math.sin((Math.PI * i) / N)];
+  for (let i = 0; i < N; i++) {
+    const p = at(i), q = at(i + 1), l = Math.hypot(q[0] - p[0], q[1] - p[1]), turn = Math.atan2(p[1] - q[1], q[0] - p[0]), x = (p[0] + q[0]) / 2, z = (p[1] + q[1]) / 2;
+    const add = (g: THREE.BufferGeometry, list = solid) => list.push(g.rotateY(turn).translate(x, 0, z));
+    add(box(l + 0.03, sill, 0.06, 0, sill / 2, 0, 0xffffff)); add(box(l + 0.03, fh - head, 0.06, 0, (fh + head) / 2, 0, 0xffffff));
+    add(box(l + 0.05, 0.06, 0.12, 0, sill, 0.01, FRAME)); add(box(0.07, head - sill, 0.07, -l / 2, (sill + head) / 2, 0, FRAME));
+    add(new THREE.PlaneGeometry(l, head - sill).translate(0, (sill + head) / 2, 0), glass);
+  }
+  const under = new THREE.Shape(Array.from({ length: N + 1 }, (_, i) => new THREE.Vector2(...at(i))));
+  solid.push(paint(new THREE.ShapeGeometry(under).rotateX(Math.PI / 2), 0xb4b3ae));
+  return { solid: merge(solid), glass: merge(glass) };
+}
+/** Entrance of the northern blocks: a white slab on two posts over a low platform and a steel door. */
+function porchPosts() {
+  const W = 0xe3e4e2, g = [box(5, 0.34, 2.6, 0, 3.1, 1.3, W), box(5.06, 0.05, 2.66, 0, 3.3, 1.33, 0x8c9092), box(5, 0.14, 2.8, 0, 0.07, 1.4, 0x9b9c99), box(2.4, 2.9, 0.08, 0, 1.45, 0.04, 0xcfd0cd), box(1.5, 2.2, 0.08, 0, 1.24, 0.1, 0x3b4146), box(0.03, 2.1, 0.03, 0.25, 1.22, 0.15, 0x22262a), box(0.05, 0.4, 0.06, 0.1, 1.2, 0.17, 0xc4c8ca)];
+  for (const x of [-2.1, 2.1]) g.push(cyl(0.17, 0.17, 2.8, x, 1.54, 2.2, W, 12));
+  return merge(g);
 }
 /** How far the entrances of 2 к2 stand to the right of their stairwells. */
 export const PORCH_SHIFT = 2.4;
@@ -256,6 +323,24 @@ function simplify(ring: P2[]) {
   });
 }
 
+type Row = [y0: number, y1: number, look: number, tone?: number[]];
+/** The wall behind one letter, cut into belts. */
+function rowsOf(st: Style, levels: number, H: number, ch: string): Row[] {
+  const tone = (c: number) => new THREE.Color(c).toArray(), skin = st.skins?.[ch] ?? st.skins!.W, rows: Row[] = [];
+  let from = 0;
+  for (const [a, b, c, look] of st.bands ?? []) {
+    const y = (f: number) => { const k = f < 0 ? levels + f : f; return k <= 0 ? 0 : k >= levels ? H : st.plinth + k * st.fh; };
+    const y0 = y(a), y1 = y(b);
+    if (y0 > from) rows.push([from, y0, skin[1], tone(skin[0])]);
+    if (y1 > y0) rows.push([y0, y1, look, tone(c)]);
+    from = y1;
+  }
+  if (from < H) rows.push([from, H, skin[1], tone(skin[0])]);
+  return rows;
+}
+/** School 11: the gym and the round corner in the north-east have blank walls. */
+const schoolRow = (p: P2, q: P2) => { const x = (p[0] + q[0]) / 2, z = (p[1] + q[1]) / 2; return (x > -161 && z < -448 && z > -513) || Math.hypot(x + 127.15, z + 445.85) < 1 ? '_' : 'W'; };
+
 function hipRoof(b: Building, y: number, color: number, over = 0.5) {
   const ring = simplify(b.outer);
   let best = 0, ang = 0;
@@ -276,6 +361,9 @@ function hipRoof(b: Building, y: number, color: number, over = 0.5) {
 /** The stepped outer corner of 2 к1, from a photo: walls that start at these points get their own letters. */
 const BLUE_CORNER: [number, number, string][] = [[-24, 163.17, '_S'], [-29.34, 169.32, '__A']];
 
+/** Cottages by Зональная seen on panoramas: walls and roof. */
+const COTTAGES: Record<string, [number, number]> = { 'Зональная улица, 5': [0xe4e1d8, 0x8c2434], 'Зональная улица, 3': [0xe4e1d8, 0x8c2434], 'Зональная улица, 10 с1': [0xa3a09a, 0x55585a], 'Зональная улица, 8 с1': [0xe0ded7, 0x3a302c] };
+
 export function buildBuildings(scene: THREE.Scene, col: Collision) {
   const wallMat = wallMaterial(), glassMat = glassMaterial(), solidMat = painted(), benchMat = equipment(), stoneMat = masonry();
   const roofs: THREE.BufferGeometry[][] = [[], []], lifts: THREE.BufferGeometry[][] = [[], []]; // near the player, far away
@@ -288,11 +376,13 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
   const C = new THREE.Color(), ribs: THREE.BufferGeometry[] = [];
 
   for (const b of town.buildings) {
-    const st = styleOf(b), [cx, cz] = centroid(b.outer), near = inPlay(cx, cz, 40), H = heightOf(b), rand = rng(b.id);
+    const st = styleOf(b), [cx, cz] = centroid(b.outer), near = inPlay(cx, cz, st.free && b.levels > 9 ? 75 : st.free || b.addr.startsWith('Зональная') ? 110 : 40), H = heightOf(b), rand = rng(b.id);
     const out = near ? attrs : farAttrs;
     let baseHex = st.base;
     if (b.style === 'cottage') baseHex = [0xc9b797, 0xb06a4a, 0xd9d3c2, 0x8a6b4f, 0xa9b3a0, 0xe0c890][(rand() * 6) | 0];
     if (b.style === 'service') baseHex = [0xdcdcd8, 0xc3c7c9, 0x9fb1c4, 0xd5cbb6][(rand() * 4) | 0];
+    const own3 = COTTAGES[b.addr];
+    if (own3) baseHex = own3[0];
     const base = C.setHex(baseHex).toArray(), accent = C.setHex(st.accent).toArray(), plinthC = C.setHex(st.plinthColor).toArray();
     const wins = new Map<string, THREE.Matrix4[]>(), logs = new Map<string, THREE.Matrix4[]>();
     const put = (m: Map<string, THREE.Matrix4[]>, k: string, x: THREE.Matrix4) => (m.get(k) ?? m.set(k, []).get(k)!).push(x);
@@ -315,9 +405,13 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
       const yard = b.num === '2 к2' ? nx < 0 : (-120 - (p[0] + q[0]) / 2) * nx + (-20 - (p[1] + q[1]) / 2) * nz > 0;
       const step = b.num === '2 к1' ? BLUE_CORNER.find(([x, z]) => Math.hypot(p[0] - x, p[1] - z) < 0.5)?.[2] : undefined;
       const ten = isTen(b) ? walls10(p, L) : undefined;
-      const pat = ten?.pat ?? step ?? (L <= st.endMax ? st.end : yard ? st.yard : st.street);
+      let pat = ten?.pat ?? step ?? (L <= st.endMax ? st.end : yard ? st.yard : st.street);
       let n = ten?.pat.length ?? step?.length ?? Math.max(1, Math.round(L / st.bay));
-      if (!ten && long && pat.length > 4) n = Math.max(1, Math.round(n / pat.length)) * pat.length;
+      if (st.free) {
+        // the middle of the row stands in the middle of the wall
+        const skip = ((Math.ceil(n / pat.length) * pat.length - n) >> 1) % pat.length;
+        pat = b.style === 'schoolCream' ? schoolRow(p, q) : pat.slice(skip) + pat.slice(0, skip);
+      } else if (!ten && long && pat.length > 4) n = Math.max(1, Math.round(n / pat.length)) * pat.length;
       if (L < 1.6) n = 1;
       // the stairwell of 2 к1 is wider than its neighbours
       const blue = b.style === 'blue', wide = (k: number) => (blue && L >= 1.6 && pat[k % pat.length] === 'S' ? 1.5 : 1);
@@ -330,10 +424,11 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
         const kind = b.style === 'clinic' ? BARE : blue ? (ch === 'A' ? BLUE_WINDOW : ch === 'S' ? BLUE_STAIR : WHITE_TILES) : ch === 'O' ? SMOOTH : st === STYLES.ribbed ? RIBBED : ch === 'A' ? TILED : ch === 'S' ? STAIR : st.seams ? PLAIN : SMOOTH;
         const open = ch === 'O', deep = open ? RECESS : 0, x0 = p[0] + dx * from - nx * deep, z0 = p[1] + dz * from - nz * deep, x1 = x0 + dx * w, z1 = z0 + dz * w;
         const belt = H - (ten ? st.top : 0);
-        for (const [Y0, Y1, look] of ten ? [[0, belt, kind], [belt, H, WHITE_TILES]] : [[0, H, kind]]) for (const [X, Y, Z, U] of [[x0, Y0, z0, 0], [x0, Y1, z0, 0], [x1, Y1, z1, w], [x0, Y0, z0, 0], [x1, Y1, z1, w], [x1, Y0, z1, w]]) {
+        const rows: Row[] = st.free ? rowsOf(st, b.levels, H, ch) : ten ? [[0, belt, kind], [belt, H, WHITE_TILES]] : [[0, H, kind]];
+        for (const [Y0, Y1, look, tone] of rows) for (const [X, Y, Z, U] of [[x0, Y0, z0, 0], [x0, Y1, z0, 0], [x1, Y1, z1, w], [x0, Y0, z0, 0], [x1, Y1, z1, w], [x1, Y0, z1, w]]) {
           out.position.push(X, Y, Z); out.normal.push(nx, 0, nz); out.face.push(U, Y, w, look);
           out.grid.push(st.fh, open ? 0 : st.plinth, open ? 0 : st.seams, !near && ch !== '_' && !(blue && ch === 'S') ? 1 : b.num === '2 к2' && yard && long ? -1 : 0);
-          out.base.push(...(open ? [0.76, 0.78, 0.79] : base)); out.accent.push(...accent); out.plinthC.push(...plinthC);
+          out.base.push(...(open ? [0.76, 0.78, 0.79] : tone ?? base)); out.accent.push(...accent); out.plinthC.push(...plinthC);
         }
         if (!near || ch === '_' || open) continue;
         const mx = x0 + (dx * w) / 2, mz = z0 + (dz * w) / 2;
@@ -345,9 +440,23 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
           for (const x of [-half, half]) { const a = at(x, 0), b = at(x, foot); col.segment(a[0], a[1], b[0], b[1], 2); }
           const a = at(-half, foot), c = at(half, foot); col.segment(a[0], a[1], c[0], c[1], 0.15);
         }
+        // one shape stretched to every width keeps the number of draw calls low
+        const stretched = (w: number, y: number) => place(mx, y, mz, yaw).multiply(new THREE.Matrix4().makeScale(w / st.bay, 1, 1));
         for (let f = 0; f < b.levels; f++) {
           const y = st.plinth + f * st.fh;
-          if (ch === 'L' && !(blue && f === 0)) {
+          if (st.free && f === 0 && b.style === 'brickTower') continue; // shop windows, made by hand
+          if (ch === 'E' && f === 0) {
+            ribs.push(porchPosts().applyMatrix4(place(mx, 0, mz, yaw)));
+            for (const x of [-2.1, 2.1]) col.box(mx + dx * x + nx * 2.2, mz + dz * x + nz * 2.2, 0.17, 0.17, yaw, 3);
+            continue;
+          }
+          if (st.free && f > 0 && (ch === 'B' || ch === 'G')) {
+            put(logs, st.bay.toFixed(2) + (ch === 'B' ? 'xbay' : 'xbare'), stretched(w, y));
+            if (ch === 'G') put(wins, `1.9x${st.win[1]}`, place(mx + nx * 0.02, y + st.fh * 0.55, mz + nz * 0.02, yaw));
+            continue;
+          }
+          if (ch === 'L' && !((blue || st.free) && f === 0)) {
+            if (st.free) { put(logs, st.bay.toFixed(2), stretched(w, y)); continue; }
             const open = ten && rand() < 0.14;
             put(logs, w.toFixed(2) + (open ? 'xopen' : ten ? 'xsheet' : ''), place(mx, y, mz, yaw));
             if (open) put(wins, `1.4x${st.win[1]}`, place(mx + nx * 0.02, y + st.fh * 0.55, mz + nz * 0.02, yaw));
@@ -419,6 +528,14 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
           for (const o of [-rib, rib]) ribs.push(box(0.26, H - 0.9, 0.24, 0, 0, 0, 0xb9b6ab).translate(o, (H + 0.9) / 2 + 0.1, 0.06).applyMatrix4(place(mx, 0, mz, yaw)));
         }
       }
+      // arched gables over the loggias at the northern end of 7 к1
+      if (b.style === 'panelCream' && p[0] > -275 && L > 8) for (let k = 0; k + 1 < n; k++) if (pat[k % pat.length] === 'L' && /[LB]/.test(pat[(k + 1) % pat.length])) {
+        const s = (L * (k + 1)) / n, arc = new THREE.Shape().absarc(0, 0, 3, 0, Math.PI, false), hole = new THREE.Path().absarc(0, 0.2, 1.7, 0, Math.PI, false);
+        arc.holes.push(hole);
+        const m = place(p[0] + dx * s, 0, p[1] + dz * s, yaw);
+        ribs.push(paint(new THREE.ExtrudeGeometry(arc, { depth: 0.5, bevelEnabled: false, curveSegments: 12 }).translate(0, H, 0.7), 0xe2dfd3).applyMatrix4(m), box(6, 0.3, 1.2, 0, H + 0.02, 0.6, 0xe2dfd3).applyMatrix4(m), box(3.6, 1.9, 0.1, 0, H + 0.9, 0.65, 0x8a8678).applyMatrix4(m));
+        k++;
+      }
       // a white pier where two sections meet between the recesses
       if (ten && pat === 'AAAA') ribs.push(box(0.3, H - 0.9, 0.2, 0, (H + 0.9) / 2 + 0.1, 0.06, 0xc9c9c4).applyMatrix4(place((p[0] + q[0]) / 2, 0, (p[1] + q[1]) / 2, yaw)));
       // house number plates near the corners
@@ -439,9 +556,9 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
       scene.add(frames, panes);
     }
     for (const [k, ms] of logs) {
-      const [wide, kind = ''] = k.split('x') as [string, '' | 'sheet' | 'open'], g = loggiaGeo(+wide, st.fh, kind);
+      const [wide, kind = ''] = k.split('x') as [string, '' | 'sheet' | 'open' | 'bare' | 'bay'], g = kind === 'bay' ? bayGeo(+wide, st.fh) : loggiaGeo(+wide, st.fh, kind);
       // every flat has clad its balcony in its own way
-      const tints = (kind ? [0xc9ccca, 0xb4babd, 0xdedcd2, 0xa3abb0, 0xd3d6d6] : [st.loggia]).map((c) => new THREE.Color(c));
+      const tints = (kind === 'bay' ? [st.bulge ?? st.loggia] : kind === 'bare' ? [st.loggia] : kind ? [0xc9ccca, 0xb4babd, 0xdedcd2, 0xa3abb0, 0xd3d6d6] : [st.loggia]).map((c) => new THREE.Color(c));
       scene.add(instanced(g.solid, stoneMat, ms, true, ms.map(() => tints[(rand() * tints.length) | 0])));
       if (g.glass) scene.add(instanced(g.glass, glassMat, ms, false));
     }
@@ -450,8 +567,8 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
     const shape = new THREE.Shape(rings[0].map(([x, z]) => new THREE.Vector2(x, -z)));
     rings.slice(1).forEach((h) => shape.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z)))));
     roofs[near ? 0 : 1].push(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, H - 0.02, 0));
-    if (b.style === 'brickYellow' || b.style === 'cottage' || b.style === 'veranda') {
-      const r = hipRoof(b, H, b.style === 'brickYellow' ? (b.num === '8' ? 0x8d9599 : 0x8a4c40) : [0x6b3a30, 0x4d5358, 0x3f5a48, 0x7a4a3a][(rand() * 4) | 0], b.style === 'brickYellow' ? 0.7 : 0.4);
+    if (b.style === 'brickYellow' || b.style === 'cottage' || b.style === 'manor' || b.style === 'veranda') {
+      const r = hipRoof(b, H, b.style === 'brickYellow' ? (b.num === '8' ? 0x8d9599 : 0x8a4c40) : own3 ? own3[1] : [0x6b3a30, 0x4d5358, 0x3f5a48, 0x7a4a3a][(rand() * 4) | 0], b.style === 'brickYellow' || b.style === 'manor' ? 0.7 : 0.4);
       r.castShadow = near; r.receiveShadow = true;
       scene.add(r);
     }

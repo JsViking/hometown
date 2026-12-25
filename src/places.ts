@@ -39,7 +39,7 @@ town.barriers.push(
 /** Ground around the shops, added to the hand-made yards. */
 export const FORECOURTS = {
   asphalt: [FOUR_YARD.quad(-15, 62, 5.2, 8.8), TWELVE.quad(17, 26.2, 5.5, 24.5)] as P2[][],
-  noTrees: [TWELVE.quad(15, 28, 0, 24)] as P2[][],
+  noTrees: [TWELVE.quad(15, 28, 0, 24), [[-152, -482], [-140, -496], [-118, -488], [-128, -474]]] as P2[][],
   walks: [BAKERY.quad(-1, 31.5, 0.4, 11.4), LODGE.quad(4.5, 11.5, 0.4, 5), TOWER_NE.quad(14.7, 22, 0.4, 7.4),
     ...[FOUR_YARD, EIGHT_YARD].flatMap((f) => [0, 1, 2, 3].map((i) => f.quad((f.L * (i + 0.5)) / 4 - 1.1, (f.L * (i + 0.5)) / 4 + 1.1, 0.4, 5.3)))] as P2[][],
 };
@@ -369,6 +369,78 @@ export function buildPlaces(scene: THREE.Scene, col: Collision) {
       const n = Math.floor(f.L / 3.4);
       for (let k = 0; k < n; k++) for (const y of [2.65, 6.1]) pane(f, (f.L * (k + 0.5)) / n, y, 1.3, 1.8);
     });
+  }
+
+  // ------------------------------------------------ 9 к1: shop windows under a blue fascia; the shop at its foot
+  {
+    const b = find('9 к1'), BLUE = 0x2c5aa0, foot = town.buildings.find((h) => h.style === 'cafe')!;
+    b.outer.forEach((p, i) => {
+      const f = new Face(p, b.outer[(i + 1) % b.outer.length]);
+      if (f.L < 4 || i === 1) return;
+      slab(f, f.L, 0.7, 0.3, f.L / 2, 3.95, 0.15, BLUE);
+      const n = Math.max(1, Math.round(f.L / 4.2));
+      for (let k = 0; k < n; k++) { const s = (f.L * (k + 0.5)) / n; if (i === 0 && k % 4 === 1) { door(f, s, 0.5, 1.7, 2.6, 0x4a6f9c); slab(f, 3, 0.5, 1.6, s, 0.25, 0.8, 0x8f908e); slab(f, 3, 0.25, 1.95, s, 0.125, 0.98, 0x8f908e); } else window(f, s, 2.2, 3, 2.1, 0.06, 0x3c6399); }
+    });
+    const east = new Face(b.outer[0], b.outer[1]);
+    text(east, 'СТОМАТОЛОГИЯ', 5, 0.55, '#2c5aa0', '#ffffff', east.L * 0.3, 3.95, 0.32); text(east, 'ПАРИКМАХЕРСКАЯ', 5.4, 0.55, '#2c5aa0', '#ffffff', east.L * 0.72, 3.95, 0.32);
+    outline(foot, 0.5, 5.05, 0x4a4d50, 0.12);
+    foot.outer.forEach((p, i) => {
+      if (i === 4) return; // the wall towards the tower
+      const f = new Face(p, foot.outer[(i + 1) % foot.outer.length]), n = Math.max(1, Math.floor(f.L / 3.6));
+      for (let k = 0; k < n; k++) window(f, (f.L * (k + 0.5)) / n, 2.45, 3.1, 2.5, 0.06, 0x2d3033);
+    });
+    const front = new Face(foot.outer[1], foot.outer[2]), side = new Face(foot.outer[2], foot.outer[3]);
+    text(front, 'ВкусВилл', 5.2, 0.95, '#2f9a4b', '#ffffff', front.L / 2, 4.35, 0.2); text(side, 'ВкусВилл · Кафе', 7, 0.95, '#2f9a4b', '#ffffff', side.L / 2, 4.35, 0.2);
+    door(front, front.L / 2, 0.15, 1.8, 2.4, 0x2d3033, 0.14); slab(front, 3.4, 0.15, 1.6, front.L / 2, 0.075, 0.8, 0x8f908e);
+  }
+
+  // ------------------------------------------------ 7 к1: signs over the shops by the street
+  {
+    const o = find('7 к1').outer, f = (i: number) => new Face(o[i], o[i + 1]);
+    for (const [i, t, c] of [[34, 'СТОМАТОЛОГИЯ', '#1f7f5c'], [35, 'ЦВЕТЫ', '#7a2f63'], [37, 'ПОЧТА', '#2a5ba8'], [38, 'ПРОДУКТЫ', '#b5562a']] as const) {
+      const w = f(i), s = w.L / 2;
+      text(w, t, 4.6, 0.6, c, '#ffffff', s, 3.6, 1.55); door(w, s, 0.6, 1.5, 2.3, 0x3a3f43); slab(w, 3.4, 0.12, 1.5, s, 3.2, 0.75, 0x8a5a3a);
+      slab(w, 2.6, 0.6, 1.2, s, 0.3, 0.6, 0xa8a49a); slab(w, 2.6, 0.4, 1.55, s, 0.2, 0.78, 0xa8a49a); slab(w, 2.6, 0.2, 1.9, s, 0.1, 0.95, 0xa8a49a);
+    }
+  }
+
+  // ------------------------------------------------ school 11: the portico, the number on the gym, strips of glass over the stairs
+  {
+    const o = find('11').outer, f = (i: number) => new Face(o[i], o[(i + 1) % o.length]), H = 13.1, PALE = 0xe6dabd, TEAL = 0x2f9c94;
+    outline(find('11'), 0.22, H - 0.1, 0x6d6f6c, 0.1);
+    const south = f(26), gym = f(10), round = f(13), corner = f(9);
+    for (const s of [south.L * 0.27, south.L * 0.73]) { put(south, box(2.3, 9.6, 0.05, 0, 6.2, 0, 0x4e6f8a), s, 0.12, glass); for (const x of [-1.15, -0.38, 0.38, 1.15]) slab(south, 0.08, 9.6, 0.1, s + x, 6.2, 0.14, 0xe9eae8); for (let y = 1.4; y < 11.2; y += 1.4) slab(south, 2.3, 0.07, 0.1, s, y, 0.14, 0xe9eae8); }
+    // the portico: a tall frame of plaster with the glazed entrance in its depth
+    const P = f(15), s = P.L / 2, d = 2.6;
+    slab(P, P.L + 0.6, 2, d, s, H + 0.2, d / 2, PALE); for (const x of [0.25, P.L - 0.25]) { slab(P, 0.7, H, 0.7, x, H / 2, d - 0.35, PALE); wall(P, x, d - 0.35, 0.7, 0.7, 3); }
+    put(P, box(4.4, 10, 0.05, 0, 5.6, 0, 0x4e6f8a), s, 0.12, glass); for (const x of [-2.2, -0.75, 0.75, 2.2]) slab(P, 0.09, 10, 0.1, s + x, 5.6, 0.14, 0xe9eae8); for (const y of [3, 5.4, 7.8, 10.6]) slab(P, 4.4, 0.09, 0.1, s, y, 0.14, 0xe9eae8);
+    door(P, s, 0.35, 1.7, 2.3, 0xdcdedd, 0.16); slab(P, 6, 0.3, d, s, 0.15, d / 2, 0x9b9c99);
+    // a round emblem on the blank wall
+    for (const [r, c, q] of [[1.5, TEAL, 0.05], [1.05, PALE, 0.07], [0.7, TEAL, 0.09]] as const) put(round, cyl(r, r, 0.05, 0, 0, 0, c, 28).rotateX(Math.PI / 2).translate(0, 7.6, 0), round.L * 0.35, q);
+    text(gym, '1573', 4.6, 1.5, '#e0d2b0', '#2f9c94', gym.L * 0.3, 9.4, 0.06);
+    window(gym, gym.L / 2, 2, gym.L - 3, 1.6);
+    for (const x of [3, 5.4, 7.8]) { slab(corner, 0.55, 7.4, 0.06, x, 6.6, 0.03, 0x8fa9b5); slab(corner, 0.3, 0.3, 0.06, x, 11.3, 0.03, 0xa5583e); }
+    slab(corner, 1.3, H - 1.6, 0.5, corner.L - 1.2, (H - 1.6) / 2, 0.25, 0x9aa0a0);
+  }
+
+  // ------------------------------------------------ 11 к2: a sign and a canopy; 13: show windows under a dark ledge
+  {
+    const o = find('11 к2').outer, f = new Face(o[3], o[0]), s = f.L / 2;
+    slab(f, 6, 0.3, 2.6, s, 3.4, 1.3, 0x3f6d9f); for (const x of [-2.6, 2.6]) { slab(f, 0.22, 3.3, 0.22, s + x, 1.65, 2.3, 0xd8dad9); wall(f, s + x, 2.3, 0.22, 0.22, 3); }
+    door(f, s, 0.15, 1.8, 2.4, 0xdcdedd); slab(f, 6, 0.15, 2.6, s, 0.075, 1.3, 0x9b9c99); text(f, 'ПОЛИКЛИНИКА', 5, 0.7, '#f1f3f3', '#2c5f9c', s, 4.05, 0.2);
+    outline(find('11 к2'), 0.2, 15.9, 0x7f7c75, 0.08);
+    const c = find('13').outer, south = new Face(c[3], c[0]), east = new Face(c[2], c[3]);
+    for (const [w, from, to] of [[south, 0, south.L], [east, 0, east.L]] as const) {
+      // the western half is a car park with open floors
+      const deck = w === south ? to * 0.55 : 0, mid = (a: number, b: number) => (a + b) / 2;
+      const a = w === south && w.at(0)[0] < w.at(w.L)[0] ? deck : from, b = w === south && a === from ? to - deck : to;
+      slab(w, b - a, 0.7, 1.4, mid(a, b), 6.2, 0.7, 0x2b2e32); window(w, mid(a, b), 3.1, b - a - 1, 5, 0.06, 0x6a7074);
+      if (!deck) continue;
+      const e = a === from ? b : 0, g = a === from ? to : a;
+      slab(w, g - e, 14.4, 0.1, mid(e, g), 7.2, 0.05, 0x8d9297);
+      for (const y of [4.6, 8, 11.4]) slab(w, g - e - 1, 1.5, 0.06, mid(e, g), y, 0.09, 0x24272a);
+      text(w, 'GEELY', 7, 1.5, '#3b3f44', '#e8eaec', mid(a, b), 10.2, 0.08);
+    }
   }
 
   const mat = masonry(2, THREE.DoubleSide);
