@@ -15,7 +15,8 @@ export function fittings(k: Kit, s: number, side: Face, mirrorAt: P2, handles: P
   const cap = new RoundedBoxGeometry(0.2, 0.13, 0.1, k.FINE ? 7 : 2, 0.042).translate(x, my, mz);
   if (painted) k.body.push(k.plain(cap)); else k.trim.push(paint(cap, BLACK));
   k.reflects(x, my, mz - 0.059, 0.16, 0.095);
-  k.trim.push(box(0.16, 0.095, 0.008, x, my, mz - 0.052, 0x9fb2bf), box(0.1, 0.04, 0.05, s * (w + 0.02), my - 0.05, mz + 0.01, BLACK));
+  k.bezel(x, my, mz - 0.048, 0.182, 0.115); handles.slice(0, 1).forEach(([z, y]) => k.lock(s, z - 0.125, y));
+  k.trim.push(box(0.16, 0.095, 0.008, x, my, mz - 0.054, 0x9fb2bf), box(0.1, 0.04, 0.05, s * (w + 0.02), my - 0.05, mz + 0.01, BLACK));
   for (const [z, y] of handles) {
     k.put(side, round(rect(z, y, 0.19, 0.05), 0.02), GAP, 0.004);
     const bar = new THREE.CapsuleGeometry(0.013, 0.13, k.FINE ? 5 : 2, k.FINE ? 12 : 6).rotateX(Math.PI / 2).translate(s * (k.widthAt(z, y) + 0.02), y, z);
@@ -60,6 +61,7 @@ export function sorentoGeo() {
       put(side, round(rect(z, y, 0.2, 0.06), 0.025), GAP, 0.005);
       trim.push(paint(new THREE.CapsuleGeometry(0.015, 0.16, 3, 8).rotateX(Math.PI / 2).translate(s * (k.widthAt(z, y) + 0.024), y, z), CHROME));
     }
+    k.lock(s, -0.265, 0.98); k.sensors(-1, 0.565, [0.27, 0.85], 0.032);
     if (s > 0) { const flap = disc(-1.69, 0.93, 0.08); k.gap(side, [...flap, flap[0]], 0.003); }
     // headlamp swept back onto the wing: dark bowl, two lenses, long amber corner, clear cover
     const lamp: P2[] = round([[0.485, 0.755], [0.74, 0.765], [0.94, 0.835], [1.17, 0.95], [1.04, 0.968], [0.76, 0.93], [0.5, 0.865]], 0.02);

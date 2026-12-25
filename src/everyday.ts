@@ -9,16 +9,16 @@ import { box, cyl, paint } from './util';
 export const SEDAN: Shape = {
   name: 'седан', half: 2.25, hw: 0.88, wheel: 0.32, axles: [-1.32, 1.38], glassFrom: -1.25, glassTo: 0.55, pillars: [-0.25],
   stations: [
-    [-2.25, 0.42, 0.74, 0.66, 0.7, 0.66], [-2.2, 0.3, 0.82, 0.9, 0.95, 0.72], [-2.08, 0.25, 0.855, 0.965, 1.02, 0.74], [-1.66, 0.22, 0.875, 0.975, 1.05, 0.73], [-0.85, 0.2, 0.88, 0.96, 1.39, 0.585],
+    [-2.25, 0.32, 0.74, 0.66, 0.7, 0.66], [-2.2, 0.28, 0.82, 0.9, 0.95, 0.72], [-2.08, 0.25, 0.855, 0.965, 1.02, 0.74], [-1.66, 0.22, 0.875, 0.975, 1.05, 0.73], [-0.85, 0.2, 0.88, 0.96, 1.39, 0.585],
     [-0.25, 0.2, 0.88, 0.95, 1.445, 0.6], [0.3, 0.2, 0.88, 0.94, 1.405, 0.59], [1.12, 0.21, 0.88, 0.92, 0.985, 0.73], [1.6, 0.22, 0.87, 0.885, 0.945, 0.73], [2.0, 0.24, 0.845, 0.8, 0.85, 0.71],
-    [2.15, 0.27, 0.81, 0.71, 0.755, 0.69], [2.22, 0.32, 0.765, 0.6, 0.64, 0.65], [2.25, 0.4, 0.7, 0.52, 0.55, 0.6]],
+    [2.15, 0.27, 0.81, 0.71, 0.755, 0.69], [2.22, 0.32, 0.765, 0.6, 0.64, 0.65], [2.25, 0.33, 0.7, 0.52, 0.55, 0.6]],
 };
 export const HATCH: Shape = {
   name: 'хэтчбек', half: 2.02, hw: 0.87, wheel: 0.31, axles: [-1.2, 1.28], glassFrom: -1.5, glassTo: 0.5, pillars: [-0.98, -0.22],
   stations: [
-    [-2.02, 0.4, 0.73, 0.62, 0.66, 0.64], [-1.97, 0.29, 0.81, 0.86, 0.91, 0.7], [-1.88, 0.25, 0.845, 0.97, 1.06, 0.71], [-1.5, 0.22, 0.865, 0.98, 1.41, 0.6], [-0.9, 0.2, 0.87, 0.965, 1.465, 0.61],
+    [-2.02, 0.34, 0.73, 0.62, 0.66, 0.64], [-1.97, 0.29, 0.81, 0.86, 0.91, 0.7], [-1.88, 0.25, 0.845, 0.97, 1.06, 0.71], [-1.5, 0.22, 0.865, 0.98, 1.41, 0.6], [-0.9, 0.2, 0.87, 0.965, 1.465, 0.61],
     [-0.2, 0.2, 0.87, 0.95, 1.48, 0.61], [0.3, 0.2, 0.87, 0.94, 1.43, 0.6], [1.1, 0.21, 0.868, 0.92, 0.985, 0.71], [1.5, 0.22, 0.855, 0.875, 0.935, 0.71], [1.8, 0.24, 0.825, 0.79, 0.84, 0.69],
-    [1.94, 0.28, 0.785, 0.68, 0.725, 0.66], [2.0, 0.33, 0.73, 0.57, 0.61, 0.61], [2.02, 0.4, 0.68, 0.51, 0.54, 0.57]],
+    [1.94, 0.28, 0.785, 0.68, 0.725, 0.66], [2.0, 0.33, 0.73, 0.57, 0.61, 0.61], [2.02, 0.34, 0.68, 0.51, 0.54, 0.57]],
 };
 export const SUV: Shape = {
   name: 'внедорожник', half: 2.3, hw: 0.94, wheel: 0.38, axles: [-1.38, 1.4], glassFrom: -1.75, glassTo: 0.5, pillars: [-1.08, -0.28],
@@ -48,6 +48,8 @@ interface Look {
 }
 function build(sh: Shape, o: Look) {
   const k = carKit(sh, o.cuts, 1.5), { put, glass, decal, trim, at, H } = k, { on, cover, stick, lay, wipers } = corners(k);
+  /** Height of the reflectors and sensors in the rear bumper: on a shallow one near its upper edge. */
+  const low = o.cuts.rear - (o.cuts.rear > 0.5 ? 0.045 : 0.008);
   const pane = ([y0, y1, x0, x1]: number[], m: number) => round([[-x0 + m, y0 + m * 0.7], [x0 - m, y0 + m * 0.7], [x1 - m, y1 - m * 0.7], [-x1 + m, y1 - m * 0.7]], 0.05);
   put('front', pane(o.screen, 0), GAP, 0.004); glass.push(decal('front', pane(o.screen, 0.028), 0.009));
   if (o.back) { put('rear', pane(o.back, 0), GAP, 0.004); glass.push(decal('rear', pane(o.back, 0.028), 0.009)); }
@@ -64,7 +66,7 @@ function build(sh: Shape, o: Look) {
     if (o.fog) { on(1, m(round(rect(o.fog[0], o.fog[1], 0.19, 0.1), 0.03)), GAP, 0.03); on(1, m(disc(o.fog[0], o.fog[1], 0.036)), CHROME, 0.034); on(1, m(disc(o.fog[0], o.fog[1], 0.028)), 0xe6edf1, 0.037); }
     const [r] = sh.axles, top = Math.min(...o.tail.map(([x]) => x)) - 0.02;
     k.gap('rear', m([[top, o.lid], [top, Math.max(...o.tail.map((p) => p[1])) + 0.03]]), 0.004, GAP, 0.005);
-    on(-1, m(round(rect(0.6, o.cuts.rear - 0.045, 0.2, 0.035), 0.01)), RED, 0.034);
+    on(-1, m(round(rect(0.6, low, 0.2, 0.035), 0.01)), RED, 0.034);
     trim.push(box(0.17, 0.17, 0.012, s * (sh.hw - 0.12), 0.22, r - sh.wheel - 0.07, BLACK));
     const f = o.seats.foot;
     trim.push(paint(k.crest([[s * (at(f)[5] - 0.03), f + 0.06], [s * (at(f + 0.45)[5] - 0.02), f + 0.45], [s * (at(H - 0.2)[5] - 0.05), H - 0.2], [s * (at(H - 0.1)[5] - 0.13), H - 0.1]], 0.0035), GAP));
@@ -78,6 +80,8 @@ function build(sh: Shape, o: Look) {
   const ys = o.intake.map(([, y]) => y), iw = Math.min(...o.intake.map(([x]) => Math.abs(x))); for (const t of [0.3, 0.5, 0.7]) { const y = Math.min(...ys) + (Math.max(...ys) - Math.min(...ys)) * t; on(1, bar(-iw, iw, y - 0.003, y + 0.003), 0x3a3e41, 0.031); }
   lay(k.band(-1, sh.stations[2][1] + 0.02, o.cuts.rear + 0.02, 0.026, sh.axles[0] - sh.wheel - 0.07), BLACK);
   lay(k.lips(0.035, 0.01), sh === SUV ? BLACK : undefined);
+  if (sh !== VAN) k.sensors(-1, low, [0.24, 0.78], 0.031);
+  if (o.back && sh !== SEDAN) { const y = o.back[0]; put('rear', [[-0.012, y + 0.035], [0.012, y + 0.035], [0.3, y + 0.085], [0.3, y + 0.095]], BLACK, 0.018); put('rear', disc(0, y + 0.03, 0.024), BLACK, 0.02); }
   put('rear', bar(-0.6, 0.6, o.lid, o.lid + 0.008), GAP, 0.005);
   for (const g of numberPlate(o.plate)) trim.push(g.translate(0, o.frontPlate, H + 0.034));
   put('rear', round(bar(-0.3, 0.3, o.rearPlate - 0.075, o.rearPlate + 0.075), 0.02), 0x121315, 0.005, 0.045); stick(numberPlate(o.plate), -1, 0, o.rearPlate, 0.016);

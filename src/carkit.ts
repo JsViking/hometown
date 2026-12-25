@@ -1,5 +1,6 @@
 // Tools for recognisable cars: a body swept from cross-sections, and flat outlines (windows, lamps, trim) projected onto it.
 import * as THREE from 'three/webgpu';
+import { suspension } from './underbody';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { ARCH, smooth, softProfile, type Shape } from './carbody';
 import { box, cyl, merge, paint } from './util';
@@ -307,7 +308,7 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
   /** Rubber or a bright frame round a lamp on an end of the car. */
   const seal = (dir: number, outline: P2[], c = GAP, w = 0.004, h = 0.014) => { if (FINE) trim.push(paint(bead(outline, w, h, onCorner(dir)), c)); };
   /** How deep the inside of a lamp lies: it rises to the surface where the lamp turns onto the side. */
-  const sunk = (nz: number) => { const t = Math.max(0, Math.min(1, (nz - 0.52) / 0.3)); return 0.004 - 0.066 * t * t * (3 - 2 * t); };
+  const sunk = (nz: number) => { const t = Math.max(0, Math.min(1, (nz - 0.52) / 0.3)); return 0.004 - 0.104 * t * t * (3 - 2 * t); };
   /** A lamp sunk into the body: opening, walls and a floor of the colour `c`. Things inside are laid with `inside`. */
   function socket(dir: number, outline: P2[], c: number) {
     if (!FINE) { trim.push(paint(wrap(dir, outline, 0.004), c)); return; }
@@ -351,7 +352,18 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
     else { put([[r * 0.24, front - deep], [r * 0.24, front - deep * 0.7], [r * 0.15, front - deep * 0.66]], 0x59636b); put([[r * 0.15, front - deep * 0.66], [r * 0.16, front - deep * 0.4], [r * 0.11, front - deep * 0.27], [0.0005, front - deep * 0.22]], 0xf8fbfc); }
   }
   /** A window: glass on the body and a hole in the metal behind it. */
-  const decal = (face: Face, outline: P2[], lift = 0.005, cell = 0.05 * coarse, color = PANE) => { holes.push(holeOf(face, outline)); if (FINE) trim.push(paint(bead(outline, 0.0065, lift + 0.004, onFace(face)), BLACK)); return paint(solid(laid(face, outline, lift, cell), 0.6), color); };
+  const decal = (face: Face, outline: P2[], lift = 0.005, cell = 0.05 * coarse, color = PANE) => {
+    const xs = outline.map((p) => p[0]), hs = outline.map((p) => p[1]), low = Math.min(...hs), high = Math.max(...hs), wide = Math.max(...xs) - Math.min(...xs);
+    /** Half width of a symmetrical window at a height. */
+    const half = (y: number) => outline.reduce((m, a, i) => { const b = outline[(i + 1) % outline.length]; return (a[1] - y) * (b[1] - y) <= 0 && a[1] !== b[1] ? Math.max(m, Math.abs(a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]))) : m; }, 0);
+    // heater wires over the rear window, a black patch behind the inner mirror at the top of the windscreen
+    if (FINE && face === 'rear' && wide > 0.85) {
+      const ys = Array.from({ length: Math.floor((high - low - 0.08) / 0.03) }, (_, i) => low + 0.055 + i * 0.03);
+      for (const y of ys) { const w = half(y) - 0.045; trim.push(paint(solid(laid(face, rect(0, y, w * 2, 0.0016), lift + 0.002, 0.12), 0.6), 0x3b2a20)); }
+      for (const s of [1, -1]) { const a = ys[0] - 0.006, b = ys[ys.length - 1] + 0.006, p = half(a) - 0.045, q = half(b) - 0.045; trim.push(paint(solid(laid(face, [[s * p, a], [s * (p + 0.008), a], [s * (q + 0.008), b], [s * q, b]], lift + 0.002), 0.6), 0x3b2a20)); }
+    }
+    if (FINE && face === 'front' && wide > 0.85) trim.push(paint(solid(laid(face, round([[-0.07, high - 0.095], [0.07, high - 0.095], [0.1, high - 0.004], [-0.1, high - 0.004]], 0.02), lift + 0.002), 0.6), BLACK));
+    holes.push(holeOf(face, outline)); if (FINE) trim.push(paint(bead(outline, 0.0065, lift + 0.004, onFace(face)), BLACK)); return paint(solid(laid(face, outline, lift, cell), 0.6), color); };
   // ---- painted shell
   const zs = [-H, H];
   for (let z = -H; z < H; z += (Math.abs(z) > H - 0.515 ? 0.02 : 0.07) * coarse * (FINE ? 0.8 : 1)) zs.push(z);
@@ -426,8 +438,10 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
     const N = 14, zs = Array.from({ length: N + 1 }, (_, i) => o.foot + ((o.back - o.foot) * i) / N);
     for (let i = 0; i < N; i++) {
       const [a, b] = [zs[i], zs[i + 1]];
+      // the door cards end above the wheel arches
+      const foot = Math.max(0.6, ...Array.from({ length: 9 }, (_, j) => Math.max(...sh.axles.map((q) => { const R = sh.wheel + ARCH, d = a + ((b - a) * j) / 8 - q; return Math.abs(d) < R ? sh.wheel + Math.sqrt(R * R - d * d) + 0.012 : 0; }))));
       for (const s of [1, -1]) {
-        sheet([[s * inner(a), 0.6, a], [s * inner(b), 0.6, b], [s * inner(b), belt(b), b], [s * inner(a), belt(a), a]], [-s, 0, 0], o.panel);
+        sheet([[s * inner(a), foot, a], [s * inner(b), foot, b], [s * inner(b), belt(b), b], [s * inner(a), belt(a), a]], [-s, 0, 0], o.panel);
         sheet([[s * inner(a), belt(a), a], [s * inner(b), belt(b), b], [s * (inner(b) + 0.04), belt(b), b], [s * (inner(a) + 0.04), belt(a), a]], [0, 1, 0], o.panel);
       }
       const ra = at(a)[4], rb = at(b)[4], high = roof - 0.13;
@@ -489,11 +503,12 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
   const done = () => {
     for (const [f, g] of rims) trim.push(paint(cut(g, holes.filter((h) => h.face === f)), GAP));
     // dark lining of the wheel arches: a curved roof and the wall behind the wheel
-    if (FINE) for (const a of sh.axles) for (const s of [1, -1]) {
-      const pos: number[] = [], N = 28, X = s * (sh.hw - 0.36), at2 = (i: number) => { const t = -0.12 + (i / N) * (Math.PI + 0.24), z = a + (R + 0.004) * Math.cos(t), y = sh.wheel + (R + 0.004) * Math.sin(t); return [z, y, s * (widthAt(z, Math.max(y, at(z)[1] + 0.06)) - 0.02)]; };
+    for (const a of sh.axles) for (const s of [1, -1]) {
+      const pos: number[] = [], N = FINE ? 28 : 12, X = s * (sh.hw - 0.36), at2 = (i: number) => { const t = -0.12 + (i / N) * (Math.PI + 0.24), z = a + (R - 0.004) * Math.cos(t), y = sh.wheel + (R - 0.004) * Math.sin(t); return [z, y, s * (widthAt(z, Math.max(y, at(z)[1] + 0.06)) - 0.012)]; };
       for (let i = 0; i < N; i++) { const [z0, y0, x0] = at2(i), [z1, y1, x1] = at2(i + 1); for (const q of [[x0, y0, z0, x1, y1, z1, X, y1, z1], [x0, y0, z0, X, y1, z1, X, y0, z0], [X, y0, z0, X, y1, z1, X, sh.wheel, a]]) pos.push(...q, ...q.slice(0, 3), ...q.slice(6, 9), ...q.slice(3, 6)); }
       trim.push(paint(solid(pos, 0.6), 0x0d0e0f));
     }
+    if (FINE && sh.stations[2][1] < 0.45) trim.push(...suspension(sh));
     return { body: merge([cut(solid(upper, 0.5), holes), ...body.map(plain)]), glass: merge(glass), trim: merge(trim) };
   };
   /** Wiper arms and blades at the foot of the windscreen, the blades lying towards the right side of the car. */
@@ -506,7 +521,13 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
     }
     WIPERS.set(sh, { roots: [w - 0.02, -0.03], z, reach: w - 0.05, topAt, parked: merge(g) });
   };
+  /** Lock of a door behind its handle. */
+  const lock = (s: number, z: number, y: number) => { if (!FINE) return; const x = s * widthAt(z, y); trim.push(cyl(0.0125, 0.014, 0.008, 0, 0, 0, CHROME, 20).rotateZ((-s * Math.PI) / 2).translate(x, y, z), box(0.002, 0.011, 0.0025, x + s * 0.0045, y, z, GAP)); };
+  /** Parking sensors in a bumper: flat buttons in thin rings, `u` metres round from the middle. */
+  const sensors = (dir: number, y: number, us: number[], lift: number) => { if (FINE) for (const u of us) for (const s of [1, -1]) { trim.push(paint(wrap(dir, disc(s * u, y, 0.0145), lift), 0x7f8487), paint(wrap(dir, disc(s * u, y, 0.0115), lift + 0.0015), 0x26282a)); } };
+  /** Black frame round the glass of an outer mirror. */
+  const bezel = (x: number, y: number, z: number, w: number, h: number) => trim.push(paint(new RoundedBoxGeometry(w, h, 0.014, FINE ? 5 : 1, 0.006).translate(x, y, z), BLACK));
   /** Notes where the glass of an outer mirror is. */
   const reflects = (x: number, y: number, z: number, w: number, h: number) => MIRRORS.set(sh, [...(MIRRORS.get(sh) ?? []), { x, y, z, w, h }].slice(-2));
-  return { open, lens, dish, seal, socket, inside, bowl, FINE, reflects, wipers, H, at, widthAt, endAt, around, decal, body, glass, trim, put, plain, pane, gap, wrap, band, strake, strakeFront, lips, crest, topAt, cabin, done };
+  return { lock, sensors, bezel, open, lens, dish, seal, socket, inside, bowl, FINE, reflects, wipers, H, at, widthAt, endAt, around, decal, body, glass, trim, put, plain, pane, gap, wrap, band, strake, strakeFront, lips, crest, topAt, cabin, done };
 }

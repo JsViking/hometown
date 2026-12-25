@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import type { Shape } from './carbody';
 import { BLACK, CHROME, COVER, GAP, RED, carKit, disc, lettering, mirror, numberPlate, pipe, rect, round, type Face, type P2 } from './carkit';
 import { AMBER, bar, corners, filler, pod } from './models';
+import { frame, rod } from './underbody';
 import { box, cyl, paint } from './util';
 
 export const UAZ: Shape = {
@@ -13,7 +14,7 @@ export const UAZ: Shape = {
     [-0.5, 0.5, 0.97, 1.25, 2.038, 0.81], [1.0, 0.5, 0.97, 1.25, 2.035, 0.81], [1.5, 0.5, 0.968, 1.25, 1.99, 0.8], [1.79, 0.5, 0.96, 1.25, 1.85, 0.77],
     [2.05, 0.51, 0.94, 1.22, 1.3, 0.8], [2.12, 0.53, 0.905, 1.12, 1.19, 0.78], [2.165, 0.57, 0.86, 0.96, 1.01, 0.75], [2.1815, 0.63, 0.79, 0.82, 0.86, 0.68]],
 };
-const STEEL = 0x54595c;
+const STEEL = 0x54595c, X2 = 0.62;
 export function uazGeo() {
   const k = carKit(UAZ, { front: 0, rear: 0, sill: 0 }, 1.2), { put, glass, decal, trim, at, H } = k, { on, stick, lay, wipers } = corners(k);
   /** Round part facing forwards; painted when no colour is given. */
@@ -58,7 +59,20 @@ export function uazGeo() {
     // roof gutter, mud flaps, step under the door, short bumpers at the back
     lay([k.crest([[s * 0.8, 1.45], [s * 0.803, 0.4], [s * 0.803, -1.3], [s * 0.79, -1.98]], 0.012, 0.014)]);
     trim.push(box(0.2, 0.24, 0.012, s * 0.84, 0.42, -1.1 - 0.44, BLACK), box(0.2, 0.2, 0.012, s * 0.84, 0.42, 1.2 - 0.44, BLACK), box(0.16, 0.025, 0.4, s * 0.93, 0.43, 0.42, STEEL), box(0.3, 0.1, 0.05, s * 0.74, 0.56, -H - 0.035, STEEL), box(0.05, 0.06, 0.12, s * 0.66, 0.56, -H + 0.03, BLACK), box(0.05, 0.08, 0.14, s * 0.5, 0.56, H + 0.01, BLACK));
-    trim.push(cyl(0.05, 0.05, 0.62, s * 0.62, 0.43, -0.05, GAP, 12));
+    // raised edge of the arches, step hangers, tow hooks, side reflectors, bolts on the lamps, lock of the filler flap
+    lay(k.lips(0.03, 0.01)); for (const z of [0.27, 0.57]) trim.push(box(0.03, 0.12, 0.03, s * 0.9, 0.485, z, STEEL), box(0.3, 0.02, 0.03, s * 0.78, 0.535, z, STEEL));
+    for (let i = 0; i < 5; i++) trim.push(box(0.13, 0.006, 0.012, s * 0.93, 0.446, 0.26 + i * 0.08, 0x7f8487));
+    for (const z of [0.05, -1.75]) put(side, round(rect(z, 0.7, 0.08, 0.035), 0.01), AMBER, 0.008);
+    k.lock(s, -1.725, 1.06); k.lock(s, 0.985, 1.045);
+    trim.push(paint(new THREE.TorusGeometry(0.035, 0.011, 8, 20, Math.PI * 1.5).rotateY(Math.PI / 2).translate(s * 0.43, 0.47, H + 0.06), STEEL));
+    if (k.FINE) {
+      trim.push(paint(new THREE.TorusGeometry(0.112, 0.004, 8, 48).translate(x, y, z + 0.003), CHROME));
+      for (const [q, r] of [[1.0, 0.045], [0.885, 0.05], [0.775, 0.04]]) { const a = s * 0.77, b = k.endAt(a, q, -1); for (const e of [-1, 1]) trim.push(cyl(0.005, 0.005, 0.006, 0, 0, 0, CHROME, 8).rotateX(Math.PI / 2).translate(a + e * r * 0.62, q, b - 0.047)); for (const t of [0.35, 0.7]) trim.push(paint(new THREE.TorusGeometry(r * t, 0.0016, 5, 26).translate(a, q, b - 0.0475), 0x7a0a0e)); }
+      // handle and catch of the quarter light, bolts of the hinges, bracket of the mirror
+      trim.push(box(0.012, 0.05, 0.014, s * (k.widthAt(1.38, 1.4) + 0.012), 1.4, 1.385, CHROME));
+      for (const [hz, hy] of [[1.8, 1.17], [1.8, 1.06]]) for (const e of [-0.03, 0.03]) trim.push(cyl(0.006, 0.006, 0.01, 0, 0, 0, 0x7f8487, 6).rotateZ(Math.PI / 2).translate(s * (k.widthAt(hz - 0.03, hy) + 0.004), hy + e, hz - 0.03));
+      for (const my of [1.36, 1.64]) trim.push(box(0.012, 0.05, 0.035, s * (k.widthAt(1.7, my) + 0.004), my, 1.7, STEEL));
+    }
   }
   k.gap('rear', [[0, 0.66], [0, 1.83]], 0.005, GAP, 0.005);
   trim.push(box(0.03, 0.12, 0.03, 0.05, 1.08, k.endAt(0.05, 1.08, -1) - 0.02, CHROME));
@@ -70,11 +84,13 @@ export function uazGeo() {
   lay([new RoundedBoxGeometry(1.78, 0.13, 0.055, 2, 0.02).translate(0, 0.56, H + 0.075)], STEEL); for (const s of [1, -1]) trim.push(cyl(0.018, 0.018, 0.02, 0, 0, 0, CHROME, 10).rotateX(Math.PI / 2).translate(s * 0.5, 0.56, H + 0.105));
   for (const g of numberPlate('T OP')) trim.push(g.translate(0, 0.56, H + 0.112));
   stick(numberPlate('T OP'), -1, -0.34, 0.84, 0.02); trim.push(box(0.1, 0.03, 0.04, -0.34, 0.925, k.endAt(-0.34, 0.925, -1) - 0.02, BLACK));
-  // running gear below the high floor: axles with their round middles, frame
-  for (const z of UAZ.axles) trim.push(cyl(0.05, 0.05, 1.5, 0, 0, 0, GAP, 10).rotateZ(Math.PI / 2).translate(0, UAZ.wheel, z), paint(new THREE.SphereGeometry(0.15, 14, 10).translate(-0.12, UAZ.wheel, z), GAP));
-  for (const x of [0.42, -0.42]) trim.push(box(0.08, 0.12, H * 2 - 0.3, x, 0.5, 0, GAP));
+  // running gear below the high floor
+  trim.push(...frame(UAZ, k.FINE));
+  // ventilation hatch in the roof, tow hitch between the rear bumpers, lamp over the number plate
+  { const y = k.topAt(0, 1.22); lay([new RoundedBoxGeometry(0.46, 0.035, 0.34, 3, 0.012).translate(0, y + 0.012, 1.22)]); trim.push(box(0.5, 0.012, 0.38, 0, y + 0.001, 1.22, GAP)); }
+  trim.push(box(0.16, 0.12, 0.03, 0, 0.5, -H - 0.01, STEEL), rod([0, 0.5, -H], [0, 0.5, -H - 0.09], 0.017, STEEL), paint(new THREE.TorusGeometry(0.034, 0.012, 8, 20, Math.PI * 1.6).rotateY(Math.PI / 2).translate(0, 0.5, -H - 0.11), STEEL), box(X2 * 2, 0.08, 0.05, 0, 0.56, -H + 0.1, BLACK));
   wipers(2.02, 0.66);
-  k.cabin({ foot: 1.96, front: 0.92, rear: -0.55, back: -2.0, cloth: 0x4a4038, panel: 0x6f756c, roof: 0xb5b2a6 }); filler(k, 1.2, 0.74);
-  trim.push(pipe(0.024, 0.2).translate(-0.62, 0.42, -H + 0.05), cyl(0.004, 0.002, 0.6, 0, 0, 0, GAP, 5).rotateX(-0.35).translate(0.72, at(1.55)[4] + 0.2, 1.5));
+  k.cabin({ foot: 1.96, front: 0.92, rear: -0.55, back: -2.0, cloth: 0x4a4038, panel: 0x6f756c, roof: 0xb5b2a6 }); filler(k, 1.2, 0.84);
+  trim.push(pipe(0.024, 0.14).translate(-0.62, 0.42, -H + 0.07), cyl(0.004, 0.002, 0.6, 0, 0, 0, GAP, 5).rotateX(-0.35).translate(0.72, at(1.55)[4] + 0.2, 1.5));
   return k.done();
 }

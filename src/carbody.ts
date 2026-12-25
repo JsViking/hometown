@@ -16,7 +16,7 @@ export function profile(sh: Shape, s: Station, cut = true) {
     const R = sh.wheel + ARCH, d = Math.abs(z - a);
     if (d <= R) arch = Math.max(arch, sh.wheel + Math.sqrt(Math.max(0, R * R - d * d)));
   }
-  const bx = hw * 0.955, ex = rw, dome = Math.min(1, Math.max(0, (0.26 - (roof - belt)) / 0.13)), top = roof + 0.025;
+  const bx = hw * 0.955, ex = rw, dome = Math.min(1, Math.max(0, (0.34 - (roof - belt)) / 0.22)), top = roof + 0.025;
   // over the bonnet and the boot lid the outline is one arch from wing to wing, under the windows a wall and a roof
   const arc = (x: number, y: number): [number, number] => [x, y + (belt + (top - belt) * (1 - (x / bx) ** 3) - y) * dome], ey = arc(ex, roof - 0.05)[1], mix = (t: number): [number, number] => [bx + (ex - bx) * t, belt + (ey - belt) * t];
   const half: [number, number][] = [[hw * 0.86, low], [hw * 0.975, low + Math.min(0.05, h * 0.2)], [hw * 0.995, low + h * 0.36], [hw, low + h * 0.7], [bx, belt], mix(0.08), mix(0.9), [ex, ey], arc(rw * 0.93, roof - 0.014), arc(rw * 0.55, roof + 0.012), [0, top]];

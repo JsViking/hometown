@@ -17,7 +17,7 @@ export const XTRAIL: Shape = {
 };
 
 export function xtrailGeo() {
-  const { at, widthAt, endAt, decal, body, glass, trim, put, plain, gap: line, wrap, band, strake, lips, crest, cabin, wipers, reflects, socket, inside, bowl, lens, FINE, done } = carKit(XTRAIL, { front: 0.41, rear: 0.55, sill: 0.36 });
+  const k = carKit(XTRAIL, { front: 0.41, rear: 0.55, sill: 0.36 }), { at, widthAt, endAt, decal, body, glass, trim, put, plain, gap: line, wrap, band, strake, lips, crest, cabin, wipers, reflects, socket, inside, bowl, lens, FINE, done } = k;
   const SATIN = 0x9ba1a5, both = (p: P2[]) => [p, mirror(p)], on = (dir: number, p: P2[], c: number, lift: number) => { trim.push(paint(wrap(dir, p, lift), c)); if (dir < 0 && c === RED && lift === 0.012) lens(p); }, cover = (dir: number, p: P2[], lift: number) => glass.push(paint(wrap(dir, p, lift), COVER));
   const stick = (g: THREE.BufferGeometry[], dir: number, x: number, y: number, lift: number) => g.forEach((q) => trim.push((dir < 0 ? q.rotateY(Math.PI) : q).translate(x, y, endAt(x, y, dir) + dir * lift)));
 
@@ -45,7 +45,7 @@ export function xtrailGeo() {
     for (const [z, y] of [[-0.12, 0.965], [-0.9, 0.985]]) { const x = widthAt(z, y); put(side, round(rect(z, y, 0.2, 0.05), 0.02), GAP, 0.004); trim.push(paint(new THREE.CapsuleGeometry(0.014, 0.15, 3, 8).rotateX(Math.PI / 2).translate(s * (x + 0.024), y, z), CHROME)); }
     const cap = new RoundedBoxGeometry(0.23, 0.155, 0.12, FINE ? 8 : 4, 0.045).translate(s * 1.0, 1.19, 0.62);
     reflects(s * 1.0, 1.19, 0.552, 0.185, 0.115);
-    body.push(plain(cap)); trim.push(box(0.185, 0.115, 0.008, s * 1.0, 1.19, 0.559, 0x9fb2bf), box(0.11, 0.02, 0.02, s * 1.045, 1.19, 0.677, 0xd98420), box(0.12, 0.05, 0.06, s * 0.88, 1.13, 0.64, BLACK));
+    body.push(plain(cap)); k.bezel(s * 1.0, 1.19, 0.564, 0.206, 0.135); k.lock(s, -0.25, 0.965); k.sensors(-1, 0.53, [0.29, 0.86], 0.034); k.sensors(1, 0.735, [0.3, 0.8], 0.004); trim.push(box(0.185, 0.115, 0.008, s * 1.0, 1.19, 0.557, 0x9fb2bf), box(0.11, 0.02, 0.02, s * 1.045, 1.19, 0.677, 0xd98420), box(0.12, 0.05, 0.06, s * 0.88, 1.13, 0.64, BLACK));
     // low dark roof rail along the edge of the roof, its ends sunk into it
     const rail = [-1.75, -1.2, -0.5, 0.05].map((z) => new THREE.Vector3(s * 0.645, at(z)[4] + 0.022, z));
     rail.unshift(new THREE.Vector3(s * 0.64, at(-1.9)[4] - 0.03, -1.92)); rail.push(new THREE.Vector3(s * 0.63, at(0.32)[4] - 0.03, 0.34));
@@ -106,7 +106,7 @@ export function xtrailGeo() {
   put('rear', round([[-0.4, 0.43], [0.4, 0.43], [0.34, 0.5], [-0.34, 0.5]], 0.02), SATIN, 0.034, 0.03);
   put('rear', disc(0, 1.04, 0.042), CHROME, 0.012, 0.02); put('rear', disc(0, 1.04, 0.031), 0x6b7175, 0.015, 0.02); put('rear', rect(0, 1.04, 0.105, 0.014), CHROME, 0.018, 0.03);
   put('rear', [[-0.8, 0.7], [0.8, 0.7], [0.8, 0.708], [-0.8, 0.708]], GAP, 0.004, 0.03);
-  trim.push(box(1.0, 0.026, 0.16, 0, at(-1.95)[4] + 0.012, -1.99, 0x8d9296), box(0.3, 0.014, 0.012, 0, at(-1.95)[4] + 0.01, -2.068, RED));
+  body.push(plain(new RoundedBoxGeometry(1.2, 0.034, 0.18, 4, 0.014).translate(0, at(-1.95)[4] + 0.012, -1.98))); trim.push(box(0.3, 0.014, 0.012, 0, at(-1.95)[4] + 0.01, -2.068, RED));
   // inner structure hides daylight between the wheel arches
   trim.push(box(1.2, 0.46, H * 2 - 0.5, 0, 0.48, 0, GAP));
   cabin({ foot: 0.92, front: -0.34, rear: -1.18, back: -1.9, cloth: 0x303336, panel: 0x232528, roof: 0x5f5e5a });
