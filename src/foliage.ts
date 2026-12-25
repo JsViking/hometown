@@ -7,6 +7,7 @@ import { bush, leafTexture, leafy, pine, spruce, type Tree } from './trees';
 import { OVERCAST } from './weather';
 import { YARD, yardTrees } from './yard';
 import { FORECOURTS } from './places';
+import { litter } from './litter';
 import type { Ground } from './ground';
 import type { Collision } from './collision';
 import { LAYER, type View } from './view';
@@ -87,6 +88,7 @@ export class Foliage {
     ];
     this.lists.push(...this.species.map((): Plant[] => []));
     this.scatter(ground, col);
+    ground.tread(this.lists.flatMap((l, s) => (s === 5 ? [] : l.map((p): [number, number, number] => [p.x, p.z, 0.75 + (Math.abs(p.x * 7.3 + p.z * 3.1) % 1) * 0.8]))));
     this.species.forEach((s, i) => {
       const n = Math.max(1, this.lists[i].length);
       const mk = (g: THREE.BufferGeometry, m: THREE.Material, layer: number) => {
@@ -101,7 +103,7 @@ export class Foliage {
       set.near.renderOrder = 1; set.far.renderOrder = 2; set.tiny.renderOrder = 3;
       this.meshes.push(set);
     });
-    scene.add(grass(ground));
+    scene.add(grass(ground), ...litter(ground));
   }
 
   get count() { return this.lists.reduce((s, l) => s + l.length, 0); }
@@ -228,7 +230,9 @@ function grass(ground: Ground) {
   const free = smoothstep(0.35, 0.05, max(m.r, max(m.g, m.b))).mul(smoothstep(0.42, 0.3, ground.road(base)));
   const fade = smoothstep(SIZE / 2, SIZE / 2 - 9, length(base.sub(cam)));
   const patch = texture(noiseTexture(), base.mul(0.07)).level(0);
-  const H = free.mul(fade).mul(h3.mul(0.12).add(0.07)).mul(patch.r.mul(0.9).add(0.45));
+  // thin on trodden soil, uncut along the kerb and in clumps
+  const trod = texture(ground.trod, base.sub(vec2(REGION.x, REGION.z)).div(REGION.size)).level(0).r, clump = smoothstep(0.62, 0.8, texture(noiseTexture(), base.mul(0.31)).level(0).a);
+  const H = free.mul(fade).mul(h3.mul(0.12).add(0.07)).mul(patch.r.mul(0.9).add(0.45)).mul(smoothstep(0.7, 0.2, trod)).mul(clump.mul(0.7).add(smoothstep(0.02, 0.2, ground.road(base)).mul(0.5)).add(1));
   const g = positionGeometry, a = h3.mul(6.28), bend = sin(time.mul(1.7).add(base.x.mul(0.5)).add(base.y.mul(0.35))).mul(0.18).mul(g.y);
   mat.positionNode = vec3(base.x.add(g.x.mul(cos(a)).sub(g.z.mul(sin(a))).mul(free)).add(bend.mul(H)), g.y.mul(H).sub(0.005), base.y.add(g.x.mul(sin(a)).add(g.z.mul(cos(a))).mul(free)));
   const blade = mix(vec3(0.05, 0.1, 0.02), mix(vec3(0.13, 0.22, 0.045), vec3(0.22, 0.28, 0.08), h1), T.varying(g.y));

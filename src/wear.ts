@@ -24,7 +24,7 @@ export function trodden() {
   return mix(vec3(1), vec3(0.42, 0.39, 0.34), dirt.mul(WEAR).clamp(0, 0.8)).mul(damp(0.6));
 }
 
-const PATCH = 0, OIL = 1, DUST = 2, LID = 3, LANE = 4;
+const PATCH = 0, OIL = 1, DUST = 2, LID = 3, LANE = 4, GRATE = 5;
 export interface KerbLine { a: [number, number]; b: [number, number]; /** Towards the road at each end. */ na: [number, number]; nb: [number, number] }
 
 export function buildWear(scene: THREE.Scene, cars: { x: number; z: number; yaw: number }[], kerbs: KerbLine[], road: (x: number, z: number) => boolean, level: (x: number, z: number) => number) {
@@ -68,6 +68,12 @@ export function buildWear(scene: THREE.Scene, cars: { x: number; z: number; yaw:
   }
   r = rng(312);
   roads((x, z) => inPlay(x, z, 20) && !inCore(x, z, 20), false);
+  // storm drains by the kerb
+  r = rng(313);
+  for (const way of town.roads) if (isCarRoad(way) && !way.tunnel && way.width >= 5.5) along(way.pts, 46, 21, (x, z, dx, dz) => {
+    const o = (r() < 0.5 ? -1 : 1) * (way.width / 2 - 0.42);
+    if (inPlay(x, z, 20)) lay(GRATE, x - dz * o, z + dx * o, dx, dz, 0.3, 0.52);
+  });
   // sand and dust that gather along the kerb
   const WIDE = 0.75;
   for (const { a, b, na, nb } of kerbs) {
@@ -92,12 +98,15 @@ export function buildWear(scene: THREE.Scene, cars: { x: number; z: number; yaw:
   const oil = mix(vec3(1), vec3(0.36, 0.35, 0.36), blob.mul(rim).mul(seed.mul(0.4).add(0.6)));
   const dust = mix(vec3(1), vec3(1.58, 1.45, 1.2), smoothstep(1, 0.05, s.x.div(s.z).add(soft.r.sub(0.4).mul(0.9)).add(fine.b.sub(0.5).mul(0.7))).mul(smoothstep(1, 0.8, s.x.div(s.z))).mul(WET.mul(0.8).oneMinus()).mul(0.9)); // rain washes it away
   // a cast lid with raised squares in a collar of newer asphalt
-  const sq = abs(fract(s.xy.div(0.075)).sub(0.5)), stud = smoothstep(0.36, 0.28, max(sq.x, sq.y)).mul(step(len, 0.27)), iron = smoothstep(0.335, 0.325, len), gap = smoothstep(0.022, 0.012, abs(len.sub(0.315)));
+  const sq = abs(fract(s.xy.div(0.075)).sub(0.5)), fan = smoothstep(0.32, 0.22, abs(fract(T.atan(s.y, s.x).mul(20 / 6.2832)).sub(0.5))).mul(step(len, 0.27)).mul(step(0.09, len)), stud = mix(smoothstep(0.36, 0.28, max(sq.x, sq.y)).mul(step(len, 0.27)), fan, step(0.5, seed)), iron = smoothstep(0.335, 0.325, len), gap = smoothstep(0.022, 0.012, abs(len.sub(0.315)));
   const collar = smoothstep(0, 0.04, inner.add(fine.r.sub(0.5).mul(0.05)));
   const lid = mix(mix(vec3(1), vec3(0.7), collar), vec3(0.5, 0.44, 0.39).mul(stud.mul(0.45).add(0.8)).mul(gap.mul(0.7).oneMinus()), iron);
   const lane = vec3(smoothstep(1, 0, abs(s.x).div(s.z)).mul(0.16).mul(soft.a.mul(0.8).add(0.5)).oneMinus());
+  // a cast grate: dark slots between bars in a frame, sand round it
+  const rim2 = min(s.z.sub(abs(s.x)), s.w.sub(abs(s.y))), slot = smoothstep(0.2, 0.28, abs(fract(s.y.div(0.105)).sub(0.5))).oneMinus().mul(smoothstep(0.075, 0.09, rim2)).mul(smoothstep(0.012, 0.022, abs(s.x)));
+  const grate = mix(vec3(0.85), mix(vec3(0.56, 0.5, 0.45), vec3(0.09), slot), smoothstep(0.03, 0.036, rim2));
   let k = mix(vec3(1), patch, is(PATCH));
-  for (const [i, c] of [[OIL, oil], [DUST, dust], [LID, lid], [LANE, lane]] as const) k = mix(k, c, is(i));
+  for (const [i, c] of [[OIL, oil], [DUST, dust], [LID, lid], [LANE, lane], [GRATE, grate]] as const) k = mix(k, c, is(i));
   const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
   // what is already on the screen, times this colour
   mat.blending = THREE.CustomBlending; mat.blendSrc = THREE.DstColorFactor; mat.blendDst = THREE.ZeroFactor; mat.blendSrcAlpha = THREE.ZeroFactor; mat.blendDstAlpha = THREE.OneFactor;

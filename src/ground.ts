@@ -1,9 +1,10 @@
 import { soaked, WET } from './weather';
 import * as THREE from 'three/webgpu';
-import { town, REGION, PLAY, isCarRoad, isStreet, along, inside, segDist, type P2 } from './map';
+import { town, REGION, PLAY, isCarRoad, isStreet, along, inside, rng, segDist, type P2 } from './map';
 import { AMOUNT, nearby, asphaltAt, surfaceAt, groundNormal, onBox, layer } from './textures';
 import { T, noiseTexture, paint, painted } from './util';
 import { YARD } from './yard';
+import { FORECOURTS } from './places';
 import { CELL, relief } from './relief';
 import { WEAR, trodden, type KerbLine } from './wear';
 
@@ -21,6 +22,10 @@ function trace(g: CanvasRenderingContext2D, pts: P2[], close = false) {
 
 export interface Ground {
   mask: THREE.CanvasTexture;
+  /** Where feet and roots have worn the lawns down to the soil. */
+  trod: THREE.CanvasTexture;
+  /** Bare soil round trunks: [x, z, radius]. */
+  tread(spots: [number, number, number][]): void;
   /** The kerb stones, for the dust in front of them. */
   kerbs: KerbLine[];
   /** For shaders: 0 to 1 at a point of the plan, over a half inside the kerbs of a road. */
@@ -76,6 +81,7 @@ export function buildGround(scene: THREE.Scene): Ground {
   mask.flipY = false; mask.anisotropy = 8; mask.generateMipmaps = true; mask.minFilter = THREE.LinearMipmapLinearFilter;
   mask.wrapS = mask.wrapT = THREE.ClampToEdgeWrapping;
 
+  const lawnWear = wornLawns();
   const { texture, positionWorld, vec2, vec3, float, mix, smoothstep, fract, abs, min, max } = T;
   const mat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.95, specularIntensity: 0.15 });
   const w = positionWorld.xz;
@@ -86,18 +92,25 @@ export function buildGround(scene: THREE.Scene): Ground {
   const big = n(0.011), mid = n(0.07), fine = n(0.55);
   const asphaltK = smoothstep(0.35, 0.65, m.r), pave = smoothstep(0.35, 0.65, m.g), blue = smoothstep(0.35, 0.65, m.b);
   let grass = mix(vec3(0.055, 0.115, 0.022), vec3(0.125, 0.2, 0.04), mid.r.mul(0.6).add(big.g.mul(0.5)).clamp(0, 1));
-  grass = mix(grass, vec3(0.2, 0.155, 0.095), smoothstep(0.62, 0.82, mid.b.mul(0.7).add(big.r.mul(0.42)))).mul(fine.r.mul(0.7).add(0.62));
-  let asphalt = mix(vec3(0.124, 0.121, 0.117), vec3(0.2, 0.196, 0.19), mid.g.mul(0.22).add(big.b.mul(0.45)).add(0.15));
-  asphalt = asphalt.mul(texture(noiseTexture(64), w.mul(0.31)).g.mul(0.36).add(0.82));
+  // drier and yellower places, dark ones with clover
+  grass = mix(grass, vec3(0.185, 0.205, 0.06), smoothstep(0.5, 0.78, mid.a).mul(0.55));
+  grass = grass.mul(smoothstep(0.55, 0.72, n(0.19).g).mul(0.28).oneMinus());
+  // bare soil: here and there, on trails, round trunks and in a strip behind the kerb
+  const spotOf = (p: any) => p.sub(vec2(REGION.x, REGION.z)).mul(S).sub(vec2(road.i0, road.j0)).div(vec2(road.W, road.H)), spot = spotOf(w), out = abs(spot.sub(0.5));
+  const verge = smoothstep(0.02, 0.45, texture(road.map, spot).r).mul(T.step(max(out.x, out.y), 0.49));
+  const poor = mid.b.mul(0.7).add(big.r.mul(0.42)).add(texture(lawnWear.map, at).r.mul(fine.b.mul(0.5).add(0.3))).add(verge.mul(fine.g).mul(0.3));
+  grass = mix(grass, vec3(0.235, 0.187, 0.122), smoothstep(0.62, 0.82, poor)).mul(fine.r.mul(0.7).add(0.62));
+  // even grey, only broad soft changes of tone
+  const asphalt = mix(vec3(0.132, 0.132, 0.131), vec3(0.198, 0.198, 0.196), mid.g.mul(0.16).add(big.b.mul(0.5)).add(0.17)).mul(n(0.029).a.mul(0.26).add(0.87)).toVar();
   // photographed surfaces
   const one = vec3(1), tar = asphaltAt(w, smoothstep(0.42, 0.58, n(0.05).b));
   // old and newer patches: in some places the grain is weaker
-  const worn = mix(float(0.5), float(0.78), smoothstep(0.46, 0.66, n(0.017).r)).mul(AMOUNT), plainTar = asphalt;
-  asphalt = plainTar.mul(mix(one, tar.ratio, worn));
-  const path = mix(asphalt, asphalt.mul(1.3).add(vec3(0.012, 0.01, 0.006)), pave);
+  // the grain shows at one's feet and melts into an even surface further off
+  const worn = mix(float(0.3), float(0.52), smoothstep(0.46, 0.66, n(0.017).r)).mul(AMOUNT).mul(nearby(16, 0.3)), grainy = asphalt.mul(mix(one, tar.ratio, worn)), lean = nearby(14, 0.12).mul(0.6);
+  const path = mix(grainy, grainy.mul(1.3).add(vec3(0.012, 0.01, 0.006)), pave);
   const ballast = mix(vec3(0.16, 0.145, 0.13), vec3(0.34, 0.31, 0.28), n(1.3).r);
   const rubber = mix(vec3(0.3, 0.095, 0.06), vec3(0.36, 0.13, 0.08), mid.r).mul(fine.r.mul(0.3).add(0.85));
-  const bare = T.step(0.72, mid.b.mul(0.7).add(big.r.mul(0.42))), paved = T.step(0.5, pave);
+  const bare = T.step(0.72, poor), paved = T.step(0.5, pave);
   const near = surfaceAt(mix(mix(float(layer('grass')), float(layer('soil')), bare), float(layer('tile')), paved).add(0.5).floor(), w.div(mix(float(2.4), float(1.6), paved)));
   const close = AMOUNT.mul(nearby(40, 0));
   grass = grass.mul(mix(one, near.ratio, close));
@@ -107,17 +120,16 @@ export function buildGround(scene: THREE.Scene): Ground {
   col = mix(col, path, asphaltK);
   // water stands in the hollows, on the road mostly along the kerb
   const hollow = n(0.05).a.mul(0.62).add(mid.g.mul(0.38)).add(tar.ratio.g.oneMinus().mul(0.05)), hard = max(asphaltK, max(pave, blue).mul(0.6));
-  const top = soaked({ color: col, rough: mix(near.rough, tar.rough, asphaltK), slope: mix(near.slope.mul(blue.oneMinus()).mul(mix(close, float(1), pave)), tar.slope, asphaltK) }, w, hollow, hard);
+  const top = soaked({ color: col, rough: mix(near.rough, tar.rough, asphaltK), slope: mix(near.slope.mul(blue.oneMinus()).mul(mix(close, float(1), pave)), tar.slope.mul(lean), asphaltK) }, w, hollow, hard);
   mat.colorNode = top.color; mat.roughnessNode = top.rough; mat.specularIntensityNode = top.shine;
   mat.normalNode = groundNormal(top.slope, AMOUNT);
   // lawns and pavements are cut out where the road lies; the road shows below them
   const upper = mat.clone() as THREE.MeshPhysicalNodeMaterial;
   upper.colorNode = mat.colorNode; upper.roughnessNode = mat.roughnessNode; upper.normalNode = mat.normalNode; upper.specularIntensityNode = mat.specularIntensityNode;
-  const spotOf = (p: any) => p.sub(vec2(REGION.x, REGION.z)).mul(S).sub(vec2(road.i0, road.j0)).div(vec2(road.W, road.H)), spot = spotOf(w), out = abs(spot.sub(0.5));
   // nothing but road lies below; the streets are smoother than the yards
   const smooth = T.attribute('street', 'float').mul(0.6).oneMinus();
   const kerbside = smoothstep(1, 0.55, texture(road.map, spot).r).mul(0.13);
-  const low = soaked({ color: plainTar.mul(mix(one, tar.ratio, worn.mul(smooth))), rough: tar.rough, slope: tar.slope.mul(smooth) }, w, hollow.add(kerbside).sub(smooth.oneMinus().mul(0.05)), float(1));
+  const low = soaked({ color: asphalt.mul(mix(one, tar.ratio, worn.mul(smooth))), rough: tar.rough, slope: tar.slope.mul(smooth).mul(lean) }, w, hollow.add(kerbside).sub(smooth.oneMinus().mul(0.05)), float(1));
   mat.colorNode = low.color; mat.roughnessNode = low.rough; mat.specularIntensityNode = low.shine;
   mat.normalNode = groundNormal(low.slope, AMOUNT);
   upper.maskNode = texture(road.map, spot).r.lessThan(0.5).or(max(out.x, out.y).greaterThan(0.499));
@@ -128,7 +140,7 @@ export function buildGround(scene: THREE.Scene): Ground {
   }
 
   return {
-    mask, kerbs: lines, level: road.level,
+    mask, kerbs: lines, level: road.level, trod: lawnWear.map, tread: lawnWear.tread,
     /** How deep the water stands here in the rain, 0..1: the same hollows as in the picture. */
     water(x, z) {
       if (img[(Math.min(N - 1, Math.max(0, Math.floor((z - REGION.z) * S))) * N + Math.min(N - 1, Math.max(0, Math.floor((x - REGION.x) * S)))) * 4] < 128) return 0;
@@ -145,6 +157,33 @@ export function buildGround(scene: THREE.Scene): Ground {
       return i < 0 || j < 0 || i >= N || j >= N ? 0 : img[(j * N + i) * 4 + ch];
     },
   };
+}
+
+/** A coarse picture of worn lawns: corners cut where footways meet, trails laid by hand, and later the ground under the trees. */
+function wornLawns() {
+  const M = 2048, k = M / REGION.size, c = document.createElement('canvas'), r = rng(77);
+  c.width = c.height = M;
+  const g = c.getContext('2d')!, X = (x: number) => (x - REGION.x) * k, Z = (z: number) => (z - REGION.z) * k;
+  g.fillStyle = '#000'; g.fillRect(0, 0, M, M); g.lineCap = 'round';
+  const trail = (a: P2, b: P2, d: P2) => { for (const [w, s] of [[1.5, 0.3], [0.75, 0.6]]) { g.strokeStyle = `rgba(255,255,255,${s})`; g.lineWidth = w * k; g.beginPath(); g.moveTo(X(a[0]), Z(a[1])); g.quadraticCurveTo(X(b[0]), Z(b[1]), X(d[0]), Z(d[1])); g.stroke(); } };
+  const corners = new Map<string, { at: P2; to: P2[] }>();
+  for (const w of town.roads) if (!isCarRoad(w) && !w.tunnel) w.pts.forEach((p, i) => {
+    const key = `${p[0].toFixed(1)} ${p[1].toFixed(1)}`, e = corners.get(key) ?? corners.set(key, { at: p, to: [] }).get(key)!;
+    for (const q of [w.pts[i - 1], w.pts[i + 1]]) if (q) { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > 5) e.to.push([(q[0] - p[0]) / l, (q[1] - p[1]) / l]); }
+  });
+  for (const { at, to } of corners.values()) for (let i = 0; i < to.length; i++) for (let j = 0; j < i; j++) {
+    const dot = to[i][0] * to[j][0] + to[i][1] * to[j][1];
+    if (dot > 0.55 || dot < -0.75 || r() < 0.4) continue;
+    const far = 3 + r() * 1.8, p = (d: P2, s: number): P2 => [at[0] + d[0] * s, at[1] + d[1] * s], a = p(to[i], far), b = p(to[j], far);
+    trail(a, [(a[0] + b[0]) / 4 + at[0] / 2, (a[1] + b[1]) / 4 + at[1] / 2], b);
+  }
+  for (const [a, b, d] of FORECOURTS.trails) trail(a, b, d);
+  const map = new THREE.CanvasTexture(c);
+  map.flipY = false; map.anisotropy = 4;
+  return { map, tread(spots: [number, number, number][]) {
+    for (const [x, z, s] of spots) { const f = g.createRadialGradient(X(x), Z(z), 0, X(x), Z(z), s * k); f.addColorStop(0, 'rgba(255,255,255,0.85)'); f.addColorStop(0.45, 'rgba(255,255,255,0.5)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(X(x - s), Z(z - s), 2 * s * k, 2 * s * k); }
+    map.needsUpdate = true;
+  } };
 }
 
 interface RoadShape { i0: number; j0: number; W: number; H: number; src: Int32Array; map: THREE.DataTexture; on(x: number, z: number): boolean; drop(x: number, z: number): number; ramp(x: number, z: number): number; level(x: number, z: number): number }

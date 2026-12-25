@@ -43,6 +43,8 @@ export const FORECOURTS = {
   asphalt: [FOUR_YARD.quad(-15, 62, 5.2, 8.8), TWELVE.quad(17, 26.2, 5.5, 24.5)] as P2[][],
   /** Maples on the lawn before 2Б: [x, z, species, size]. */
   trees: [[1.4, 5.6, 2, 0.95], [5.9, 6.2, 3, 0.9], [13.4, 6, 2, 0.85]].map(([s, o, kind, k]) => [...LODGE.at(s, o), kind, k]) as [number, number, number, number][],
+  /** Short cuts trodden across the lawns. */
+  trails: [[LODGE.at(9.2, 3), LODGE.at(10.6, 6.2), LODGE.at(12.4, 10)], [BAKERY.at(-1.5, 7.5), BAKERY.at(-4, 10.4), BAKERY.at(-7.5, 12)], [BAKERY.at(20, 11), BAKERY.at(20.8, 14), BAKERY.at(22.5, 17)]] as P2[][],
   /** Cleared after the trees are scattered, so that the ones elsewhere stay where they are. */
   clear: [LODGE.quad(-2, 18, 0, 8), LODGE.quad(3, 10, 8, 16), ...CORNER_WALKS] as P2[][],
   noTrees: [TWELVE.quad(15, 28, 0, 24), [[-152, -482], [-140, -496], [-118, -488], [-128, -474]]] as P2[][],
