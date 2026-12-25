@@ -1,7 +1,7 @@
-// Photographed surfaces for the yard of 2 к2, from Poly Haven (CC0). They only add detail to the colours chosen by hand:
-// a picture holds how much lighter or darker each point is than the average, so until it has arrived, and outside the yard, everything looks as before.
+// Photographed surfaces from Poly Haven (CC0). They only add detail to the colours chosen by hand:
+// a picture holds how much lighter or darker each point is than the average, so until it has arrived everything has its plain colour.
 import * as THREE from 'three/webgpu';
-import { T } from './util';
+import { T, noiseTexture, painted } from './util';
 
 const LAYERS = ['tile', 'grass', 'soil', 'concrete', 'plaster', 'bark'] as const;
 export type Layer = (typeof LAYERS)[number];
@@ -42,11 +42,8 @@ export async function loadTextures() {
 
 /** Turns the photographed surfaces up and down; 1 is normal. */
 export const AMOUNT = T.uniform(1);
-/** 1 in the yard of 2 к2 and on the house itself, 0 a few metres outside. The numbers are those of HOUSE in yard.ts. */
-export function inYard(p: any) {
-  const { smoothstep, vec2 } = T, q = p.sub(vec2(-16.9, -53.2)), s = q.dot(vec2(0.304, 0.9527)), out = q.dot(vec2(-0.9527, 0.304));
-  return smoothstep(-22, -15, s).mul(smoothstep(143, 136, s)).mul(smoothstep(-20, -14, out)).mul(smoothstep(30, 24, out)).mul(AMOUNT);
-}
+/** 1 close by, `least` from `end` metres on: from afar the repeats of a picture would line up into a grid. */
+export const nearby = (end: number, least: number) => T.mix(T.float(least), T.float(1), T.smoothstep(end, end * 0.2, T.positionWorld.distance(T.cameraPosition)));
 
 /** `ratio` multiplies a colour; `slope` is how the surface leans along the picture's right and up. */
 export interface Look { ratio: any; slope: any; rough: any }
@@ -82,4 +79,18 @@ export function onTrunk(which: any, size: number) {
   const a = surfaceAt(which, vec2(p.x, p.y.negate()).div(size)), b = surfaceAt(which, vec2(p.z, p.y.negate()).div(size));
   const slope = mix(vec3(a.slope.x, a.slope.y, 0), vec3(0, b.slope.y, b.slope.x), side);
   return { ratio: mix(a.ratio, b.ratio, side), normal: (k: any) => toView(n.add(slope.mul(k))) };
+}
+
+/** Painted walls and porches: plaster on what stands upright, concrete on what is walked on. The colours come from the vertices. */
+export function masonry(size = 2, side: THREE.Side = THREE.FrontSide) {
+  const m = painted(0.8, 0, side), { mix, vec3, step, float, normalWorldGeometry } = T;
+  const skin = onBox(mix(float(layer('plaster')), float(layer('concrete')), step(0.6, normalWorldGeometry.y)).add(0.5).floor(), size);
+  m.colorNode = mix(vec3(1), skin.ratio, AMOUNT.mul(nearby(30, 0.25)).mul(0.7)); m.normalNode = skin.normal(AMOUNT.mul(0.6));
+  return m;
+}
+/** Sand, turf and the like: two colours in soft patches with the grain of a photographed surface over them. */
+export function patchy(a: THREE.Color, b: THREE.Color, name: Layer, roughness = 0.96) {
+  const { texture, positionWorld, mix, uniform, vec3 } = T, m = new THREE.MeshStandardNodeMaterial({ roughness }), w = positionWorld.xz, k = AMOUNT.mul(nearby(50, 0)), l = surfaceAt(uniform(layer(name)), w.div(1.7));
+  m.colorNode = mix(uniform(a), uniform(b), texture(noiseTexture(), w.mul(0.09)).g).mul(mix(vec3(1), l.ratio, k)); m.normalNode = groundNormal(l.slope, k);
+  return m;
 }

@@ -75,13 +75,6 @@ export function tiled(hex: number, size: number, joint: number, e0: number, e1: 
   m.colorNode = mix(paintOf(hex, joint), paintOf(hex), smoothstep(uniform(e0), uniform(e1), e));
   return m;
 }
-/** Sand, turf and the like: two colours in soft patches with a finer grain over them. */
-export function patchy(a: THREE.Color, b: THREE.Color, grain: number, amount: number, base: number, roughness = 0.96) {
-  const { texture, positionWorld, mix, uniform } = T, m = new THREE.MeshStandardNodeMaterial({ roughness }), n = (k: number) => texture(noiseTexture(), positionWorld.xz.mul(uniform(k)));
-  m.colorNode = mix(uniform(a), uniform(b), n(0.09).g).mul(n(grain).r.mul(uniform(amount)).add(uniform(base)));
-  return m;
-}
-
 interface Board { text: string; w: number; h: number; bg: string; fg: string; twoSided: boolean; matt?: boolean }
 const HIGH = 128, EDGE = 8; // pixels of a board's height in the shared picture, and of spare background around it
 const blank = new THREE.MeshBasicNodeMaterial();

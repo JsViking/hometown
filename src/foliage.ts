@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { town, lineDist, REGION, inPlay, isCarRoad, inside, rng, type P2 } from './map';
-import { inYard, onTrunk, layer } from './textures';
+import { AMOUNT, onTrunk, layer } from './textures';
 import { T, noiseTexture, paint, merge, place } from './util';
 import { YARD, yardTrees } from './yard';
 import type { Ground } from './ground';
@@ -100,14 +100,15 @@ function pine() {
 /** Pine bark is grey-brown below and orange above. */
 function pineMaterial() {
   const { texture, positionWorld, vec2, vec3, mix, smoothstep } = T, m = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 }), p = positionWorld;
-  const n = texture(noiseTexture(), vec2(p.x.add(p.z).mul(0.9), p.y.mul(0.35))).g;
-  m.colorNode = mix(mix(vec3(0.07, 0.05, 0.038), vec3(0.2, 0.13, 0.09), n), mix(vec3(0.27, 0.11, 0.045), vec3(0.5, 0.24, 0.11), n), smoothstep(1.5, 5, p.y));
+  const n = texture(noiseTexture(), vec2(p.x.add(p.z).mul(0.9), p.y.mul(0.35))).g, bark = onTrunk(layer('bark'), 1.1);
+  m.colorNode = mix(mix(vec3(0.07, 0.05, 0.038), vec3(0.2, 0.13, 0.09), n), mix(vec3(0.27, 0.11, 0.045), vec3(0.5, 0.24, 0.11), n), smoothstep(1.5, 5, p.y)).mul(mix(vec3(1), bark.ratio, AMOUNT));
+  m.normalNode = bark.normal(AMOUNT);
   return m;
 }
 function woodMaterial(birch: boolean) {
   const { texture, positionWorld, vec2, vec3, mix, smoothstep } = T;
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 });
-  const p = positionWorld, around = p.x.add(p.z), bark = onTrunk(layer('bark'), 1.1), k = inYard(p.xz);
+  const p = positionWorld, around = p.x.add(p.z), bark = onTrunk(layer('bark'), 1.1), k = AMOUNT;
   if (birch) {
     const marks = smoothstep(0.6, 0.68, texture(noiseTexture(), vec2(around.mul(0.25), p.y.mul(1.4))).r);
     m.colorNode = mix(vec3(0.62, 0.6, 0.56), vec3(0.04), marks.max(smoothstep(0.9, 0.1, p.y).mul(0.75))).mul(mix(vec3(1), bark.ratio, k.mul(0.4)));

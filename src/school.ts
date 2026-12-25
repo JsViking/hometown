@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { town, inside, type P2 } from './map';
+import { masonry } from './textures';
 import { T, box, cyl, instanced, merge, paint, painted, place, sign, tiled } from './util';
 import { Face } from './places';
 import type { Collision } from './collision';
@@ -267,7 +268,7 @@ export function buildSchool(scene: THREE.Scene, col: Collision) {
   })(), leafMat = painted(); leafMat.side = THREE.DoubleSide;
 
   // ---- meshes
-  const mat = painted(), glassMat = painted(0.06, 0.55);
+  const mat = masonry(), glassMat = painted(0.06, 0.55);
   const add = (g: THREE.BufferGeometry, m: THREE.Material, cast: boolean) => { const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
   add(merge(solid), mat, true); add(merge(glass), glassMat, false);
   add(merge(flowers.map((g) => { g.deleteAttribute('uv'); return g; })), mat, false); add(merge(lines), mat, false);

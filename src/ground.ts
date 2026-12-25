@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { town, REGION, PLAY, isCarRoad, isStreet, along, inside, segDist, type P2 } from './map';
-import { inYard, asphaltAt, surfaceAt, groundNormal, onBox, layer } from './textures';
+import { AMOUNT, nearby, asphaltAt, surfaceAt, groundNormal, onBox, layer } from './textures';
 import { T, noiseTexture, paint, painted } from './util';
 import { YARD } from './yard';
 import { CELL, relief } from './relief';
@@ -84,33 +84,33 @@ export function buildGround(scene: THREE.Scene): Ground {
   let asphalt = mix(vec3(0.128, 0.12, 0.11), vec3(0.212, 0.2, 0.184), mid.g.mul(0.22).add(big.b.mul(0.45)).add(0.15));
   const crack = smoothstep(0.02, 0.0, abs(n(0.035).a.sub(0.5))).mul(0.3).mul(smoothstep(0.45, 0.6, big.a));
   asphalt = asphalt.mul(texture(noiseTexture(64), w.mul(0.31)).g.mul(0.36).add(0.82)).mul(float(1).sub(crack));
-  // photographed surfaces, in the yard of 2 к2 only
-  const yard = inYard(w), one = vec3(1), tar = asphaltAt(w, smoothstep(0.42, 0.58, n(0.05).b));
+  // photographed surfaces
+  const one = vec3(1), tar = asphaltAt(w, smoothstep(0.42, 0.58, n(0.05).b));
   // old and newer patches: in some places the cracks nearly vanish
-  const worn = mix(float(0.55), float(1), smoothstep(0.46, 0.66, n(0.017).r));
-  asphalt = asphalt.mul(mix(one, tar.ratio, yard.mul(worn)));
+  const worn = mix(float(0.55), float(1), smoothstep(0.46, 0.66, n(0.017).r)).mul(AMOUNT), plainTar = asphalt;
+  asphalt = plainTar.mul(mix(one, tar.ratio, worn));
   const path = mix(asphalt, asphalt.mul(1.3).add(vec3(0.012, 0.01, 0.006)), pave);
-  const tile = fract(w.mul(2.5)), joint = min(min(tile.x, tile.y), min(tile.x.oneMinus(), tile.y.oneMinus()));
-  const paving = mix(vec3(0.27, 0.265, 0.255), vec3(0.36, 0.35, 0.335), mid.a).mul(smoothstep(0.0, 0.05, joint).mul(0.22).add(0.78)).mul(fine.b.mul(0.3).add(0.85));
   const ballast = mix(vec3(0.16, 0.145, 0.13), vec3(0.34, 0.31, 0.28), n(1.3).r);
   const rubber = mix(vec3(0.3, 0.095, 0.06), vec3(0.36, 0.13, 0.08), mid.r).mul(fine.r.mul(0.3).add(0.85));
   const bare = T.step(0.72, mid.b.mul(0.7).add(big.r.mul(0.42))), paved = T.step(0.5, pave);
-  const near = surfaceAt(mix(mix(float(layer('grass')), float(layer('soil')), bare), float(layer('tile')), paved).add(0.5).floor(), w.div(2.4));
-  grass = grass.mul(mix(one, near.ratio, yard));
+  const near = surfaceAt(mix(mix(float(layer('grass')), float(layer('soil')), bare), float(layer('tile')), paved).add(0.5).floor(), w.div(mix(float(2.4), float(1.6), paved)));
+  const close = AMOUNT.mul(nearby(40, 0));
+  grass = grass.mul(mix(one, near.ratio, close));
   let col = mix(grass, rubber, blue);
-  col = mix(col, mix(paving, mix(vec3(0.25, 0.245, 0.235), vec3(0.33, 0.32, 0.305), mid.a).mul(near.ratio), yard), pave);
+  col = mix(col, mix(vec3(0.25, 0.245, 0.235), vec3(0.33, 0.32, 0.305), mid.a).mul(mix(one, near.ratio, AMOUNT)), pave);
   col = mix(col, ballast, min(pave, blue));
   col = mix(col, path, asphaltK);
   mat.colorNode = col;
-  const plainRough = max(float(0.82), fine.r.mul(0.2).add(0.8)), tarRough = mix(plainRough, tar.rough, yard);
-  mat.roughnessNode = mix(mix(plainRough, near.rough, yard), tarRough, asphaltK);
-  mat.normalNode = groundNormal(mix(near.slope.mul(blue.oneMinus()), tar.slope, asphaltK), yard);
+  mat.roughnessNode = mix(near.rough, tar.rough, asphaltK);
+  mat.normalNode = groundNormal(mix(near.slope.mul(blue.oneMinus()).mul(mix(close, float(1), pave)), tar.slope, asphaltK), AMOUNT);
   // lawns and pavements are cut out where the road lies; the road shows below them
   const upper = mat.clone() as THREE.MeshPhysicalNodeMaterial;
   upper.colorNode = mat.colorNode; upper.roughnessNode = mat.roughnessNode; upper.normalNode = mat.normalNode;
   const spotOf = (p: any) => p.sub(vec2(REGION.x, REGION.z)).mul(S).sub(vec2(road.i0, road.j0)).div(vec2(road.W, road.H)), spot = spotOf(w), out = abs(spot.sub(0.5));
-  mat.colorNode = asphalt; // nothing but road lies below
-  mat.roughnessNode = tarRough; mat.normalNode = groundNormal(tar.slope, yard);
+  // nothing but road lies below; the streets are smoother than the yards, with fainter cracks
+  const smooth = T.attribute('street', 'float').mul(0.6).oneMinus();
+  mat.colorNode = plainTar.mul(mix(one, tar.ratio, worn.mul(smooth)));
+  mat.roughnessNode = tar.rough; mat.normalNode = groundNormal(tar.slope, smooth.mul(AMOUNT));
   upper.maskNode = texture(road.map, spot).r.lessThan(0.5).or(max(out.x, out.y).greaterThan(0.499));
   for (const [geo, m] of [[sheet(road, true), upper], [sheet(road, false), mat]] as const) {
     const mesh = new THREE.Mesh(geo, m);
@@ -200,13 +200,27 @@ function roadShape(img: Uint8ClampedArray): RoadShape {
 }
 
 const FINE = 0.5;
+/** 1 on the streets, 0 in the yards, soft in between. */
+function streetMap() {
+  const M = 1024, k = M / N, c = document.createElement('canvas');
+  c.width = c.height = M;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.scale(k, k); g.strokeStyle = '#fff'; g.lineCap = g.lineJoin = 'round';
+  for (const r of town.roads) if (isStreet(r)) { trace(g, r.pts); g.lineWidth = (r.width + 4) * S; g.stroke(); }
+  const d = g.getImageData(0, 0, M, M).data;
+  return (x: number, z: number) => {
+    const i = Math.floor((x - REGION.x) * S * k), j = Math.floor((z - REGION.z) * S * k);
+    return i < 0 || j < 0 || i >= M || j >= M ? 0 : d[(j * M + i) * 4 + 3] / 255;
+  };
+}
 /** The ground as a mesh that bends with the land: the upper sheet of lawns and pavements, or the road below it. */
 function sheet(road: RoadShape, upper: boolean) {
-  const pos: number[] = [], nor: number[] = [], n = REGION.size / CELL, { i0, j0, W, H, src } = road;
+  const pos: number[] = [], nor: number[] = [], street: number[] = [], n = REGION.size / CELL, { i0, j0, W, H, src } = road, streets = upper ? undefined : streetMap();
   const vert = (x: number, z: number) => {
     pos.push(x, upper ? -road.drop(x, z) * road.ramp(x, z) : -road.drop(x, z), z);
     const gx = (relief(x + 2, z) - relief(x - 2, z)) / 4, gz = (relief(x, z + 2) - relief(x, z - 2)) / 4, l = Math.hypot(gx, 1, gz);
     nor.push(-gx / l, 1 / l, -gz / l);
+    if (streets) street.push(streets(x, z));
   };
   const cell = (x: number, z: number, w: number, d: number) => { for (const [a, b] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) vert(x + a * w, z + b * d); };
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -223,6 +237,7 @@ function sheet(road: RoadShape, upper: boolean) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  if (streets) geo.setAttribute('street', new THREE.Float32BufferAttribute(street, 1));
   return geo;
 }
 
@@ -276,9 +291,9 @@ function kerbs(road: RoadShape) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  const mat = painted(0.9, 0, THREE.DoubleSide), stone = onBox(layer('concrete'), 1.6), k = inYard(T.positionWorld.xz);
-  mat.colorNode = T.mix(T.vec3(1), stone.ratio, k); // times the colour of the vertices
-  mat.normalNode = stone.normal(k);
+  const mat = painted(0.9, 0, THREE.DoubleSide), stone = onBox(layer('concrete'), 1.6);
+  mat.colorNode = T.mix(T.vec3(1), stone.ratio, AMOUNT); // times the colour of the vertices
+  mat.normalNode = stone.normal(AMOUNT);
   const mesh = new THREE.Mesh(paint(geo, 0x9b9890), mat);
   mesh.receiveShadow = true; mesh.userData.ground = true;
   return mesh;

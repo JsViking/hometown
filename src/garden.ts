@@ -2,7 +2,8 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { town, type P2 } from './map';
-import { box, cyl, merge, painted, patchy, sign, tiled } from './util';
+import { patchy, masonry } from './textures';
+import { box, cyl, merge, painted, sign, tiled } from './util';
 import { Face } from './places';
 import type { Collision } from './collision';
 import { LAYER } from './view';
@@ -205,7 +206,7 @@ export function buildGarden(scene: THREE.Scene, col: Collision) {
   { const m = sign('Псковская ул., 2 к3', 1.9, 0.36, '#1f3f8f', '#ffffff'), [x, z] = EAST_END.at(1.9, 0.1); m.position.set(x, 6.1, z); m.rotation.y = EAST_END.yaw; scene.add(m); }
 
   // ---- meshes
-  const mat = painted(); mat.side = THREE.DoubleSide;
+  const mat = masonry(2, THREE.DoubleSide);
   const add = (g: THREE.BufferGeometry, m: THREE.Material, cast: boolean) => { const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); return mesh; };
   add(merge(solid), mat, true); add(merge(fine), mat, false).layers.set(LAYER.detail);
   add(merge(glass), painted(0.06, 0.55), false);
@@ -215,9 +216,9 @@ export function buildGarden(scene: THREE.Scene, col: Collision) {
   const flat = (pts: P2[], y: number, m: THREE.Material) => {
     add(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, y, 0), m, false);
   };
-  flat(PLAY, 0.02, patchy(new THREE.Color(0.4, 0.29, 0.17), new THREE.Color(0.5, 0.39, 0.25), 0.9, 0.4, 0.75));
+  flat(PLAY, 0.02, patchy(new THREE.Color(0.4, 0.29, 0.17), new THREE.Color(0.5, 0.39, 0.25), 'soil'));
   const turf = new THREE.Color(0x3b6b48);
-  flat(COURT, 0.025, patchy(turf, turf, 0.6, 0.4, 0.8));
+  flat(COURT, 0.025, patchy(turf, turf, 'grass'));
   const line = (a0: number, b0: number, a1: number, b1: number) => { const p = court((a0 + a1) / 2, (b0 + b1) / 2), l = Math.hypot(a1 - a0, b1 - b0); lines.push(box(a1 !== a0 ? l : 0.06, 0.01, a1 !== a0 ? 0.06 : l, 0, 0, 0, 0xe8e8e2).rotateY(-Math.atan2(0.663, 0.748)).translate(p[0], 0.035, p[1])); };
   const lines: THREE.BufferGeometry[] = [];
   line(0.5, 0.5, CW - 0.5, 0.5); line(0.5, CL - 0.5, CW - 0.5, CL - 0.5); line(0.5, CL / 2, CW - 0.5, CL / 2); line(0.5, 0.5, 0.5, CL - 0.5); line(CW - 0.5, 0.5, CW - 0.5, CL - 0.5);

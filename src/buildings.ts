@@ -1,7 +1,7 @@
 import { LAYER } from './view';
 import * as THREE from 'three/webgpu';
 import { town, inPlay, centroid, rng, type Building, type P2 } from './map';
-import { inYard, onBox, layer } from './textures';
+import { AMOUNT, nearby, masonry, onBox, surfaceAt, layer } from './textures';
 import { T, noiseTexture, box, cyl, merge, paint, place, painted, instanced, sign } from './util';
 import type { Collision } from './collision';
 import { RECESS } from './places';
@@ -105,9 +105,9 @@ function wallMaterial() {
   // whitewashed ground floor
   c = mix(c, vec3(0.8, 0.8, 0.77).mul(n.r.mul(0.14).add(0.9)).mul(seam.mul(0.2).add(0.8)), step(grid.w, -0.5).mul(step(f, 1)));
   const plinth = plinthC.mul(n.a.mul(0.3).add(0.8)).mul(mix(float(1), smoothstep(0.01, 0.05, tj).mul(0.3).add(0.7), own));
-  // paint and concrete with their grain, on 2 к2 only
-  const wall = step(grid.y, y), skin = onBox(mix(float(layer('concrete')), float(layer('plaster')), wall).add(0.5).floor(), 2), k = inYard(positionWorld.xz);
-  mat.colorNode = mix(plinth, c, wall).mul(mix(vec3(1), skin.ratio, k));
+  // paint and concrete with their grain; glazed tiles are smoother
+  const wall = step(grid.y, y), skin = onBox(mix(float(layer('concrete')), float(layer('plaster')), wall).add(0.5).floor(), 2), k = AMOUNT.mul(mix(float(1), isBlue.max(is(TILED)).mul(0.6).oneMinus().mul(0.75), wall));
+  mat.colorNode = mix(plinth, c, wall).mul(mix(vec3(1), skin.ratio, k.mul(nearby(30, 0.35))));
   mat.normalNode = skin.normal(k.mul(farWin.oneMinus()));
   mat.roughnessNode = mix(float(0.9), float(0.25), farWin);
   return mat;
@@ -268,9 +268,10 @@ function hipRoof(b: Building, y: number, color: number, over = 0.5) {
 const BLUE_CORNER: [number, number, string][] = [[-24, 163.17, '_S'], [-29.34, 169.32, '__A']];
 
 export function buildBuildings(scene: THREE.Scene, col: Collision) {
-  const wallMat = wallMaterial(), glassMat = glassMaterial(), solidMat = painted();
+  const wallMat = wallMaterial(), glassMat = glassMaterial(), solidMat = painted(), stoneMat = masonry();
   const roofs: THREE.BufferGeometry[][] = [[], []], lifts: THREE.BufferGeometry[][] = [[], []]; // near the player, far away
-  const roofMat = new THREE.MeshStandardNodeMaterial({ color: 0x4a4a4c, roughness: 0.95 });
+  const felt = surfaceAt(T.uniform(layer('concrete')), T.positionWorld.xz.div(2.4)), roofMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 });
+  roofMat.colorNode = T.uniform(new THREE.Color(0x4a4a4c)).mul(T.mix(T.vec3(1), felt.ratio, AMOUNT));
   const winCache = new Map<string, ReturnType<typeof windowGeo>>();
   const attrs = { position: [] as number[], normal: [] as number[], face: [] as number[], grid: [] as number[], base: [] as number[], accent: [] as number[], plinthC: [] as number[] };
   const farAttrs = structuredClone(attrs);
@@ -432,7 +433,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
       const [wide, kind = ''] = k.split('x') as [string, '' | 'sheet' | 'open'], g = loggiaGeo(+wide, st.fh, kind);
       // every flat has clad its balcony in its own way
       const tints = (kind ? [0xc9ccca, 0xb4babd, 0xdedcd2, 0xa3abb0, 0xd3d6d6] : [st.loggia]).map((c) => new THREE.Color(c));
-      scene.add(instanced(g.solid, solidMat, ms, true, ms.map(() => tints[(rand() * tints.length) | 0])));
+      scene.add(instanced(g.solid, stoneMat, ms, true, ms.map(() => tints[(rand() * tints.length) | 0])));
       if (g.glass) scene.add(instanced(g.glass, glassMat, ms, false));
     }
 
@@ -457,7 +458,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
     }
   }
 
-  for (const [sets, mat] of [[roofs, roofMat], [lifts, solidMat]] as const) sets.forEach((g, far) => {
+  for (const [sets, mat] of [[roofs, roofMat], [lifts, stoneMat]] as const) sets.forEach((g, far) => {
     if (!g.length) return;
     const m = new THREE.Mesh(merge(g), mat);
     m.castShadow = !far; m.receiveShadow = true;
@@ -470,9 +471,9 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
     m.castShadow = near; m.receiveShadow = true;
     scene.add(m);
   }
-  if (ribs.length) { const m = new THREE.Mesh(merge(ribs), solidMat); m.castShadow = m.receiveShadow = true; scene.add(m); }
+  if (ribs.length) { const m = new THREE.Mesh(merge(ribs), stoneMat); m.castShadow = m.receiveShadow = true; scene.add(m); }
   // the platforms and steps of 2 к2 are concrete, what stands on them is painted
   const porchMat = painted(), stone = onBox(layer('concrete'), 1.4), low = T.step(T.positionGeometry.y, 0.49);
   porchMat.colorNode = T.mix(T.vec3(1), stone.ratio, low); porchMat.normalNode = stone.normal(low);
-  scene.add(instanced(porch, porchMat, porches), instanced(porchBlue.solid, solidMat, porchesBlue), instanced(porchBlue.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesBlue, false), instanced(porchTen.solid, solidMat, porchesTen), instanced(porchTen.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesTen, false), instanced(yardBench(), solidMat, benches), instanced(slatBench(), solidMat, benchesWhite));
+  scene.add(instanced(porch, porchMat, porches), instanced(porchBlue.solid, stoneMat, porchesBlue), instanced(porchBlue.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesBlue, false), instanced(porchTen.solid, stoneMat, porchesTen), instanced(porchTen.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesTen, false), instanced(yardBench(), solidMat, benches), instanced(slatBench(), solidMat, benchesWhite));
 }

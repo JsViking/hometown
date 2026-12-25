@@ -1,7 +1,8 @@
 // The yard of 2 к2 and its neighbours, set out by hand from street panoramas and aerial photos (used as reference only).
 import * as THREE from 'three/webgpu';
 import { town, rng, inside, isCarRoad, type P2 } from './map';
-import { box, cyl, merge, painted, patchy, instanced, place, sign, noiseTexture, T } from './util';
+import { patchy } from './textures';
+import { box, cyl, merge, painted, instanced, place, sign, noiseTexture, T } from './util';
 import type { Collision } from './collision';
 import { FORECOURTS } from './places';
 import { MAGNIT_GROUND } from './magnit';
@@ -345,7 +346,7 @@ export function buildYard(scene: THREE.Scene, col: Collision) {
 
   // playground: red rubber in the middle (from the ground mask), a green border around it
   const cx = PLAYGROUND.reduce((s, p) => s + p[0], 0) / 4, cz = PLAYGROUND.reduce((s, p) => s + p[1], 0) / 4;
-  const green = new THREE.Color(0.07, 0.17, 0.06), turf = patchy(green, green, 0.6, 0.5, 0.75, 0.95);
+  const green = new THREE.Color(0.07, 0.17, 0.06), turf = patchy(green, green, 'grass', 0.95);
   scene.add(flat(PLAYGROUND, PLAYGROUND.map(([x, z]): P2 => [cx + (x - cx) * 0.72, cz + (z - cz) * 0.72]), 0.02, turf));
   const face = Math.atan2(PLAYGROUND[1][0] - PLAYGROUND[0][0], PLAYGROUND[1][1] - PLAYGROUND[0][1]) - Math.PI / 2, k = Math.cos(face), q = Math.sin(face);
   const things: [THREE.BufferGeometry, number, number, number, number, number][] = [
@@ -364,7 +365,7 @@ export function buildYard(scene: THREE.Scene, col: Collision) {
   scene.add(play);
 
   // fenced sand area behind the house
-  const sand = patchy(new THREE.Color(0.4, 0.27, 0.15), new THREE.Color(0.56, 0.41, 0.25), 0.9, 0.4, 0.8, 1);
+  const sand = patchy(new THREE.Color(0.4, 0.27, 0.15), new THREE.Color(0.56, 0.41, 0.25), 'soil', 1);
   scene.add(flat(SAND, null, 0.02, sand));
   const seats: THREE.Matrix4[] = [];
   for (const [x, z, yaw] of [[30.4, -64.6, 0], [34.3, -46, -2.2], [26.4, -51.6, 2.9], [21.5, -42.5, -1.1]]) { seats.push(place(x, 0.02, z, yaw)); col.box(x, z, 1, 0.3, yaw, 0.9); }

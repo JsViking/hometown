@@ -1,6 +1,7 @@
 // The shops, schools and small houses around the yards, set out by hand from street panoramas and aerial photos (used as reference only).
 import * as THREE from 'three/webgpu';
 import { town, inPlay, isCarRoad, lineDist, type Building, type P2 } from './map';
+import { masonry } from './textures';
 import { box, cyl, merge, paint, painted, sign } from './util';
 import type { Collision } from './collision';
 
@@ -249,7 +250,7 @@ export function buildPlaces(scene: THREE.Scene, col: Collision) {
     if (near.L > 9) { door(near, near.L / 2 + 3.4, 0.1, 1, 2.1, 0x5d6469); slab(near, 1, 0.8, 0.5, near.L / 2 - 3, 2.6, 0.25, 0xc3c5c6); }
   }
 
-  const mat = painted(); mat.side = THREE.DoubleSide;
+  const mat = masonry(2, THREE.DoubleSide);
   const add = (g: THREE.BufferGeometry[], m: THREE.Material, cast: boolean) => { const mesh = new THREE.Mesh(merge(g), m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
   add(solid, mat, true); add(flowers.map((g) => { g.deleteAttribute('uv'); return g; }), mat, false);
   add(glass, painted(0.06, 0.55), false);

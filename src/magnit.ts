@@ -1,6 +1,7 @@
 // The shops at the foot of house 6, «Магнит» first of all, set out by hand from street panoramas and aerial photos (used as reference only).
 import * as THREE from 'three/webgpu';
 import { town, TURN, type P2 } from './map';
+import { masonry } from './textures';
 import { box, cyl, merge, painted, sign } from './util';
 import { Face } from './places';
 import type { Collision } from './collision';
@@ -259,6 +260,6 @@ export function buildMagnit(scene: THREE.Scene, col: Collision) {
     solid.push(merge(g).rotateY(FRONT.yaw).translate(x, 0, z)); col.disc(x, z, 0.06);
   }
 
-  const mat = painted(), add = (g: THREE.BufferGeometry[], m: THREE.Material, cast: boolean) => { const mesh = new THREE.Mesh(merge(g), m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
+  const mat = masonry(), add = (g: THREE.BufferGeometry[], m: THREE.Material, cast: boolean) => { const mesh = new THREE.Mesh(merge(g), m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
   add(solid, mat, true); add(fine, mat, false); add(glass, painted(0.06, 0.55), false);
 }
