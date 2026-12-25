@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { T, noiseTexture, painted } from './util';
 import { weathered } from './wear';
+import { damp } from './weather';
 
 const LAYERS = ['tile', 'grass', 'soil', 'concrete', 'plaster', 'bark'] as const;
 export type Layer = (typeof LAYERS)[number];
@@ -93,6 +94,6 @@ export function masonry(size = 2, side: THREE.Side = THREE.FrontSide) {
 /** Sand, turf and the like: two colours in soft patches with the grain of a photographed surface over them. */
 export function patchy(a: THREE.Color, b: THREE.Color, name: Layer, roughness = 0.96) {
   const { texture, positionWorld, mix, uniform, vec3 } = T, m = new THREE.MeshStandardNodeMaterial({ roughness }), w = positionWorld.xz, k = AMOUNT.mul(nearby(50, 0)), l = surfaceAt(uniform(layer(name)), w.div(1.7));
-  m.colorNode = mix(uniform(a), uniform(b), texture(noiseTexture(), w.mul(0.09)).g).mul(mix(vec3(1), l.ratio, k)); m.normalNode = groundNormal(l.slope, k);
+  m.colorNode = mix(uniform(a), uniform(b), texture(noiseTexture(), w.mul(0.09)).g).mul(mix(vec3(1), l.ratio, k)).mul(damp(0.62)); m.normalNode = groundNormal(l.slope, k);
   return m;
 }

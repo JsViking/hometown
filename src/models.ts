@@ -198,7 +198,7 @@ export function corners(k: Kit) {
     /** Painted when no colour is given. */
     lay: (gs: THREE.BufferGeometry[], c?: number) => gs.forEach((g) => (c === undefined ? k.body.push(k.plain(g)) : k.trim.push(paint(g, c)))),
     /** Wiper arms and blades at the foot of the windscreen. */
-    wipers: (z: number, w: number) => { for (const [a, b] of [[w, 0.03], [-0.03, -w]]) k.trim.push(paint(k.crest([[a, z], [b, z - 0.05]], 0.008, 0.024), BLACK), paint(k.crest([[a, z + 0.01], [(a + b) / 2, z]], 0.006, 0.032), BLACK)); },
+    wipers: k.wipers,
     rails: (x: number, zs: number[], c: number, r: number, up: number) => { for (const s of [1, -1]) k.trim.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(zs.map((z, i) => new THREE.Vector3(s * x, k.topAt(x, z) + (i && i < zs.length - 1 ? up : -0.005), z))), 28, r, 7), c)); },
   };
 }

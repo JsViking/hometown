@@ -1,3 +1,4 @@
+import { soaked } from './weather';
 import * as THREE from 'three/webgpu';
 import { town, REGION, PLAY, isCarRoad, isStreet, along, inside, segDist, type P2 } from './map';
 import { AMOUNT, nearby, asphaltAt, surfaceAt, groundNormal, onBox, layer } from './textures';
@@ -103,17 +104,21 @@ export function buildGround(scene: THREE.Scene): Ground {
   col = mix(col, mix(vec3(0.25, 0.245, 0.235), vec3(0.33, 0.32, 0.305), mid.a).mul(smoothstep(0.5, 0.8, mid.r.mul(0.55).add(fine.g.mul(0.45))).mul(0.45).mul(WEAR).oneMinus()).mul(mix(one, near.ratio, AMOUNT)), pave);
   col = mix(col, ballast, min(pave, blue));
   col = mix(col, path, asphaltK);
-  mat.colorNode = col;
-  mat.roughnessNode = mix(near.rough, tar.rough, asphaltK);
-  mat.normalNode = groundNormal(mix(near.slope.mul(blue.oneMinus()).mul(mix(close, float(1), pave)), tar.slope, asphaltK), AMOUNT);
+  // water stands in the hollows, on the road mostly along the kerb
+  const hollow = n(0.05).a.mul(0.62).add(mid.g.mul(0.38)).add(tar.ratio.g.oneMinus().mul(0.05)), hard = max(asphaltK, max(pave, blue).mul(0.6));
+  const top = soaked({ color: col, rough: mix(near.rough, tar.rough, asphaltK), slope: mix(near.slope.mul(blue.oneMinus()).mul(mix(close, float(1), pave)), tar.slope, asphaltK) }, w, hollow, hard);
+  mat.colorNode = top.color; mat.roughnessNode = top.rough; mat.specularIntensityNode = top.shine;
+  mat.normalNode = groundNormal(top.slope, AMOUNT);
   // lawns and pavements are cut out where the road lies; the road shows below them
   const upper = mat.clone() as THREE.MeshPhysicalNodeMaterial;
-  upper.colorNode = mat.colorNode; upper.roughnessNode = mat.roughnessNode; upper.normalNode = mat.normalNode;
+  upper.colorNode = mat.colorNode; upper.roughnessNode = mat.roughnessNode; upper.normalNode = mat.normalNode; upper.specularIntensityNode = mat.specularIntensityNode;
   const spotOf = (p: any) => p.sub(vec2(REGION.x, REGION.z)).mul(S).sub(vec2(road.i0, road.j0)).div(vec2(road.W, road.H)), spot = spotOf(w), out = abs(spot.sub(0.5));
   // nothing but road lies below; the streets are smoother than the yards
   const smooth = T.attribute('street', 'float').mul(0.6).oneMinus();
-  mat.colorNode = plainTar.mul(mix(one, tar.ratio, worn.mul(smooth)));
-  mat.roughnessNode = tar.rough; mat.normalNode = groundNormal(tar.slope, smooth.mul(AMOUNT));
+  const kerbside = smoothstep(1, 0.55, texture(road.map, spot).r).mul(0.13);
+  const low = soaked({ color: plainTar.mul(mix(one, tar.ratio, worn.mul(smooth))), rough: tar.rough, slope: tar.slope.mul(smooth) }, w, hollow.add(kerbside).sub(smooth.oneMinus().mul(0.05)), float(1));
+  mat.colorNode = low.color; mat.roughnessNode = low.rough; mat.specularIntensityNode = low.shine;
+  mat.normalNode = groundNormal(low.slope, AMOUNT);
   upper.maskNode = texture(road.map, spot).r.lessThan(0.5).or(max(out.x, out.y).greaterThan(0.499));
   for (const [geo, m] of [[sheet(road, true), upper], [sheet(road, false), mat]] as const) {
     const mesh = new THREE.Mesh(geo, m);

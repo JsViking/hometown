@@ -5,7 +5,8 @@ import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeomet
 import { town, inPlay, along, isCarRoad, lineDist, segDist, inside, rng, type P2 } from './map';
 import { lotBays } from './markings';
 import { T, box, cyl, merge, paint, painted } from './util';
-import { BLACK, CHROME, RED } from './carkit';
+import { BLACK, CHROME, RED, WIPERS } from './carkit';
+import { glassDrops, SEATED, SWEEP, WET, WIPER } from './weather';
 import type { Collision } from './collision';
 import { ARCH, roofOf, section, smooth, type Shape, type Station } from './carbody';
 import type { View } from './view';
@@ -175,12 +176,17 @@ const CIRCLES = [-0.68, 0, 0.68];
 /** Engine power over mass by car type, W/kg, and engine revs per m/s in each gear. */
 const POWER = [44, 42, 48, 30, 52, 46, 46, 60, 55, 54], RPM = [540, 310, 205, 148, 112];
 
+const BLADE = 8; // pieces of a moving wiper
+const bladeGeo = () => { const n = 4 * BLADE * 6, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => (i % 3 === 0 ? 0 : i % 3 === 1 ? 0.85 : 0.5)), 3)); return paint(g, BLACK); };
+
 export class Cars {
   list: Car[] = [];
   /** Meshes per detail level (0 close, 1 far), then per car type. */
   private parts: { body: THREE.InstancedMesh; glass: THREE.InstancedMesh; trim: THREE.InstancedMesh }[][] = [[], []];
   /** Close wheels by rim, then the distant ones. */
   private wheels: THREE.InstancedMesh[] = [];
+  /** Resting wipers by car type, and the pair that moves on the car being driven. */
+  private parked: THREE.InstancedMesh[] = []; private moving!: THREE.InstancedMesh; private wiping: Car | null = null;
 
   constructor(scene: THREE.Scene, private col: Collision, spawn: { x: number; z: number; yaw: number }, asphalt: (x: number, z: number) => boolean, level: (x: number, z: number) => number) {
     this.park(spawn);
@@ -216,8 +222,14 @@ export class Cars {
     const clearMat = painted(0.03, 0, THREE.DoubleSide);
     clearMat.transparent = true; clearMat.depthWrite = false;
     const edge = T.normalView.dot(T.positionViewDirection).abs().oneMinus().pow(3);
-    clearMat.opacityNode = T.mix(0.42, 0.1, T.step(0.4, T.vertexColor().g)).add(T.step(T.vertexColor().g, 0.006).mul(0.42)).add(edge.mul(0.5));
+    const drops = glassDrops();
+    clearMat.opacityNode = T.mix(0.42, 0.1, T.step(0.4, T.vertexColor().g)).add(T.step(T.vertexColor().g, 0.006).mul(0.42)).add(edge.mul(0.5)).mul(SEATED.mul(T.smoothstep(2.4, 1.6, T.positionWorld.distance(T.cameraPosition))).mul(0.85).oneMinus()).max(drops.x.mul(0.6));
+    clearMat.emissiveNode = T.vec3(0.9, 0.96, 1).mul(drops.x.mul(drops.y.mul(0.62).add(0.07)));
     for (const [m, k] of [[paintMat, 0.3], [blackMat, 0.13], [glassMat, 0.6], [clearMat, 0.7], [trimMat, 0.28]] as const) { m.envMap = scene.environment; m.envMapIntensity = k; }
+    this.shiny = [paintMat, blackMat, glassMat, clearMat].map((m) => [m, m.envMapIntensity]);
+    // light that finds its way into the cabin, seen only from the driver's seat
+    const indoors = SEATED.mul(T.smoothstep(2.2, 1.2, T.positionWorld.distance(T.cameraPosition)));
+    trimMat.emissiveNode = T.vertexColor().rgb.mul(0.5).add(0.006).mul(indoors); blackMat.emissiveNode = T.vec3(0.035, 0.036, 0.038).mul(indoors); paintMat.emissiveNode = T.vec3(0.05).mul(indoors);
     // the sky map has no ground, so surfaces that look down would glow: shade them by hand
     for (const m of [paintMat, blackMat, trimMat]) m.aoNode = T.smoothstep(-0.75, 0.1, T.normalWorld.y).mul(0.8).add(0.2);
     const r = rng(21);
@@ -237,6 +249,8 @@ export class Cars {
       });
     }
     for (const r of RIMS) this.wheels.push(add(finish(rimGeo(r)), trimMat, this.list.filter((c) => (RIM_OF.get(c.shape) ?? 'plain') === r).length * 4, true));
+    SHAPES.forEach((s, t) => { const w = WIPERS.get(s); if (w) this.parked[t] = add(finish(w.parked), trimMat, this.list.filter((c) => c.type === t).length, false); });
+    this.moving = add(finish(bladeGeo()), trimMat, 1, false);
     this.wheels.push(add(finish(wheelGeo()), trimMat, this.list.length * 4, false));
   }
 
@@ -302,7 +316,7 @@ export class Cars {
       if (hand) f -= Math.sign(f) * Math.min(Math.abs(f), 5.5 * dt);
 
       // tyres pull the car back in line, but only as hard as they grip
-      const grip = (hand ? 3.2 : grass ? 5 : 8.8) * dt;
+      const grip = (hand ? 3.2 : grass ? 5 : 8.8) * (1 - WET.value * 0.28) * dt;
       l -= Math.max(-grip, Math.min(grip, l * Math.min(1, 10 * dt)));
       const turn = (f / wb) * Math.tan(c.steer) * (hand ? 1.45 : 1);
       c.yaw += turn * dt;
@@ -406,6 +420,30 @@ export class Cars {
 
   private m = new THREE.Matrix4(); private w = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(0, 0, 0, 'YXZ');
   private p = new THREE.Vector3(); private sc = new THREE.Vector3(1, 1, 1);
+  private shiny: [{ envMapIntensity: number }, number][] = [];
+  /** Under an even grey sky wet paint shows more of it. */
+  gloss(k: number) { this.shiny.forEach(([m, v], i) => { m.envMapIntensity = v * (i < 2 ? k : 1); }); }
+  /** Moves the wipers of `c`; null lays them down. `phase` 0..1 is there and back. */
+  wipe(c: Car | null, phase: number) {
+    const w = c && WIPERS.get(c.shape), on = w ? c : null;
+    if (on !== this.wiping) { for (const q of [on, this.wiping]) if (q) q.dirty = true; this.wiping = on; }
+    WIPER.on.value = on ? 1 : 0; this.moving.visible = !!on; this.moving.count = on ? 1 : 0;
+    if (!on || !w) return;
+    // the screen as a slope: from the roots of the blades to half a metre further up the glass
+    const y0 = w.topAt(0, w.z - 0.04), dz = 0.4, dy = w.topAt(0, w.z - 0.04 - dz) - y0, l = Math.hypot(dy, dz), run = dz / l, rise = dy / l, a = SWEEP * (0.5 - 0.5 * Math.cos(phase * Math.PI * 2)), k = Math.cos(a), s = Math.sin(a);
+    WIPER.car.value.set(on.x, on.z); WIPER.roots.value.set(...w.roots); WIPER.low.value = y0; WIPER.rise.value = rise; WIPER.reach.value = w.reach; WIPER.phase.value = phase;
+    const p = this.moving.geometry.attributes.position as THREE.BufferAttribute;
+    let i = 0;
+    const put = (root: number, r: number, side: number, lift: number) => {
+      const up = s * r + k * side, x = root - k * r + s * side, z = w.z - 0.04 - up * run;
+      p.setXYZ(i++, x, Math.max(w.topAt(x, z), y0 + up * rise - 0.05) + lift, z);
+    };
+    for (const root of w.roots) for (const [r0, r1, wide, lift] of [[0.07, w.reach, 0.007, 0.018], [-0.03, w.reach * 0.55, 0.009, 0.03]]) for (let n = 0; n < BLADE; n++) {
+      const u = r0 + ((r1 - r0) * n) / BLADE, v = r0 + ((r1 - r0) * (n + 1)) / BLADE;
+      for (const [q, e] of [[u, -1], [v, -1], [v, 1], [u, -1], [v, 1], [u, 1]]) put(root, q, e * wide, lift);
+    }
+    p.needsUpdate = true; this.moving.setMatrixAt(0, on.frame); this.moving.instanceMatrix.needsUpdate = true;
+  }
   /** Uploads car transforms, choosing the detail level by distance from the viewer. */
   sync(view: View, moved: boolean) {
     const { x, z } = view.at;
@@ -421,7 +459,7 @@ export class Cars {
       }));
     }
     if (!any) return;
-    for (const w of this.wheels) w.count = 0;
+    for (const w of [...this.wheels, ...this.parked]) if (w) w.count = 0;
     for (const lod of [0, 1]) { for (const p of this.parts[lod]) p.body.count = p.glass.count = p.trim.count = 0; }
     for (const c of this.list) {
       const d = Math.hypot(c.x - x, c.z - z);
@@ -429,9 +467,11 @@ export class Cars {
       const lod = d < 32 ? 0 : 1, p = this.parts[lod][c.type], i = p.body.count, w = this.wheels[lod ? RIMS.length : RIMS.indexOf(RIM_OF.get(c.shape) ?? 'plain')];
       for (const m of [p.body, p.glass, p.trim]) { m.setMatrixAt(i, c.frame); m.count = i + 1; }
       p.body.setColorAt(i, c.color);
+      const rest = this.parked[c.type];
+      if (rest && !lod && c !== this.wiping) rest.setMatrixAt(rest.count++, c.frame);
       for (const q of c.wheels) w.setMatrixAt(w.count++, q);
     }
-    for (const m of [...this.wheels, ...this.parts.flat().flatMap((p) => [p.body, p.glass, p.trim])]) {
+    for (const m of [...this.wheels, ...this.parked.filter(Boolean), ...this.parts.flat().flatMap((p) => [p.body, p.glass, p.trim])]) {
       m.visible = m.count > 0;
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;

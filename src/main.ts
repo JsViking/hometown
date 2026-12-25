@@ -8,7 +8,9 @@ import { depthAwareBlur } from 'three/addons/tsl/display/depthAwareBlur.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { T, mergeSigns } from './util';
 import { Collision } from './collision';
-import { buildGround } from './ground';
+import { buildGround, KERB } from './ground';
+import { SEAT } from './carkit';
+import { FALL, LEAN, MIRROR, SEATED, SHELTER, Weather, overcast, rainfall, reflections } from './weather';
 import { buildBuildings } from './buildings';
 import { buildProps } from './props';
 import { Foliage, SKYLIGHT, SUN_DIR } from './foliage';
@@ -58,7 +60,9 @@ async function boot() {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const skyScene = new THREE.Scene();
   sky.showSunDisc.value = 0; skyScene.add(sky);
-  scene.environment = pmrem.fromScene(skyScene, 0, 1, 5000).texture;
+  sky.material.colorNode = overcast(sky.material.colorNode);
+  const skyMap = pmrem.fromScene(skyScene, 0, 1, 5000);
+  scene.environment = skyMap.texture;
   scene.environmentIntensity = 0.26;
   const haze = new THREE.HemisphereLight(0xfff6ea, 0xb39f7e, 0.5); // what the grid of light.ts leaves out
   scene.add(haze, bounceLight());
@@ -117,13 +121,15 @@ async function boot() {
     pipeline = new THREE.RenderPipeline(renderer);
     const lit = T.pass(scene, camera, { samples: 4 });
     lit.contextNode = T.builtinAOContext(skyShare());
+    let shine: ((color: any) => any) | undefined;
     if (q > 0) {
       const pre = T.pass(scene, camera, { samples: 0 });
       pre.transparent = false;
       pre.setLayers(new THREE.Layers()); // layer 0 only
-      pre.setMRT(T.mrt({ output: T.normalView }));
+      pre.setMRT(T.mrt({ output: isGPU ? T.vec4(T.normalView, MIRROR) : T.normalView }));
       const occ = ao(pre.getTextureNode('depth'), pre.getTextureNode(), camera) as any;
       const scale = 0.5, depth = pre.getTextureNode('depth');
+      if (isGPU) shine = (color: any) => reflections(color, depth, pre.getTextureNode(), camera);
       occ.resolutionScale = scale; occ.radius.value = 0.9; occ.samples.value = q === 2 ? 12 : 8;
       // few samples leave a dither pattern; two short blurs that stop at depth edges remove it
       const texel = T.vec2(1).div(T.screenSize), opts = { resolutionScale: scale, format: THREE.RedFormat, depthBuffer: false };
@@ -132,7 +138,7 @@ async function boot() {
       lit.contextNode = T.builtinAOContext(smooth.sample(T.screenUV).r.mul(skyShare()));
     }
     const color = lit.getTextureNode();
-    pipeline.outputNode = q > 0 ? color.add(bloom(color, 0.06, 0.4, 3) as any) : color;
+    pipeline.outputNode = q > 0 ? (shine ? shine(color) : color).add(bloom(color, 0.06, 0.4, 3) as any) : color;
   };
   setQuality(quality);
   const resize = () => {
@@ -175,11 +181,19 @@ async function boot() {
   buildMarkings(scene, onAsphalt, ground.level);
   buildWear(scene, [...cars.list.slice(1), ...yardCars()], // the free places have their stains as well
     ground.kerbs, onAsphalt, ground.level);
-  const player = new Player();
+  const player = new Player(), drops = rainfall(ground, KERB);
+  scene.add(...drops);
+  const weather = new Weather({ sun, haze, scene, renderer, fog: FOG, skylight: SKYLIGHT, bounce: FILL.bounce, edge: EDGE, cloudy: (k) => cars.gloss(1 + k * 1.2), meshes: drops, sky() {
+    const { x, y, z } = sky.position;
+    sky.showSunDisc.value = 0; sky.position.set(0, 0, 0); skyScene.add(sky);
+    pmrem.fromScene(skyScene, 0, 1, 5000, { renderTarget: skyMap } as any);
+    sky.showSunDisc.value = 1; sky.position.set(x, y, z); scene.add(sky);
+  } });
 
   // ---- input
   const keys = new Set<string>();
-  let dist = 4.2, first = false, driving: Car | null = cars.list[0], idle = 9, playing = false;
+  /** 0 from outside, 1 from the bonnet, 2 from the driver's seat. */
+  let dist = 4.2, first = 0, driving: Car | null = cars.list[0], idle = 9, playing = false;
   const look = { yaw: driving.yaw + Math.PI + 0.5, pitch: 0.16 };
   const enter = () => {
     if (driving) {
@@ -200,9 +214,10 @@ async function boot() {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
     if (!e.repeat) {
       if (e.code === 'KeyE') enter();
-      if (e.code === 'KeyV' && driving) first = !first;
+      if (e.code === 'KeyV' && driving) { first = (first + 1) % 3; if (first === 2) look.yaw = driving.yaw + Math.PI; hud.toast(['Вид снаружи', 'Вид с капота', 'Вид с места водителя'][first]); }
       if (e.code === 'KeyM') hud.toggleMap();
       if (e.code === 'KeyN') hud.toast(sound.toggle() ? 'Звук выключен' : 'Звук включён');
+      if (e.code === 'KeyP') { const rain = !weather.raining; weather.set(rain); hud.weather(rain); hud.toast(rain ? 'Начинается дождь' : 'Дождь заканчивается'); }
       if (e.code === 'KeyQ') { setQuality((quality + 1) % 3); hud.toast(`Графика: ${['быстрая', 'обычная', 'высокая'][quality]}`); }
       if (e.code === 'KeyR' && driving) { driving.vx = driving.vz = driving.gas = 0; const h = col.resolve(driving.x, driving.z, 1.6); driving.x = h.x; driving.z = h.z; driving.dirty = true; }
     }
@@ -251,7 +266,8 @@ async function boot() {
       if (first) {
         const s = Math.sin(c.yaw), k = Math.cos(c.yaw), h = roofOf(c.shape) - 0.26;
         // the driver's head moves with the body
-        eye.set(c.x + s * 1.25, h + 0.05 + c.y - c.dive * 1.25, c.z + k * 1.25);
+        const [x, y, z] = first === 2 ? [0.36, ...(SEAT.get(c.shape) ?? [h - 0.04, 0])] : [0, h + 0.05, 1.25];
+        eye.set(c.x + s * z + k * x, y + c.y - c.dive * z, c.z + k * z - s * x);
         const ahead = -Math.cos(look.yaw - c.yaw);
         target.set(eye.x - Math.sin(look.yaw), eye.y - Math.sin(look.pitch - 0.14 + c.dive * ahead * 0.7), eye.z - Math.cos(look.yaw));
         camera.position.copy(eye); camera.lookAt(target); camera.rotateZ(c.lean * ahead * 0.6); return;
@@ -284,14 +300,19 @@ async function boot() {
     camera.position.copy(eye); camera.lookAt(target);
   };
 
-  let last = performance.now(), acc = 0, frames = 0, fpsAt = last, fps = 0;
+  let wiped = 0, last = performance.now(), acc = 0, frames = 0, fpsAt = last, fps = 0;
   const frame = (dt: number) => {
     acc = Math.min(acc + dt, 0.1);
     while (acc >= 1 / 120) { step(1 / 120); acc -= 1 / 120; }
     view(dt);
     const c = driving;
-    if (playing) sound.update(c, c ? cars.speed(c) : 0, !!c && under.grass(c.x, c.z), first, keys.has('KeyH'));
+    if (playing) sound.update(c, c ? cars.speed(c) : 0, !!c && under.grass(c.x, c.z), first > 0, keys.has('KeyH'), FALL.value);
     for (const q of cars.list) q.jolt = q.hit = 0; // heard and seen once
+    weather.update(dt);
+    wiped = FALL.value > 0.05 && c ? (wiped + dt / 1.5) % 1 : 0;
+    cars.wipe(FALL.value > 0.05 ? c : null, wiped);
+    SHELTER.value = c && first ? (first === 2 ? 2 : 1) : 0.5; SEATED.value = c && first === 2 ? 1 : 0;
+    LEAN.value.set(0.1 - (c?.vx ?? 0) * 0.07, 0, 0.05 - (c?.vz ?? 0) * 0.07);
     draw();
   };
   let odd = false;
@@ -325,10 +346,13 @@ async function boot() {
     if (now - fpsAt > 500) { fps = (frames * 1000) / (now - fpsAt); frames = 0; fpsAt = now; if (playing && now > settle) adapt(fps); }
     frame(dt); refreshHud();
   });
+  const rainy = localStorage.getItem('rain') === '1';
+  weather.set(rainy, true);
+  hud.weather(rainy, (rain) => weather.set(rain, true));
   hud.ready(start, isGPU);
   if (import.meta.env.DEV) {
     const { attachDev } = await import('./dev');
-    attachDev({ WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
+    attachDev({ weather, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
       get driving() { return driving; }, get fps() { return fps; }, get res() { return res; }, set dist(v: number) { dist = v; },
       renderFrom(p: [number, number, number], t: [number, number, number]) { camera.position.set(...p); camera.lookAt(...t); draw(); } });
   }

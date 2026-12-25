@@ -4,6 +4,7 @@ import { skyOverhead } from './light';
 import { AMOUNT, onTrunk, layer } from './textures';
 import { T, noiseTexture, place } from './util';
 import { bush, leafTexture, leafy, pine, spruce, type Tree } from './trees';
+import { OVERCAST } from './weather';
 import { YARD, yardTrees } from './yard';
 import type { Ground } from './ground';
 import type { Collision } from './collision';
@@ -50,7 +51,7 @@ function leafMaterial(tex: THREE.Texture, a: number, b: number, sway: number) {
   const sunView = cameraViewMatrix.mul(vec4(uniform(SUN_DIR), 0)).xyz;
   const through = positionViewDirection.negate().dot(sunView).clamp(0, 1).pow(4).mul(0.9).add(0.1);
   const skylight = mix(SKYLIGHT.down, SKYLIGHT.up, attribute('normal', 'vec3').y.mul(0.5).add(0.5));
-  m.emissiveNode = c.mul(vec3(1.0, 1.05, 0.35).mul(through).mul(float(0.55)).add(skylight.mul(skyOverhead(T.positionWorld).mul(0.5).add(0.62)))).add(SKYLIGHT.sheen);
+  m.emissiveNode = c.mul(vec3(1.0, 1.05, 0.35).mul(through).mul(float(0.55)).mul(OVERCAST.mul(0.93).oneMinus()).add(skylight.mul(skyOverhead(T.positionWorld).mul(0.5).add(0.62)))).add(SKYLIGHT.sheen);
   m.normalNode = normalView.mul(T.frontFacing.select(1, -1)); // cards share the crown's outward normal on both faces
   const p = positionLocal, ph = p.x.mul(0.31).add(p.z.mul(0.27));
   m.positionNode = p.add(vec3(sin(time.mul(1.3).add(ph)), sin(time.mul(2.1).add(ph.mul(3))).mul(0.4), sin(time.mul(1.1).add(ph.mul(1.7)))).mul(p.y.mul(0.006).min(0.08)).mul(uniform(sway)));

@@ -5,7 +5,7 @@ export class Sound {
   private ctx?: AudioContext;
   private out!: GainNode; private cabin!: BiquadFilterNode;
   private crank: OscillatorNode[] = []; private engine!: GainNode; private tone!: BiquadFilterNode;
-  private roll!: GainNode; private rollTone!: BiquadFilterNode; private wind!: GainNode; private skid!: GainNode; private horn!: GainNode;
+  private roll!: GainNode; private rollTone!: BiquadFilterNode; private wind!: GainNode; private skid!: GainNode; private horn!: GainNode; private rain!: GainNode; private drum!: GainNode;
   private noise!: AudioBuffer;
   muted = localStorage.getItem('muted') === '1';
 
@@ -33,6 +33,9 @@ export class Sound {
     this.roll = this.gain(0); this.rollTone = this.filter('lowpass', 300, 0.4); this.loop().connect(this.rollTone).connect(this.roll).connect(this.cabin);
     this.wind = this.gain(0); this.loop().connect(this.filter('bandpass', 700, 0.5)).connect(this.wind).connect(this.cabin);
     this.skid = this.gain(0); this.loop().connect(this.filter('bandpass', 950, 5)).connect(this.skid).connect(this.cabin);
+    // rain: a soft hiss all around, and a dull patter on the roof heard inside the car
+    this.rain = this.gain(0); this.loop().connect(this.filter('highpass', 900, 0.3)).connect(this.filter('lowpass', 6500, 0.3)).connect(this.rain).connect(this.cabin);
+    this.drum = this.gain(0); this.loop().connect(this.filter('bandpass', 420, 0.6)).connect(this.drum).connect(this.cabin);
     this.horn = this.gain(0); const hf = this.filter('lowpass', 2600, 0.6); hf.connect(this.horn).connect(this.cabin);
     for (const f of [415, 498]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(hf); o.start(); }
     document.addEventListener('visibilitychange', () => { void (document.hidden ? c.suspend() : c.resume()); });
@@ -60,7 +63,7 @@ export class Sound {
     o.connect(og).connect(this.cabin); o.start(t); o.stop(t + 0.22);
   }
 
-  update(car: Car | null, speed: number, grass: boolean, inside: boolean, horn: boolean) {
+  update(car: Car | null, speed: number, grass: boolean, inside: boolean, horn: boolean, rain = 0) {
     const c = this.ctx;
     if (!c) return;
     const t = c.currentTime, set = (p: AudioParam, v: number, k = 0.04) => p.setTargetAtTime(v, t, k), v = Math.abs(speed);
@@ -68,11 +71,12 @@ export class Sound {
     for (const o of this.crank) set(o.frequency, rpm / 60, 0.03);
     set(this.tone.frequency, 190 + rpm * 0.09 + gas * 650 + gas * rpm * 0.1);
     set(this.engine.gain, car ? 0.07 + gas * 0.11 + (rpm / 6000) * 0.07 : 0, car ? 0.06 : 0.15);
-    set(this.rollTone.frequency, grass ? 220 : 260 + v * 22);
-    set(this.roll.gain, car ? Math.min(0.3, v * (grass ? 0.034 : 0.013)) : 0);
+    set(this.rollTone.frequency, grass ? 220 : 260 + v * 22 + rain * 700);
+    set(this.roll.gain, car ? Math.min(0.3, v * (grass ? 0.034 : 0.013 + rain * 0.006)) : 0);
     set(this.wind.gain, car ? Math.min(0.14, (v / 40) ** 2 * 0.2) : 0);
     set(this.skid.gain, car && !grass ? Math.min(0.5, car.skid * 0.5) : 0, 0.03);
     set(this.horn.gain, car && horn ? 0.11 : 0, 0.01);
+    set(this.rain.gain, rain * (inside && car ? 0.05 : 0.055), 0.3); set(this.drum.gain, inside && car ? rain * 0.13 : 0, 0.1);
     set(this.cabin.frequency, inside && car ? 1700 : 18000);
     if (!car) return;
     if (car.jolt > 0.25) this.knock(car.jolt * 0.6, false);

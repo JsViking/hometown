@@ -25,6 +25,14 @@ export class Hud {
     $('status').textContent = gpu ? 'WebGPU включён' : 'WebGPU недоступен, работает запасной режим WebGL 2';
     const b = $('go') as HTMLButtonElement; b.disabled = false; b.textContent = 'Поехали'; b.onclick = fn;
   }
+  /** Marks the chosen weather and remembers it; `pick` is called by the buttons of the menu. */
+  weather(rain: boolean, pick?: (rain: boolean) => void) {
+    for (const [id, on] of [['dry', !rain], ['wet', rain]] as const) {
+      $(id).setAttribute('aria-pressed', String(on));
+      if (pick) ($(id) as HTMLButtonElement).onclick = () => { this.weather(id === 'wet'); pick(id === 'wet'); };
+    }
+    localStorage.setItem('rain', rain ? '1' : '0');
+  }
   start() { $('menu').hidden = true; $('hud').hidden = false; }
   fail(e: unknown) { $('status').textContent = `Не удалось запустить сцену: ${e instanceof Error ? e.message : e}`; $('go').hidden = true; }
   toggleMap() { this.big = !this.big; this.mini.classList.toggle('big', this.big); }

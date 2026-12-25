@@ -17,7 +17,7 @@ export const XTRAIL: Shape = {
 };
 
 export function xtrailGeo() {
-  const { at, widthAt, endAt, decal, body, glass, trim, put, plain, gap: line, wrap, band, strake, lips, crest, cabin, done } = carKit(XTRAIL, { front: 0.41, rear: 0.55, sill: 0.36 });
+  const { at, widthAt, endAt, decal, body, glass, trim, put, plain, gap: line, wrap, band, strake, lips, crest, cabin, wipers, done } = carKit(XTRAIL, { front: 0.41, rear: 0.55, sill: 0.36 });
   const SATIN = 0x9ba1a5, both = (p: P2[]) => [p, mirror(p)], on = (dir: number, p: P2[], c: number, lift: number) => trim.push(paint(wrap(dir, p, lift), c)), cover = (dir: number, p: P2[], lift: number) => glass.push(paint(wrap(dir, p, lift), COVER));
   const stick = (g: THREE.BufferGeometry[], dir: number, x: number, y: number, lift: number) => g.forEach((q) => trim.push((dir < 0 ? q.rotateY(Math.PI) : q).translate(x, y, endAt(x, y, dir) + dir * lift)));
 
@@ -27,7 +27,7 @@ export function xtrailGeo() {
   put('rear', round([[-0.625, 1.1], [0.625, 1.1], [0.555, 1.58], [-0.555, 1.58]], 0.05), GAP, 0.004);
   glass.push(decal('rear', round([[-0.6, 1.12], [0.6, 1.12], [0.53, 1.56], [-0.53, 1.56]], 0.05), 0.008));
   put('rear', [[-0.02, 1.135], [0.02, 1.135], [0.33, 1.2], [0.33, 1.212]], BLACK, 0.018); put('rear', disc(0, 1.13, 0.03), BLACK, 0.02);
-  for (const [x0, x1] of [[0.62, 0.02], [-0.02, -0.6]]) trim.push(paint(crest([[x0, 0.99], [x1, 0.93]], 0.009, 0.022), BLACK), paint(crest([[x0, 0.985], [(x0 + x1) / 2, 0.985]], 0.006, 0.03), BLACK));
+  wipers(0.98, 0.62);
 
   // ---- both sides
   for (const s of [1, -1]) {

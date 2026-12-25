@@ -36,6 +36,11 @@ export const disc = (x: number, y: number, r: number): P2[] => Array.from({ leng
 
 export const BLACK = 0x141517, GAP = 0x0b0b0c, CHROME = 0xc6cbcf, RED = 0xb00c12;
 /** Window glass and the clear covers of lamps; the glass material tells them apart by brightness. */
+export interface Wipers { roots: [number, number]; z: number; reach: number; topAt(x: number, z: number): number; parked: THREE.BufferGeometry }
+/** Wipers of the detailed models: a part of their own, so that they can move in the rain. */
+/** Where the driver's eyes are, up and along the car: every model has the wheel on the left, at x 0.36. */
+export const SEAT = new Map<Shape, [number, number]>();
+export const WIPERS = new Map<Shape, Wipers>();
 export const PANE = 0x1c2528, TINTED = 0x050607, COVER = 0xe8eef0;
 
 /** Convex hull, counter-clockwise. */
@@ -291,6 +296,7 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
   function cabin(o: { foot: number; front: number; rear: number; back: number; cloth: number; panel: number; roof: number }) {
     const inner = (z: number) => at(z)[2] * 0.955 - 0.045, belt = (z: number) => at(z)[3], sheet = (a: number[][], n: number[], c: number) => { const p: number[] = []; push3(p, a[0], a[1], a[2], n); push3(p, a[0], a[2], a[3], n); trim.push(paint(solid(p, 0.5), c)); };
     const block = (w: number, h: number, d: number, x: number, y: number, z: number, c: number, tilt = 0, r = 0.05) => trim.push(paint(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, h * 0.45, d * 0.45)).rotateX(tilt).translate(x, y, z), c));
+    SEAT.set(sh, [Math.min(roof - 0.3, belt(o.foot) + 0.27), o.foot - 0.92]);
     const N = 14, zs = Array.from({ length: N + 1 }, (_, i) => o.foot + ((o.back - o.foot) * i) / N);
     for (let i = 0; i < N; i++) {
       const [a, b] = [zs[i], zs[i + 1]];
@@ -316,5 +322,10 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
     for (const [f, pos] of rims) trim.push(paint(solid(open(f, pos), 0.6), GAP));
     return { body: merge([solid(open(null, upper), 0.5), ...body.map(plain)]), glass: merge(glass), trim: merge(trim) };
   };
-  return { H, at, widthAt, endAt, around, decal, body, glass, trim, put, plain, pane, gap, wrap, band, strake, strakeFront, lips, crest, topAt, cabin, done };
+  /** Wiper arms and blades at the foot of the windscreen, the blades lying towards the right side of the car. */
+  const wipers = (z: number, w: number) => {
+    const g = [[w, 0.03], [-0.03, -w]].flatMap(([a, b]) => [paint(crest([[a, z], [b, z - 0.05]], 0.008, 0.024), BLACK), paint(crest([[a, z + 0.01], [(a + b) / 2, z]], 0.006, 0.032), BLACK)]);
+    WIPERS.set(sh, { roots: [w - 0.02, -0.03], z, reach: w - 0.05, topAt, parked: merge(g) });
+  };
+  return { wipers, H, at, widthAt, endAt, around, decal, body, glass, trim, put, plain, pane, gap, wrap, band, strake, strakeFront, lips, crest, topAt, cabin, done };
 }

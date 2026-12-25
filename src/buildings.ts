@@ -16,6 +16,8 @@ const PLAIN = 0, TILED = 1, STAIR = 2, SMOOTH = 3;
 const BLUE_WINDOW = 4, BLUE_STAIR = 5, WHITE_TILES = 6;
 /** House 6, from a photo: panels with upright ribs between smooth bands. */
 const RIBBED = 7;
+/** Blank wall whose windows are made by hand elsewhere: no streaks from sills. */
+const BARE = 8;
 
 interface Style {
   fh: number; bay: number; plinth: number; top: number;
@@ -39,6 +41,7 @@ const STYLES: Record<string, Style> = {
   brickYellow: S({ base: 0xe2d2a4, accent: 0xe0c48e, plinthColor: 0x7e2f27, fh: 3.2, bay: 3, seams: 0, win: [1.3, 1.75], plinth: 0.8, top: 0.5, end: 'W' }),
   school: S({ base: 0xe4e6e6, accent: 0x9dbccb, fh: 3.4, bay: 3.6, win: [2.7, 1.9], street: 'WAAW', yard: 'WAAW', end: 'WA', plinth: 0.6 }),
   campus: S({ fh: 3.3, plinth: 0.9, top: 1.7 }),
+  clinic: S({ base: 0x44658c, plinthColor: 0xc4b396, fh: 3.4, bay: 3.3, seams: 0, plinth: 0.8, top: 0.9, street: '_', yard: '_', end: '_' }),
   garden: S({ fh: 3.2, plinth: 0.5, top: 0.9 }),
   nursery: S({ base: 0xe6e8e7, accent: 0xa6cbd6, fh: 3.2, bay: 3.4, win: [2.2, 1.7], street: 'WAW', yard: 'WAW', end: '_', endMax: 9, plinth: 0.5 }),
   kinder: S({ endMax: 10, base: 0xd8caa6, accent: 0xc3b48c, fh: 3.2, bay: 3.4, win: [2.2, 1.7], street: 'WWAW', yard: 'WWAW', end: '_', plinth: 0.5 }),
@@ -111,7 +114,7 @@ function wallMaterial() {
   // paint and concrete with their grain; glazed tiles are smoother
   const wall = step(grid.y, y), skin = onBox(mix(float(layer('concrete')), float(layer('plaster')), wall).add(0.5).floor(), 2), k = AMOUNT.mul(mix(float(1), isBlue.max(is(TILED)).mul(0.6).oneMinus().mul(0.75), wall));
   // water runs from the seams between floors and from the ends of the window sills
-  const sill = smoothstep(0.07, 0.02, abs(abs(s.sub(0.5)).sub(0.22))).mul(smoothstep(0, 0.3, cell)).mul(smoothstep(0.34, 0.28, cell));
+  const sill = smoothstep(0.07, 0.02, abs(abs(s.sub(0.5)).sub(0.22))).mul(smoothstep(0, 0.3, cell)).mul(smoothstep(0.34, 0.28, cell)).mul(step(kind, BARE - 0.5));
   const under = smoothstep(0.55, 1, cell).mul(0.75).add(sill.mul(1.2)).add(0.3).mul(farWin.oneMinus()).mul(wall);
   mat.colorNode = mix(plinth, c, wall).mul(weathered(y, under)).mul(mix(vec3(1), skin.ratio, k.mul(nearby(30, 0.35))));
   mat.normalNode = skin.normal(k.mul(farWin.oneMinus()));
@@ -324,7 +327,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
         const w = (L * wide(k)) / units, from = (L * done) / units;
         done += wide(k);
         const ch = L < 1.6 ? '_' : pat[k % pat.length];
-        const kind = blue ? (ch === 'A' ? BLUE_WINDOW : ch === 'S' ? BLUE_STAIR : WHITE_TILES) : ch === 'O' ? SMOOTH : st === STYLES.ribbed ? RIBBED : ch === 'A' ? TILED : ch === 'S' ? STAIR : st.seams ? PLAIN : SMOOTH;
+        const kind = b.style === 'clinic' ? BARE : blue ? (ch === 'A' ? BLUE_WINDOW : ch === 'S' ? BLUE_STAIR : WHITE_TILES) : ch === 'O' ? SMOOTH : st === STYLES.ribbed ? RIBBED : ch === 'A' ? TILED : ch === 'S' ? STAIR : st.seams ? PLAIN : SMOOTH;
         const open = ch === 'O', deep = open ? RECESS : 0, x0 = p[0] + dx * from - nx * deep, z0 = p[1] + dz * from - nz * deep, x1 = x0 + dx * w, z1 = z0 + dz * w;
         const belt = H - (ten ? st.top : 0);
         for (const [Y0, Y1, look] of ten ? [[0, belt, kind], [belt, H, WHITE_TILES]] : [[0, H, kind]]) for (const [X, Y, Z, U] of [[x0, Y0, z0, 0], [x0, Y1, z0, 0], [x1, Y1, z1, w], [x0, Y0, z0, 0], [x1, Y1, z1, w], [x1, Y0, z1, w]]) {

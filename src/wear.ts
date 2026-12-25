@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { town, isCarRoad, isStreet, inPlay, along, rng } from './map';
 import { T, noiseTexture } from './util';
+import { WET, damp } from './weather';
 
 /** Turns wear up and down; 0 is a district finished yesterday, 1 is normal. */
 export const WEAR = T.uniform(1);
@@ -14,13 +15,13 @@ export function weathered(y: any, under: any) {
   const streaks = smoothstep(0.5, 0.78, run.g).mul(under).mul(0.34);
   // mud thrown up from the ground, with an uneven upper edge
   const splash = smoothstep(1.05, 0, y.add(blot.r.sub(0.5).mul(1.5))).mul(0.42);
-  return mix(vec3(1), vec3(0.42, 0.38, 0.32), streaks.add(splash).add(smoothstep(0.55, 0.85, blot.b).mul(0.1)).mul(WEAR).clamp(0, 0.7));
+  return mix(vec3(1), vec3(0.42, 0.38, 0.32), streaks.add(splash).add(smoothstep(0.55, 0.85, blot.b).mul(0.1)).mul(WEAR).clamp(0, 0.7)).mul(damp(0.82));
 }
 /** The same for kerb stones: dark at the foot, stained in places. */
 export function trodden() {
   const { texture, vec3, mix, smoothstep, positionWorld: p, positionGeometry: q } = T, n = texture(noiseTexture(), p.xz.mul(0.23)), chip = texture(noiseTexture(), p.xz.mul(1.9));
   const dirt = smoothstep(-0.02, -0.15, q.y).mul(0.5).add(smoothstep(0.45, 0.75, n.g).mul(0.38)).add(smoothstep(0.62, 0.72, chip.a).mul(0.3));
-  return mix(vec3(1), vec3(0.42, 0.39, 0.34), dirt.mul(WEAR).clamp(0, 0.8));
+  return mix(vec3(1), vec3(0.42, 0.39, 0.34), dirt.mul(WEAR).clamp(0, 0.8)).mul(damp(0.6));
 }
 
 const PATCH = 0, OIL = 1, DUST = 2, LID = 3, LANE = 4;
@@ -85,7 +86,7 @@ export function buildWear(scene: THREE.Scene, cars: { x: number; z: number; yaw:
   const patch = mix(vec3(1), vec3(shade).mul(seam.mul(0.18).oneMinus()), cut);
   const blob = smoothstep(1, 0.25, s.xy.div(s.zw).length().add(fine.g.sub(0.5).mul(0.9)).add(soft.b.sub(0.5).mul(0.5))), rim = smoothstep(1, 0.86, s.xy.div(s.zw).length());
   const oil = mix(vec3(1), vec3(0.36, 0.35, 0.36), blob.mul(rim).mul(seed.mul(0.4).add(0.6)));
-  const dust = mix(vec3(1), vec3(1.58, 1.45, 1.2), smoothstep(1, 0.05, s.x.div(s.z).add(soft.r.sub(0.4).mul(0.9)).add(fine.b.sub(0.5).mul(0.7))).mul(smoothstep(1, 0.8, s.x.div(s.z))).mul(0.9));
+  const dust = mix(vec3(1), vec3(1.58, 1.45, 1.2), smoothstep(1, 0.05, s.x.div(s.z).add(soft.r.sub(0.4).mul(0.9)).add(fine.b.sub(0.5).mul(0.7))).mul(smoothstep(1, 0.8, s.x.div(s.z))).mul(WET.mul(0.8).oneMinus()).mul(0.9)); // rain washes it away
   // a cast lid with raised squares in a collar of newer asphalt
   const sq = abs(fract(s.xy.div(0.075)).sub(0.5)), stud = smoothstep(0.36, 0.28, max(sq.x, sq.y)).mul(step(len, 0.27)), iron = smoothstep(0.335, 0.325, len), gap = smoothstep(0.022, 0.012, abs(len.sub(0.315)));
   const collar = smoothstep(0, 0.04, inner.add(fine.r.sub(0.5).mul(0.05)));

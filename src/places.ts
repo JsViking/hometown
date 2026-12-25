@@ -27,9 +27,19 @@ const LODGE = new Face([-125.48, 163.56], [-137.37, 153.02]), LODGE_END = new Fa
 const FOUR_YARD = new Face([-173.23, 60.76], [-124.18, 6.47]), FOUR_STREET = new Face([-114.72, 15.01], [-163.78, 69.31]);
 const EIGHT_YARD = new Face([-179.51, -40.85], [-228.11, 14]), EIGHT_BACK = new Face([-237.49, 5.7], [-188.89, -49.16]);
 
+// 12 к4: the front looks at the drive behind school 12 к3, the back at house 12 к1; the glazed part stands forward there
+const TWELVE = new Face([-115.5, -239.37], [-143.32, -207.68]), TWELVE_BACK = new Face([-169.1, -255.62], [-151.48, -275.7]), TWELVE_GLASS = new Face([-153.62, -277.58], [-141.84, -290.99]);
+/** Along the front: middle of the bay with the gable; the gate with the wicket on its left; how far out the fence runs. */
+const BAY_12 = TWELVE.L / 2, GATE_12 = { wicket: 17.3, left: 19.1, right: 25.9, o: 19.5 };
+town.barriers.push(
+  { style: 'bars', pts: [TWELVE.at(GATE_12.wicket - 0.2, GATE_12.o), TWELVE.at(0, GATE_12.o), TWELVE.at(0, 0.1)] },
+  { style: 'bars', pts: [TWELVE.at(GATE_12.right + 0.2, GATE_12.o), TWELVE.at(TWELVE.L, GATE_12.o), TWELVE.at(TWELVE.L, 0.1)] },
+);
+
 /** Ground around the shops, added to the hand-made yards. */
 export const FORECOURTS = {
-  asphalt: [FOUR_YARD.quad(-15, 62, 5.2, 8.8)] as P2[][],
+  asphalt: [FOUR_YARD.quad(-15, 62, 5.2, 8.8), TWELVE.quad(17, 26.2, 5.5, 24.5)] as P2[][],
+  noTrees: [TWELVE.quad(15, 28, 0, 24)] as P2[][],
   walks: [BAKERY.quad(-1, 31.5, 0.4, 11.4), LODGE.quad(4.5, 11.5, 0.4, 5), TOWER_NE.quad(14.7, 22, 0.4, 7.4),
     ...[FOUR_YARD, EIGHT_YARD].flatMap((f) => [0, 1, 2, 3].map((i) => f.quad((f.L * (i + 0.5)) / 4 - 1.1, (f.L * (i + 0.5)) / 4 + 1.1, 0.4, 5.3)))] as P2[][],
 };
@@ -248,6 +258,117 @@ export function buildPlaces(scene: THREE.Scene, col: Collision) {
     if (!near) continue;
     slab(near, 2.5, 2.6, 0.1, near.L / 2, 1.35, 0.06, 0x4d5257); slab(near, 0.03, 2.6, 0.12, near.L / 2, 1.35, 0.07, 0x2d3134);
     if (near.L > 9) { door(near, near.L / 2 + 3.4, 0.1, 1, 2.1, 0x5d6469); slab(near, 1, 0.8, 0.5, near.L / 2 - 3, 2.6, 0.25, 0xc3c5c6); }
+  }
+
+  // ------------------------------------------------ 12 к4: a blue two-storey house with a gable over the entrance
+  {
+    const b = find('12 к4'), F = TWELVE, M = BAY_12, H = 8.5, OUT = 0.9, CREAM = 0xd8ccb0, BLUE = 0x44658c, DARK = 0x2a2422, ROOF = 0xaab0b5, BLACK = 0x1d1f21, BRICK = 0x5d3c31;
+    outline(b, 0.26, H - 0.62, CREAM, 0.05); outline(b, 0.14, H - 0.02, 0x3a4046, 0.12);
+    const pane = (f: Face, s: number, y: number, w: number, h: number, o = 0) => {
+      window(f, s, y, w, h, 0.06 + o); slab(f, w, 0.05, 0.05, s, y + h * 0.2, o + 0.1, 0xe9eae8); slab(f, 0.05, h * 0.7, 0.05, s, y - h * 0.15, o + 0.1, 0xe9eae8); slab(f, w + 0.3, 0.05, 0.18, s, y - h / 2 - 0.09, o + 0.09, 0xd9dcdc);
+    };
+    // front: a cream belt between the floors, the middle standing forward
+    slab(F, 9.4, H, OUT, M, H / 2, OUT / 2, BLUE); slab(F, 9.44, 0.8, OUT + 0.04, M, 0.4, OUT / 2, 0xc4b396);
+    slab(F, 9.5, 0.26, OUT + 0.06, M, H - 0.62, OUT / 2, CREAM); slab(F, 9.5, 0.16, OUT + 0.06, M, 4.35, OUT / 2, CREAM); slab(F, F.L, 0.16, 0.05, M, 4.35, 0.03, CREAM);
+    wall(F, M, OUT / 2, 9.4, OUT, H);
+    for (const s of [-2.75, 0, 2.75]) pane(F, M + s, 6.1, 1.3, 1.8, OUT);
+    for (const s of [-3.4, 3.4]) pane(F, M + s, 2.65, 1.1, 1.7, OUT);
+    for (const k of [5.9, 9, 12.1, 15.2, 18.3]) for (const s of [M - k, M + k]) for (const y of [2.65, 6.1]) pane(F, s, y, 1.3, 1.8);
+    // tile joints of the front, and gutters where the middle steps forward
+    for (const y of [1.55, 3.4, 5.1, 7]) { slab(F, F.L, 0.02, 0.02, M, y, 0.01, 0x36506f); slab(F, 9.42, 0.02, 0.02, M, y, OUT + 0.01, 0x36506f); }
+    for (const s of [M - 4.95, M + 4.95, 0.3, F.L - 0.3]) slab(F, 0.11, H - 0.6, 0.11, s, H / 2, 0.12, 0xd5d8d8);
+    // hipped roof of pale metal over the front part, with raised seams and skylights
+    const RY = 11.7, back = -15.6, mid = back / 2, e = 0.55, hip = 6.5, y0 = H + 0.06, slope = Math.atan2(RY - y0, e - mid), run = Math.hypot(RY - y0, e - mid);
+    sheet(F, [[-e, y0, e], [F.L + e, y0, e], [F.L - hip, RY, mid], [hip, RY, mid]], ROOF); sheet(F, [[-e, y0, back - 0.2], [F.L + e, y0, back - 0.2], [F.L - hip, RY, mid], [hip, RY, mid]], ROOF);
+    for (const [a, r] of [[-e, hip], [F.L + e, F.L - hip]]) sheet(F, [[a, y0, e], [a, y0, back - 0.2], [r, RY, mid]], ROOF);
+    slab(F, F.L + 2 * e, 0.16, e, M, y0 - 0.09, e / 2, 0xe2e2dc); slab(F, F.L - 2 * hip, 0.1, 0.3, M, RY + 0.02, mid, 0x8f959a);
+    for (let s = 0.4; s < F.L; s += 0.8) {
+      const t = Math.min(1, (s + e) / (hip + e), (F.L + e - s) / (hip + e)), l = run * t; // the seams near the ends stop at the hip
+      if (Math.abs(s - M) < 1 || l < 0.5) continue;
+      put(F, box(0.035, 0.05, l, 0, 0.025, -l / 2, 0x969ca1).rotateX(slope).translate(0, y0, 0), s, e);
+    }
+    for (const s of [M - 13.5, M - 8.2, M + 8.2, M + 13.5]) { put(F, box(0.9, 0.12, 1.3, 0, 0.06, -4, 0x4a4f54).rotateX(slope).translate(0, y0, 0), s, e); put(F, box(0.72, 0.03, 1.1, 0, 0.14, -4, 0x5a6872).rotateX(slope).translate(0, y0, 0), s, e, glass); }
+    // the gable: dark boards round a white field with a window
+    const GW = 5.5, GY = 11.45, g0 = H - 0.1, tilt = Math.atan2(GY - g0, GW), long = Math.hypot(GY - g0, GW), face = OUT + 0.05;
+    for (const k of [-1, 1]) {
+      sheet(F, [[M + k * (GW + 0.2), g0 - 0.02, face + 0.55], [M, GY + 0.1, face + 0.55], [M, GY + 0.1, mid], [M + k * (GW + 0.2), g0 - 0.02, mid]], ROOF);
+      put(F, box(long + 0.25, 0.42, 0.62, 0, -0.22, 0, DARK).rotateZ(-k * tilt).translate((k * GW) / 2, (g0 + GY) / 2 + 0.05, 0), M, face + 0.24);
+    }
+    sheet(F, [[M - GW, g0, face], [M + GW, g0, face], [M, GY, face]], DARK); sheet(F, [[M - 3.6, g0 + 0.42, face + 0.03], [M + 3.6, g0 + 0.42, face + 0.03], [M, GY - 0.62, face + 0.03]], 0xdfe3e6);
+    pane(F, M, g0 + 1.02, 1.5, 1.05, face); slab(F, 2 * GW + 0.3, 0.24, 0.6, M, g0 - 0.02, face + 0.2, DARK);
+    // the entrance: a landing with steps on its whole width under an arched canopy
+    const top = 0.8, landing = OUT + 2.4, foot = landing + steps(F, M, 6, top, landing, 0x6d4a3e);
+    slab(F, 8.6, top, 2.4, M, top / 2, OUT + 1.2, 0x8c8780); slab(F, 2.5, 2.9, 0.1, M, top + 1.45, OUT + 0.05, CREAM);
+    slab(F, 1.8, 2.45, 0.1, M, top + 1.22, OUT + 0.1, 0x365a86); slab(F, 0.04, 2.4, 0.03, M, top + 1.2, OUT + 0.16, 0x17375f); for (const s of [-0.12, 0.12]) slab(F, 0.04, 0.5, 0.08, M + s, top + 1.1, OUT + 0.19, 0xc4c8ca);
+    col.floor(F.at(M, OUT), F.at(M, landing), 4.3, top); col.floor(F.at(M, foot), F.at(M, landing), 3, 0, top);
+    for (const k of [-1, 1]) {
+      const p = [F.at(M + k * 4.3, OUT), F.at(M + k * 4.3, landing), F.at(M + k * 3, landing), F.at(M + k * 3, foot)];
+      for (let i = 0; i < 3; i++) col.segment(p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], i < 2 ? 1.7 : 0.3);
+      for (const [a, c] of [[OUT, landing]]) for (const y of [0.45, 0.95]) slab(F, 0.05, 0.05, c - a, M + k * 4.2, top + y, (a + c) / 2, BLACK);
+      for (const y of [0.45, 0.95]) slab(F, 1.2, 0.05, 0.05, M + k * 3.6, top + y, landing - 0.05, BLACK);
+      rail(F, M + k * 3, landing, foot, top, 0, BLACK);
+      for (const s of [4.25, 3]) slab(F, 0.09, s > 4 ? 2.75 : 3.15, 0.09, M + k * s, top + (s > 4 ? 1.37 : 1.57), landing - 0.08, BLACK);
+    }
+    const arc = (t: number): [number, number] => [M + 4.9 * t, 3.5 + 0.95 * (1 - t * t)], N = 14, far = landing + 0.7;
+    for (let i = 0; i < N; i++) {
+      const [s0, a] = arc((2 * i) / N - 1), [s1, c] = arc((2 * i + 2) / N - 1), l = Math.hypot(s1 - s0, c - a), turn = Math.atan2(c - a, s1 - s0);
+      sheet(F, [[s0, a, OUT], [s1, c, OUT], [s1, c, far], [s0, a, far]], 0x3b2f2b);
+      for (const o of [OUT + 0.05, (OUT + far) / 2, far]) put(F, box(l + 0.02, 0.1, 0.07, 0, 0, 0, BLACK).rotateZ(turn).translate(0, (a + c) / 2 - 0.05, 0), (s0 + s1) / 2, o);
+    }
+    for (const o of [OUT + 0.1, far]) slab(F, 9.6, 0.07, 0.07, M, 3.48, o, BLACK);
+    // brick posts, the closed gate, and a wicket that stands open under a little roof
+    const { wicket, left, right, o } = GATE_12;
+    for (const s of [wicket, left, right]) { slab(F, 0.45, 2.3, 0.45, s, 1.15, o, BRICK); slab(F, 0.55, 0.08, 0.55, s, 2.34, o, 0x3d3a3c); wall(F, s, o, 0.45, 0.45, 2.3); }
+    slab(F, left - wicket + 0.9, 0.12, 1, (wicket + left) / 2, 2.46, o, 0x40384a);
+    const leaf = (s0: number, s1: number) => {
+      for (const y of [0.12, 0.62, 1.95]) slab(F, s1 - s0, 0.06, 0.05, (s0 + s1) / 2, y, o, BLACK);
+      slab(F, s1 - s0, 0.46, 0.02, (s0 + s1) / 2, 0.37, o, BLACK);
+      for (let s = s0; s <= s1 + 0.01; s += (s1 - s0) / 22) slab(F, 0.025, 1.9, 0.025, s, 1.05, o, BLACK);
+    };
+    leaf(left + 0.27, (left + right) / 2 - 0.03); leaf((left + right) / 2 + 0.03, right - 0.27);
+    { const a = F.at(left, o), c = F.at(right, o); col.segment(a[0], a[1], c[0], c[1], 1.9); }
+    slab(F, 0.5, 0.35, 0.02, (left + right) / 2 - 0.4, 1.5, o + 0.04, 0xe8eaec);
+    for (let i = 0; i < 9; i++) slab(F, 0.025, 1.85, 0.025, wicket + 0.25, 1.05, o - 0.25 - i * 0.12, BLACK);
+    for (const y of [0.15, 1.95]) slab(F, 0.05, 0.05, 1, wicket + 0.25, y, o - 0.72, BLACK);
+
+    // back: windows on the upper floor only, coolers on the blank wall
+    const B = TWELVE_BACK, G = TWELVE_GLASS, cooler = (f: Face, s: number, y: number) => { slab(f, 0.85, 0.6, 0.32, s, y, 0.26, 0xdcdcd6); put(f, cyl(0.22, 0.22, 0.02, 0, 0, 0, 0x5b5f60, 16).rotateX(Math.PI / 2).translate(0.1, y, 0), s, 0.43); };
+    for (const s of [7.6, 11.6, 15.6, 19.6, 23.6]) pane(B, s, 6.1, 1.25, 1.9);
+    slab(B, B.L, 0.05, 0.03, B.L / 2, 4.25, 0.02, 0x2c425c); cooler(B, 0.7, 4.3);
+    slab(B, 2.1, 0.08, 0.7, 12.6, 3.5, 0.35, 0xd9d3c4); for (const s of [11.6, 13.6]) slab(B, 0.06, 1.4, 0.6, s, 2.8, 0.32, 0xd9d3c4); for (const y of [2.15, 2.5, 2.85]) slab(B, 2, 0.05, 0.04, 12.6, y, 0.62, 0xb9b09a);
+    cooler(B, 12.6, 2.6);
+    // the glazed part: a band of panes on each floor
+    for (const [y, h] of [[2.2, 2.7], [6.05, 2.3]]) { window(G, 9.6, y, 15.4, h, 0.06, 0xc9cccb); slab(G, 15.4, 0.06, 0.05, 9.6, y + h * 0.22, 0.12, 0xc9cccb); slab(G, 15.4, 0.06, 0.05, 9.6, y - h * 0.22, 0.12, 0xc9cccb); }
+    cooler(G, 11.6, 4.3); cooler(G, 12.7, 4.3);
+    // a white iron stair up to a door at its far end
+    const WHITE = 0xdadcda, ly = 4.2, len = 5.2, down = Math.atan2(ly, len);
+    door(G, 0.85, ly, 0.9, 2.1, 0xd5d8d8); slab(G, 1.7, 0.08, 1.3, 0.85, ly, 0.72, WHITE);
+    for (const q of [0.12, 1.32]) {
+      put(G, box(Math.hypot(ly, len), 0.2, 0.05, 0, 0, 0, WHITE).rotateZ(down).translate(-len / 2, ly / 2, 0), 0, q);
+      for (const h of [0.5, 1]) put(G, box(Math.hypot(ly, len), 0.04, 0.04, 0, 0, 0, WHITE).rotateZ(down).translate(-len / 2, ly / 2 + h, 0), 0, q);
+      for (let i = 0; i <= 4; i++) slab(G, 0.04, 1, 0.04, -(len * i) / 4, ly - (ly * i) / 4 + 0.5, q, WHITE);
+    }
+    for (let i = 1; i < 20; i++) slab(G, 0.27, 0.04, 1.2, -(len * i) / 20, ly - (ly * i) / 20, 0.72, WHITE);
+    for (const y of [0.5, 1]) slab(G, 1.7, 0.04, 0.04, 0.85, ly + y, 1.34, WHITE);
+    for (const s of [0.05, 1.65]) slab(G, 0.08, ly + 1, 0.08, s, (ly + 1) / 2, 1.34, WHITE);
+    wall(G, -len / 2 + 0.6, 0.72, len + 2, 1.3, 2.2);
+    // a knee-high fence with crossed bars along the drive
+    const low = (f: Face, s0: number, s1: number, at: number) => {
+      const n = Math.round((s1 - s0) / 1.9), w = (s1 - s0) / n, a = Math.atan2(0.36, w);
+      for (let i = 0; i <= n; i++) slab(f, 0.05, 0.62, 0.05, s0 + w * i, 0.31, at, BLACK);
+      for (const y of [0.16, 0.54]) slab(f, s1 - s0, 0.03, 0.03, (s0 + s1) / 2, y, at, BLACK);
+      for (let i = 0; i < n; i++) for (const k of [-1, 1]) put(f, box(Math.hypot(w, 0.36), 0.02, 0.02, 0, 0, 0, BLACK).rotateZ(k * a).translate(0, 0.35, 0), s0 + w * (i + 0.5), at);
+      const p = f.at(s0, at), q = f.at(s1, at); col.segment(p[0], p[1], q[0], q[1], 0.6);
+    };
+    low(B, -15, B.L, 5.2);
+    // the other walls have plain rows of windows
+    const special = [F, B, G].map((f) => f.b);
+    b.outer.forEach((p, i) => {
+      const f = new Face(p, b.outer[(i + 1) % b.outer.length]);
+      if (f.L < 5 || special.some((q) => Math.hypot(q[0] - f.b[0], q[1] - f.b[1]) < 0.1)) return;
+      const n = Math.floor(f.L / 3.4);
+      for (let k = 0; k < n; k++) for (const y of [2.65, 6.1]) pane(f, (f.L * (k + 0.5)) / n, y, 1.3, 1.8);
+    });
   }
 
   const mat = masonry(2, THREE.DoubleSide);

@@ -131,7 +131,7 @@ export const YARD = {
   /** No kerbs here: paths and drives go through on the level. */
   flush: [HOUSE.quad(55.7, 57.5, BAY, FENCE + 1), ...GARDEN_GROUND.flush, ...MAGNIT_GROUND.flush],
   /** Kept free of random trees; the lawn and the islands are planted by hand. */
-  noTrees: [PASS.quad(2, 36, -9, 12), ...GARDEN_GROUND.noTrees, BLUE_WING.quad(0, 78, 0, 9.4), CORNER.quad(-4, 9, 0, 6), LANE.quad(3, 172, 0.3, 14.4), HOUSE.quad(-14, 136, 0, FENCE + 0.8), SOUTH.quad(6, 66, 0, 10), SAND, BLUE_YARD.quad(-5, 125, 0, 18.6), BLUE_BACK.quad(-2, 160, 0, 15.4), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, ...FORECOURTS.walks, ...MAGNIT_GROUND.asphalt, ...MAGNIT_GROUND.walks, ...MAGNIT_GROUND.noTrees, ...SCHOOL_GROUND.noTrees, ...GROUND_10.noTrees],
+  noTrees: [...FORECOURTS.noTrees, PASS.quad(2, 36, -9, 12), ...GARDEN_GROUND.noTrees, BLUE_WING.quad(0, 78, 0, 9.4), CORNER.quad(-4, 9, 0, 6), LANE.quad(3, 172, 0.3, 14.4), HOUSE.quad(-14, 136, 0, FENCE + 0.8), SOUTH.quad(6, 66, 0, 10), SAND, BLUE_YARD.quad(-5, 125, 0, 18.6), BLUE_BACK.quad(-2, 160, 0, 15.4), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, ...FORECOURTS.walks, ...MAGNIT_GROUND.asphalt, ...MAGNIT_GROUND.walks, ...MAGNIT_GROUND.noTrees, ...SCHOOL_GROUND.noTrees, ...GROUND_10.noTrees],
   /** Porches, their paths and benches: no bushes here. */
   porch: (x: number, z: number) => GROUND_10.porch(x, z) || BLUE_YARD.has(x, z, -2, 3, -1, 7) || SIDE_DOORS.some((d) => BLUE_YARD.has(x, z, d.s - 2, d.s + 2, -1, 7)) || CORNER.has(x, z, -4, 9, -1, 7) || ENTRANCES.some((e) => HOUSE.has(x, z, e.s - 6, e.s + 4.5, -1, 11)) || BLUE_DOORS.some((s) => BLUE_YARD.has(x, z, s - 8.5, s + 8.5, -1, 7)) || WING_DOORS.some((s) => BLUE_WING.has(x, z, s - 8.5, s + 5.5, -1, 10)),
   /** Places where cars and lamps are set by hand. */
