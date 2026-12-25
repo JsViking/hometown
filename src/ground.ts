@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { town, REGION, PLAY, isCarRoad, isStreet, along, inside, segDist, type P2 } from './map';
+import { inYard, asphaltAt, surfaceAt, groundNormal, onBox, layer } from './textures';
 import { T, noiseTexture, paint, painted } from './util';
 import { YARD } from './yard';
 import { CELL, relief } from './relief';
@@ -83,22 +84,33 @@ export function buildGround(scene: THREE.Scene): Ground {
   let asphalt = mix(vec3(0.128, 0.12, 0.11), vec3(0.212, 0.2, 0.184), mid.g.mul(0.22).add(big.b.mul(0.45)).add(0.15));
   const crack = smoothstep(0.02, 0.0, abs(n(0.035).a.sub(0.5))).mul(0.3).mul(smoothstep(0.45, 0.6, big.a));
   asphalt = asphalt.mul(texture(noiseTexture(64), w.mul(0.31)).g.mul(0.36).add(0.82)).mul(float(1).sub(crack));
+  // photographed surfaces, in the yard of 2 к2 only
+  const yard = inYard(w), one = vec3(1), tar = asphaltAt(w, smoothstep(0.42, 0.58, n(0.05).b));
+  // old and newer patches: in some places the cracks nearly vanish
+  const worn = mix(float(0.55), float(1), smoothstep(0.46, 0.66, n(0.017).r));
+  asphalt = asphalt.mul(mix(one, tar.ratio, yard.mul(worn)));
   const path = mix(asphalt, asphalt.mul(1.3).add(vec3(0.012, 0.01, 0.006)), pave);
   const tile = fract(w.mul(2.5)), joint = min(min(tile.x, tile.y), min(tile.x.oneMinus(), tile.y.oneMinus()));
   const paving = mix(vec3(0.27, 0.265, 0.255), vec3(0.36, 0.35, 0.335), mid.a).mul(smoothstep(0.0, 0.05, joint).mul(0.22).add(0.78)).mul(fine.b.mul(0.3).add(0.85));
   const ballast = mix(vec3(0.16, 0.145, 0.13), vec3(0.34, 0.31, 0.28), n(1.3).r);
   const rubber = mix(vec3(0.3, 0.095, 0.06), vec3(0.36, 0.13, 0.08), mid.r).mul(fine.r.mul(0.3).add(0.85));
+  const bare = T.step(0.72, mid.b.mul(0.7).add(big.r.mul(0.42))), paved = T.step(0.5, pave);
+  const near = surfaceAt(mix(mix(float(layer('grass')), float(layer('soil')), bare), float(layer('tile')), paved).add(0.5).floor(), w.div(2.4));
+  grass = grass.mul(mix(one, near.ratio, yard));
   let col = mix(grass, rubber, blue);
-  col = mix(col, paving, pave);
+  col = mix(col, mix(paving, mix(vec3(0.25, 0.245, 0.235), vec3(0.33, 0.32, 0.305), mid.a).mul(near.ratio), yard), pave);
   col = mix(col, ballast, min(pave, blue));
   col = mix(col, path, asphaltK);
   mat.colorNode = col;
-  mat.roughnessNode = max(float(0.82), fine.r.mul(0.2).add(0.8));
+  const plainRough = max(float(0.82), fine.r.mul(0.2).add(0.8)), tarRough = mix(plainRough, tar.rough, yard);
+  mat.roughnessNode = mix(mix(plainRough, near.rough, yard), tarRough, asphaltK);
+  mat.normalNode = groundNormal(mix(near.slope.mul(blue.oneMinus()), tar.slope, asphaltK), yard);
   // lawns and pavements are cut out where the road lies; the road shows below them
   const upper = mat.clone() as THREE.MeshPhysicalNodeMaterial;
-  upper.colorNode = mat.colorNode; upper.roughnessNode = mat.roughnessNode;
+  upper.colorNode = mat.colorNode; upper.roughnessNode = mat.roughnessNode; upper.normalNode = mat.normalNode;
   const spotOf = (p: any) => p.sub(vec2(REGION.x, REGION.z)).mul(S).sub(vec2(road.i0, road.j0)).div(vec2(road.W, road.H)), spot = spotOf(w), out = abs(spot.sub(0.5));
   mat.colorNode = asphalt; // nothing but road lies below
+  mat.roughnessNode = tarRough; mat.normalNode = groundNormal(tar.slope, yard);
   upper.maskNode = texture(road.map, spot).r.lessThan(0.5).or(max(out.x, out.y).greaterThan(0.499));
   for (const [geo, m] of [[sheet(road, true), upper], [sheet(road, false), mat]] as const) {
     const mesh = new THREE.Mesh(geo, m);
@@ -264,7 +276,10 @@ function kerbs(road: RoadShape) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  const mesh = new THREE.Mesh(paint(geo, 0x9b9890), painted(0.9, 0, THREE.DoubleSide));
+  const mat = painted(0.9, 0, THREE.DoubleSide), stone = onBox(layer('concrete'), 1.6), k = inYard(T.positionWorld.xz);
+  mat.colorNode = T.mix(T.vec3(1), stone.ratio, k); // times the colour of the vertices
+  mat.normalNode = stone.normal(k);
+  const mesh = new THREE.Mesh(paint(geo, 0x9b9890), mat);
   mesh.receiveShadow = true; mesh.userData.ground = true;
   return mesh;
 }

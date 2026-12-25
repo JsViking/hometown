@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { loadTextures, AMOUNT } from './textures';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
@@ -38,6 +39,7 @@ async function boot() {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   document.body.prepend(renderer.domElement);
 
+  loadTextures().catch((e) => console.warn('Текстуры не загрузились, остаются простые цвета', e));
   const scene = new THREE.Scene();
   buildRelief(scene);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.15, 3000);
@@ -311,7 +313,7 @@ async function boot() {
   hud.ready(start, isGPU);
   if (import.meta.env.DEV) {
     const { attachDev } = await import('./dev');
-    attachDev({ SKYLIGHT, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
+    attachDev({ SKYLIGHT, AMOUNT, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
       get driving() { return driving; }, get fps() { return fps; }, get res() { return res; }, set dist(v: number) { dist = v; },
       renderFrom(p: [number, number, number], t: [number, number, number]) { camera.position.set(...p); camera.lookAt(...t); draw(); } });
   }

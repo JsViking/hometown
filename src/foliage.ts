@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { town, lineDist, REGION, inPlay, isCarRoad, inside, rng, type P2 } from './map';
+import { inYard, onTrunk, layer } from './textures';
 import { T, noiseTexture, paint, merge, place } from './util';
 import { YARD, yardTrees } from './yard';
 import type { Ground } from './ground';
@@ -106,11 +107,15 @@ function pineMaterial() {
 function woodMaterial(birch: boolean) {
   const { texture, positionWorld, vec2, vec3, mix, smoothstep } = T;
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 });
-  const p = positionWorld, around = p.x.add(p.z);
+  const p = positionWorld, around = p.x.add(p.z), bark = onTrunk(layer('bark'), 1.1), k = inYard(p.xz);
   if (birch) {
     const marks = smoothstep(0.6, 0.68, texture(noiseTexture(), vec2(around.mul(0.25), p.y.mul(1.4))).r);
-    m.colorNode = mix(vec3(0.62, 0.6, 0.56), vec3(0.04), marks.max(smoothstep(0.9, 0.1, p.y).mul(0.75)));
-  } else m.colorNode = mix(vec3(0.06, 0.045, 0.034), vec3(0.17, 0.135, 0.105), texture(noiseTexture(), vec2(around.mul(1.3), p.y.mul(0.16))).g);
+    m.colorNode = mix(vec3(0.62, 0.6, 0.56), vec3(0.04), marks.max(smoothstep(0.9, 0.1, p.y).mul(0.75))).mul(mix(vec3(1), bark.ratio, k.mul(0.4)));
+    m.normalNode = bark.normal(k.mul(marks.mul(0.5).add(0.25)));
+  } else {
+    m.colorNode = mix(vec3(0.06, 0.045, 0.034), vec3(0.17, 0.135, 0.105), texture(noiseTexture(), vec2(around.mul(1.3), p.y.mul(0.16))).g).mul(mix(vec3(1), bark.ratio, k));
+    m.normalNode = bark.normal(k);
+  }
   return m;
 }
 /** Sky light on matt foliage as two colours, from above and from below, plus a faint sheen: a lookup in the sky map for every leaf costs far more and looks the same. */
