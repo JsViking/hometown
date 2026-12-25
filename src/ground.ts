@@ -85,13 +85,12 @@ export function buildGround(scene: THREE.Scene): Ground {
   const asphaltK = smoothstep(0.35, 0.65, m.r), pave = smoothstep(0.35, 0.65, m.g), blue = smoothstep(0.35, 0.65, m.b);
   let grass = mix(vec3(0.055, 0.115, 0.022), vec3(0.125, 0.2, 0.04), mid.r.mul(0.6).add(big.g.mul(0.5)).clamp(0, 1));
   grass = mix(grass, vec3(0.2, 0.155, 0.095), smoothstep(0.62, 0.82, mid.b.mul(0.7).add(big.r.mul(0.42)))).mul(fine.r.mul(0.7).add(0.62));
-  let asphalt = mix(vec3(0.128, 0.12, 0.11), vec3(0.212, 0.2, 0.184), mid.g.mul(0.22).add(big.b.mul(0.45)).add(0.15));
-  const crack = smoothstep(0.02, 0.0, abs(n(0.035).a.sub(0.5))).mul(0.3).mul(smoothstep(0.45, 0.6, big.a));
-  asphalt = asphalt.mul(texture(noiseTexture(64), w.mul(0.31)).g.mul(0.36).add(0.82)).mul(float(1).sub(crack));
+  let asphalt = mix(vec3(0.124, 0.121, 0.117), vec3(0.2, 0.196, 0.19), mid.g.mul(0.22).add(big.b.mul(0.45)).add(0.15));
+  asphalt = asphalt.mul(texture(noiseTexture(64), w.mul(0.31)).g.mul(0.36).add(0.82));
   // photographed surfaces
   const one = vec3(1), tar = asphaltAt(w, smoothstep(0.42, 0.58, n(0.05).b));
-  // old and newer patches: in some places the cracks nearly vanish
-  const worn = mix(float(0.55), float(1), smoothstep(0.46, 0.66, n(0.017).r)).mul(AMOUNT), plainTar = asphalt;
+  // old and newer patches: in some places the grain is weaker
+  const worn = mix(float(0.5), float(0.78), smoothstep(0.46, 0.66, n(0.017).r)).mul(AMOUNT), plainTar = asphalt;
   asphalt = plainTar.mul(mix(one, tar.ratio, worn));
   const path = mix(asphalt, asphalt.mul(1.3).add(vec3(0.012, 0.01, 0.006)), pave);
   const ballast = mix(vec3(0.16, 0.145, 0.13), vec3(0.34, 0.31, 0.28), n(1.3).r);
@@ -111,7 +110,7 @@ export function buildGround(scene: THREE.Scene): Ground {
   const upper = mat.clone() as THREE.MeshPhysicalNodeMaterial;
   upper.colorNode = mat.colorNode; upper.roughnessNode = mat.roughnessNode; upper.normalNode = mat.normalNode;
   const spotOf = (p: any) => p.sub(vec2(REGION.x, REGION.z)).mul(S).sub(vec2(road.i0, road.j0)).div(vec2(road.W, road.H)), spot = spotOf(w), out = abs(spot.sub(0.5));
-  // nothing but road lies below; the streets are smoother than the yards, with fainter cracks
+  // nothing but road lies below; the streets are smoother than the yards
   const smooth = T.attribute('street', 'float').mul(0.6).oneMinus();
   mat.colorNode = plainTar.mul(mix(one, tar.ratio, worn.mul(smooth)));
   mat.roughnessNode = tar.rough; mat.normalNode = groundNormal(tar.slope, smooth.mul(AMOUNT));

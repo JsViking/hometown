@@ -43,12 +43,11 @@ export function buildWear(scene: THREE.Scene, cars: { x: number; z: number; yaw:
   for (const way of town.roads) {
     if (!isCarRoad(way) || way.tunnel) continue;
     const street = isStreet(way), W = way.width;
-    // repairs: squares, long strips, and trenches right across
-    along(way.pts, street ? 17 : 11, 5, (x, z, dx, dz) => {
+    // a few repairs
+    along(way.pts, 24, 5, (x, z, dx, dz) => {
       if (!inPlay(x, z, 20)) return;
       const t = r(), o = (r() - 0.5) * (W - 2.2);
-      if (t < 0.12) lay(PATCH, x, z, -dz, dx, 0.4 + r() * 0.25, W / 2 - 0.35);
-      else if (t < 0.6) lay(PATCH, x - dz * o, z + dx * o, dx, dz, 0.45 + r() * 0.75, 0.6 + r() * r() * 3.4);
+      if (t < 0.45) lay(PATCH, x - dz * o, z + dx * o, dx, dz, 0.45 + r() * 0.75, 0.6 + r() * r() * 3.4);
     });
     along(way.pts, 41, 13, (x, z, dx, dz) => {
       const o = (r() < 0.5 ? -1 : 1) * W * (0.12 + r() * 0.16);
@@ -82,8 +81,8 @@ export function buildWear(scene: THREE.Scene, cars: { x: number; z: number; yaw:
   const inner = min(s.z.sub(abs(s.x)), s.w.sub(abs(s.y))), len = s.xy.length();
   // a repair: another shade of asphalt, a tarred seam around it
   const edge = inner.add(fine.r.sub(0.5).mul(0.07)), cut = smoothstep(0.02, 0.05, edge), seam = smoothstep(0.1, 0.05, edge).mul(cut);
-  const shade = mix(float(0.62), float(1.22), step(0.62, seed)).add(soft.g.sub(0.5).mul(0.22));
-  const patch = mix(vec3(1), vec3(shade).mul(seam.mul(0.4).oneMinus()), cut);
+  const shade = mix(float(0.78), float(1.12), step(0.62, seed)).add(soft.g.sub(0.5).mul(0.22));
+  const patch = mix(vec3(1), vec3(shade).mul(seam.mul(0.18).oneMinus()), cut);
   const blob = smoothstep(1, 0.25, s.xy.div(s.zw).length().add(fine.g.sub(0.5).mul(0.9)).add(soft.b.sub(0.5).mul(0.5))), rim = smoothstep(1, 0.86, s.xy.div(s.zw).length());
   const oil = mix(vec3(1), vec3(0.36, 0.35, 0.36), blob.mul(rim).mul(seed.mul(0.4).add(0.6)));
   const dust = mix(vec3(1), vec3(1.58, 1.45, 1.2), smoothstep(1, 0.05, s.x.div(s.z).add(soft.r.sub(0.4).mul(0.9)).add(fine.b.sub(0.5).mul(0.7))).mul(smoothstep(1, 0.8, s.x.div(s.z))).mul(0.9));

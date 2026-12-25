@@ -52,7 +52,7 @@ const look = (c: any, s: any): Look => ({ ratio: c.rgb.mul(c.rgb).mul(4), slope:
 /** One of the small surfaces; `which` may be a number or a node. */
 export const surfaceAt = (which: any, uv: any): Look => look(T.texture(others.color, uv).depth(which), T.texture(others.shape, uv).depth(which));
 
-/** Asphalt lying flat. Two copies turned against each other take turns, so the same crack does not come back every three metres. */
+/** Asphalt lying flat. Two copies turned against each other take turns, so the same spot does not come back every three metres. */
 export function asphaltAt(w: any, turn: any): Look {
   const { texture, vec2, mix } = T, a = w.div(3), b = vec2(w.y, w.x.negate()).div(3.4).add(0.37);
   const A = look(texture(asphalt.color, a), texture(asphalt.shape, a)), B = look(texture(asphalt.color, b), texture(asphalt.shape, b));
