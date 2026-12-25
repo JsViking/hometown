@@ -4,6 +4,7 @@ import { town, rng, inside, isCarRoad, type P2 } from './map';
 import { box, cyl, merge, painted, patchy, instanced, place, sign, noiseTexture, T } from './util';
 import type { Collision } from './collision';
 import { FORECOURTS } from './places';
+import { MAGNIT_GROUND } from './magnit';
 import { SCHOOL_GROUND } from './school';
 import { GARDEN_GATES, GARDEN_GROUND } from './garden';
 
@@ -104,18 +105,20 @@ const nearOwn = (x: number, z: number) => BLUE_YARD.has(x, z, -13, 126, 3, 32) |
 
 const between = [-12, ...ISLANDS.flat(), 131];
 export const YARD = {
-  asphalt: [HOUSE.quad(-12, 134, KERB, BAY), ...[0, 2, 4, 6, 8].map((i) => HOUSE.quad(between[i], between[i + 1], KERB, BACK)), SOUTH.quad(7, 65, 1, 8.6), ...NEAR_ASPHALT, ...FORECOURTS.asphalt],
+  asphalt: [HOUSE.quad(-12, 134, KERB, BAY), ...[0, 2, 4, 6, 8].map((i) => HOUSE.quad(between[i], between[i + 1], KERB, BACK)), SOUTH.quad(7, 65, 1, 8.6), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, ...MAGNIT_GROUND.asphalt],
+  /** Grass where the map would put a pavement beside the street. */
+  lawns: MAGNIT_GROUND.lawns,
   /** Asphalt pavement along the kerb and the paths to the entrances, behind a kerb. */
   walks: [HOUSE.quad(55.6, 57.6, BAY, FENCE + 0.6), ...GARDEN_GROUND.walks, NORTH_WALK, LANE_WALK, HOUSE.quad(-6.2, 129, 8.4, KERB + 0.1), ...ENTRANCES.map((e) => HOUSE.quad(e.s - 2.5, e.s + 2.5, 1, KERB)),
-    BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.3, s + 2.3, 1, 6.2)), BLUE_BACK.quad(0, 134, 0.6, 2.2), ...FORECOURTS.walks, ...SCHOOL_GROUND.walks],
+    BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.3, s + 2.3, 1, 6.2)), BLUE_BACK.quad(0, 134, 0.6, 2.2), ...FORECOURTS.walks, ...MAGNIT_GROUND.walks, ...SCHOOL_GROUND.walks],
   /** No kerbs here: paths and drives go through on the level. */
-  flush: [HOUSE.quad(55.7, 57.5, BAY, FENCE + 1), ...GARDEN_GROUND.flush],
+  flush: [HOUSE.quad(55.7, 57.5, BAY, FENCE + 1), ...GARDEN_GROUND.flush, ...MAGNIT_GROUND.flush],
   /** Kept free of random trees; the lawn and the islands are planted by hand. */
-  noTrees: [...GARDEN_GROUND.noTrees, LANE.quad(3, 172, 0.3, 14.4), HOUSE.quad(-14, 136, 0, FENCE + 0.8), SOUTH.quad(6, 66, 0, 10), SAND, BLUE_YARD.quad(-5, 125, 0, 18.6), BLUE_BACK.quad(-2, 160, 0, 15.4), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, ...FORECOURTS.walks, ...SCHOOL_GROUND.noTrees],
+  noTrees: [...GARDEN_GROUND.noTrees, LANE.quad(3, 172, 0.3, 14.4), HOUSE.quad(-14, 136, 0, FENCE + 0.8), SOUTH.quad(6, 66, 0, 10), SAND, BLUE_YARD.quad(-5, 125, 0, 18.6), BLUE_BACK.quad(-2, 160, 0, 15.4), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, ...FORECOURTS.walks, ...MAGNIT_GROUND.asphalt, ...MAGNIT_GROUND.walks, ...MAGNIT_GROUND.noTrees, ...SCHOOL_GROUND.noTrees],
   /** Porches, their paths and benches: no bushes here. */
   porch: (x: number, z: number) => ENTRANCES.some((e) => HOUSE.has(x, z, e.s - 4, e.s + 5, -1, 11)) || BLUE_DOORS.some((s) => BLUE_YARD.has(x, z, s - 8.5, s + 8.5, -1, 7)),
   /** Places where cars and lamps are set by hand. */
-  own: (x: number, z: number) => HOUSE.has(x, z, -13, 136, 3, 25) || SOUTH.has(x, z, 6, 66, 1, 10) || nearOwn(x, z) || [...FORECOURTS.asphalt, ...FORECOURTS.walks].some((p) => inside(x, z, p)),
+  own: (x: number, z: number) => HOUSE.has(x, z, -13, 136, 3, 25) || SOUTH.has(x, z, 6, 66, 1, 10) || nearOwn(x, z) || [...FORECOURTS.asphalt, ...FORECOURTS.walks, ...MAGNIT_GROUND.asphalt, ...MAGNIT_GROUND.walks].some((p) => inside(x, z, p)),
 };
 
 /** Parked cars: along the kerb by the house, and nose to the drive in the bays. */
@@ -145,7 +148,7 @@ export function yardCars() {
   bays(FIELD, 12.8, 31.5, 7.3); bays(FIELD, 21, 31.5, 15.3);
   bays(HOUSE, 4.4, 12.8, 26.6, 1);
   bays(LANE, 51, 64, 3.2, 1); bays(LANE, 72, 82.4, 3.2, 1); bays(LANE, 98, 106, 3.2, 1); kerbside(LANE, 12, 34, 9.7, [], 0.35);
-  out.push(...FORECOURTS.cars);
+  out.push(...MAGNIT_GROUND.cars);
   return out;
 }
 
@@ -160,7 +163,7 @@ export function yardTrees() {
   }));
   for (const [s, o, kind] of [[-7, 6, 3], [54.2, 20.8, 0], [85.9, 21, 2]]) { const p = HOUSE.at(s, o); out.push([p[0], p[1], kind, 0.95]); }
   for (const [s, o, kind, k] of [[95, 13.2, 3, 0.9], [102, 13, 2, 0.95], [110, 13.3, 3, 0.8], [119, 13, 0, 0.9], [130, 13, 2, 1], [142, 12.6, 0, 0.85], [153, 12.4, 3, 0.9], [90, 13.3, 2, 0.8], [27, 14.2, 2, 0.85], [13, 17.5, 0, 1.05]]) { const p = LANE.at(s, o); out.push([p[0], p[1], kind, k]); }
-  out.push(...GARDEN_GROUND.trees);
+  out.push(...GARDEN_GROUND.trees, ...MAGNIT_GROUND.trees);
   BLUE_DOORS.forEach((m, i) => [-8.8, 9.6].forEach((o, j) => { const p = BLUE_YARD.at(m + o, 2.9); if ((i + j) % 4 < 3) out.push([p[0], p[1], (i + j) % 2 ? 2 : 0, 0.7]); }));
   return out;
 }

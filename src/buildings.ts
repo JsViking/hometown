@@ -32,7 +32,7 @@ const STYLES: Record<string, Style> = {
   garden: S({ fh: 3.2, plinth: 0.5, top: 0.9 }),
   nursery: S({ base: 0xe6e8e7, accent: 0xa6cbd6, fh: 3.2, bay: 3.4, win: [2.2, 1.7], street: 'WAW', yard: 'WAW', end: '_', endMax: 9, plinth: 0.5 }),
   kinder: S({ endMax: 10, base: 0xd8caa6, accent: 0xc3b48c, fh: 3.2, bay: 3.4, win: [2.2, 1.7], street: 'WWAW', yard: 'WWAW', end: '_', plinth: 0.5 }),
-  market: S({ base: 0xe7e7e4, fh: 4.6, bay: 5, win: [3.6, 2.2], seams: 0, plinth: 0.4, top: 1, street: '_', yard: '_', end: '_' }),
+  market: S({ base: 0xe7e7e4, fh: 3.9, bay: 5, win: [3.6, 2.2], seams: 0, plinth: 0.4, top: 1, street: '_', yard: '_', end: '_' }),
   pavilion: S({ base: 0xd9d0b0, fh: 3.2, bay: 3.4, win: [1.8, 1.4], seams: 0, plinth: 0.3, top: 0.4, street: '_', yard: 'W_', end: '_' }),
   lodge: S({ base: 0xdcc23c, plinthColor: 0x59514b, fh: 2.9, bay: 3.4, seams: 0, plinth: 0.5, top: 0, street: '_', yard: '_', end: '_' }),
   kiosk: S({ base: 0x3a3c3e, fh: 2.6, bay: 3, seams: 0, plinth: 0.2, top: 0.2, street: '_', yard: '_', end: '_' }),

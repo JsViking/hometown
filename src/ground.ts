@@ -33,6 +33,8 @@ export function buildGround(scene: THREE.Scene): Ground {
   for (const r of town.roads) if (!isCarRoad(r) && !r.tunnel) { trace(g, r.pts); g.lineWidth = r.width * S; g.stroke(); }
   // pavements beside the streets
   for (const r of town.roads) if (isStreet(r) && r.kind !== 'residential') { trace(g, r.pts); g.lineWidth = (r.width + 4.4) * S; g.stroke(); }
+  g.fillStyle = '#000';
+  for (const p of YARD.lawns) { trace(g, p, true); g.fill(); }
   g.strokeStyle = g.fillStyle = '#f00';
   for (const a of town.areas) if (a.kind === 'parking') { trace(g, a.pts, true); g.fill(); }
   for (const p of YARD.asphalt) { trace(g, p, true); g.fill(); }

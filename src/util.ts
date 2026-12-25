@@ -132,5 +132,10 @@ export function mergeSigns(scene: THREE.Scene) {
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  parts.forEach((g, matt) => { if (g.length) scene.add(new THREE.Mesh(mergeGeometries(g), new THREE.MeshStandardNodeMaterial({ map: t, roughness: matt ? 0.75 : 0.5 }))); });
+  parts.forEach((g, matt) => {
+    if (!g.length) return;
+    const m = new THREE.Mesh(mergeGeometries(g), new THREE.MeshStandardNodeMaterial({ map: t, roughness: matt ? 0.75 : 0.5 }));
+    m.receiveShadow = true;
+    scene.add(m);
+  });
 }

@@ -19,8 +19,6 @@ export class Face {
 }
 
 const TOWER_NE = new Face([-214.89, 19.37], [-186.94, 43.2]), TOWER_SW = new Face([-197.3, 55.3], [-223.76, 32.72]);
-const MALL_STREET = new Face([-197.39, 98.87], [-238.19, 64.08]), MALL_FRONT = new Face([-169, 73.79], [-193.34, 102.34]);
-const MALL_WEST = new Face([-238.19, 64.08], [-225.37, 49.04]), MALL_COURT = new Face([-225.37, 49.04], [-211.58, 60.8]), MALL_POST = new Face([-211.58, 60.8], [-202.85, 50.55]), MALL_BACK = new Face([-195.9, 50.85], [-169, 73.79]);
 const BAKERY = new Face([-144.31, 142.72], [-167.75, 122.39]);
 const LODGE = new Face([-125.48, 163.56], [-137.37, 153.02]), LODGE_END = new Face([-117.5, 154.57], [-125.48, 163.56]), LODGE_WEST = new Face([-137.37, 153.02], [-129.38, 144.03]);
 const FOUR_YARD = new Face([-173.23, 60.76], [-124.18, 6.47]), FOUR_STREET = new Face([-114.72, 15.01], [-163.78, 69.31]);
@@ -28,11 +26,9 @@ const EIGHT_YARD = new Face([-179.51, -40.85], [-228.11, 14]), EIGHT_BACK = new 
 
 /** Ground around the shops, added to the hand-made yards. */
 export const FORECOURTS = {
-  asphalt: [[[-168, 74.6], [-192.6, 103.2], [-196, 115], [-191.5, 117], [-158.2, 79.5]], [[-224.5, 36], [-204, 51.5], [-211.9, 60.3], [-226, 48.4]], FOUR_YARD.quad(-15, 62, 5.2, 8.8)] as P2[][],
-  walks: [BAKERY.quad(-1, 31.5, 0.4, 11.4), LODGE.quad(4.5, 11.5, 0.4, 5), MALL_STREET.quad(0.5, 7.5, 0.4, 8), MALL_STREET.quad(MALL_STREET.L - 7.5, MALL_STREET.L + 1, 0.4, 8), TOWER_NE.quad(15.8, 20.6, 0.4, 7.4),
+  asphalt: [FOUR_YARD.quad(-15, 62, 5.2, 8.8)] as P2[][],
+  walks: [BAKERY.quad(-1, 31.5, 0.4, 11.4), LODGE.quad(4.5, 11.5, 0.4, 5), TOWER_NE.quad(15.8, 20.6, 0.4, 7.4),
     ...[FOUR_YARD, EIGHT_YARD].flatMap((f) => [0, 1, 2, 3].map((i) => f.quad((f.L * (i + 0.5)) / 4 - 1.1, (f.L * (i + 0.5)) / 4 + 1.1, 0.4, 5.3)))] as P2[][],
-  /** Cars nose to the shop front. */
-  cars: [15.2, 18, 20.9, 23.7, 32.4].map((s) => { const p = MALL_FRONT.at(s, 4.1); return { x: p[0], z: p[1], yaw: MALL_FRONT.yaw + Math.PI, bay: true }; }),
 };
 
 export function buildPlaces(scene: THREE.Scene, col: Collision) {
@@ -98,59 +94,22 @@ export function buildPlaces(scene: THREE.Scene, col: Collision) {
     if (w > 6) { slab(f, 2.6, 0.9, 1.2, s - 0.8, 0.45, 0.7, 0x9a9b99); steps(f, s - 0.8, 2.4, 0.75, 1.3, 0x9a9b99, 0xe0b01e); rail(f, s + 0.55, 1.3, 2.7, 0.9, 0, 0x4a4f53); wall(f, s - 0.8, 1.3, 2.6, 2.4, 0.9); }
   }
 
-  // ------------------------------------------------ house 6: «Магнит» and its neighbours
-  const RED = 0xd3121b, METAL = 0xdfe2e4, SEAM = 0xa9adb0;
-  const clad = (f: Face, s0: number, s1: number) => {
-    const w = s1 - s0, m = (s0 + s1) / 2;
-    slab(f, w, 5.4, 0.1, m, 2.9, 0.04, METAL); slab(f, w + 0.1, 0.95, 0.26, m, 5.65, 0.1, 0xeeefef); slab(f, w + 0.1, 1.45, 0.32, m, 4.45, 0.12, RED); slab(f, w, 0.45, 0.14, m, 0.22, 0.06, 0x2b2e30);
-    for (let s = s0 + 1.8; s < s1 - 0.4; s += 1.8) slab(f, 0.025, 3.3, 0.02, s, 2.05, 0.1, SEAM);
-    for (const y of [1.6, 2.7]) slab(f, w, 0.025, 0.02, m, y, 0.1, SEAM);
-  };
-  const louvre = (f: Face, s: number) => { slab(f, 2, 2, 0.12, s, 1.7, 0.12, 0xb4b9bd); for (let i = 0; i < 9; i++) slab(f, 1.9, 0.05, 0.1, s, 0.85 + i * 0.21, 0.2, 0xd5d9db); };
-  clad(MALL_STREET, 0, MALL_STREET.L); clad(MALL_WEST, 0, MALL_WEST.L); clad(MALL_FRONT, 0, 11.6);
-  for (const s of [14, 24.5, 35]) window(MALL_STREET, s, 1.9, 4, 1.7, 0.12);
-  for (const s of [9.6, 19.4, 29.8, 40.5]) louvre(MALL_STREET, s);
-  // entrance under a canopy on posts at the north-western corner
-  slab(MALL_STREET, 4.6, 0.18, 2.3, 4, 4.9, 1.2, 0xc9ccce); for (const s of [1.9, 6.1]) { slab(MALL_STREET, 0.16, 4.8, 0.16, s, 2.4, 2.1, 0xc9ccce); wall(MALL_STREET, s, 2.1, 0.2, 0.2, 3); }
-  door(MALL_STREET, 4, 0.2, 2.4, 2.6, 0x7a5a48, 0.14);
-  // the shop doors at the southern corner, with steps on both sides
-  text(MALL_FRONT, 'МАГНИТ', 6.4, 1.25, '#d3121b', '#ffffff', 5.8, 4.45, 0.3); text(MALL_STREET, 'МАГНИТ', 6.4, 1.25, '#d3121b', '#ffffff', MALL_STREET.L - 5, 4.45, 0.3);
-  text(MALL_STREET, 'Т-БАНК', 3, 0.6, '#d3121b', '#ffffff', 9.4, 4.45, 0.3);
-  for (const [f, s] of [[MALL_FRONT, 6.4], [MALL_STREET, MALL_STREET.L - 4.5]] as const) {
-    slab(f, 2.8, 3, 0.1, s, 2.35, 0.1, 0x4b5156); put(f, box(2.4, 2.4, 0.04, 0, 2.1, 0, 0x5a6872), s, 0.18, glass); slab(f, 0.07, 2.4, 0.08, s, 2.1, 0.2, 0xc9ccce);
-    slab(f, 3.4, 0.8, 1.5, s, 0.4, 0.75, 0xa7a49d);
-    const out = 1.5 + steps(f, s, 3.4, 0.64, 1.5, 0xa7a49d);
-    for (const o of [-1.75, 1.75]) rail(f, s + o, 1.5, out, 0.8, 0, 0x8e9499);
-    wall(f, s, out / 2, 3.6, out, 0.8);
-  }
-  // the row of small shops: grey panels in a black frame
-  const F = MALL_FRONT, mid = (11.6 + F.L) / 2, wide = F.L - 11.6;
-  slab(F, wide, 5.2, 0.08, mid, 2.9, 0.03, 0xcfcfca); slab(F, wide + 0.1, 0.22, 0.24, mid, 5.75, 0.1, 0x1d1f21); slab(F, wide, 0.45, 0.12, mid, 0.22, 0.05, 0x2b2e30);
-  for (const s of [11.75, F.L - 0.1]) slab(F, 0.22, 5.8, 0.2, s, 2.9, 0.08, 0x1d1f21);
-  for (const s of [15.2, 21.6]) window(F, s, 3.7, 5, 1, 0.1, 0x33373a);
-  for (let s = 13.8; s < F.L - 1; s += 2.4) slab(F, 0.02, 5, 0.02, s, 2.9, 0.08, SEAM);
-  text(F, 'ЦВЕТЫ', 3, 0.6, '#cfcfca', '#c8242c', 15, 5.1, 0.16); text(F, '✚ АПТЕКА', 4.6, 0.7, '#cfcfca', '#0b8a4a', 21.4, 5.1, 0.16); text(F, 'СТОЛИЧКИ', 4.2, 0.65, '#cfcfca', '#0b7a6a', 27.4, 5.1, 0.16);
-  slab(F, 2.6, 3, 0.1, 28, 1.95, 0.1, 0xb06a34); door(F, 28, 0.45, 1.8, 2.3, 0x3f4549, 0.18); slab(F, 3, 0.45, 1.3, 28, 0.22, 0.65, 0xa7a49d); steps(F, 28, 3, 0.3, 1.3, 0xa7a49d); wall(F, 28, 1, 3, 2, 0.6);
-  slab(F, 3, 2.8, 0.1, 34.2, 1.5, 0.1, 0xd9d3b4); door(F, 24.6, 0.3, 1.1, 2.2, 0x2f3336, 0.1);
-  // back passage towards house 4, and the little court under the tower
-  const B = MALL_BACK;
-  slab(B, B.L - 6, 5.6, 0.06, B.L / 2 - 3, 2.9, 0.03, 0xcabf97); slab(B, B.L, 0.3, 0.2, B.L / 2, 5.85, 0.08, 0x3a3630);
-  for (let s = 3; s < B.L - 10; s += 4.4) { window(B, s, 3.6, 2.6, 1.3, 0.06, 0x6d6248); for (let i = -5; i <= 5; i++) slab(B, 0.03, 1.4, 0.03, s + i * 0.24, 3.6, 0.16, 0x5b5340); }
-  slab(MALL_COURT, MALL_COURT.L, 3.3, 0.06, MALL_COURT.L / 2, 1.65, 0.03, 0x9a4b31); slab(MALL_COURT, MALL_COURT.L, 2.5, 0.05, MALL_COURT.L / 2, 4.6, 0.03, 0xb9b8b0); door(MALL_COURT, 11, 0.1, 1.1, 2.3, 0x24272a);
-  const Q = MALL_POST; slab(Q, 6.4, 5.6, 0.07, Q.L - 3.2, 2.9, 0.03, 0xc79a58); slab(Q, Q.L, 0.25, 0.2, Q.L / 2, 5.85, 0.08, 0x3a3630);
-  text(Q, 'ПОЧТА РОССИИ', 4.8, 0.6, '#cfd2d2', '#1b4fa0', 3.4, 4.5, 0.1); text(Q, 'САЛОН КРАСОТЫ', 4.8, 0.55, '#c79a58', '#b0203a', Q.L - 3.2, 4.6, 0.12);
-  window(Q, 2.4, 2.1, 2.2, 1.5); window(Q, Q.L - 5.3, 2, 1.2, 1.7, 0.1); window(Q, Q.L - 1.1, 2, 1.2, 1.7, 0.1); door(Q, Q.L - 3.2, 0.15, 1.2, 2.4, 0x24272a, 0.1); door(Q, 5, 0.15, 1.1, 2.2, 0x4e565c, 0.08);
-  // roof extras seen from the upper floors
-  for (const [x, z, w, d, h] of [[-188, 73, 8.5, 7.5, 1.5], [-205, 68, 3, 1.6, 1.2], [-196, 86, 4, 1.4, 1], [-214, 76, 2.4, 1.2, 0.9]]) solid.push(box(w, h, d, 0, 0, 0, 0xb5b7b6).rotateY(0.865).translate(x, 6 + h / 2, z));
-
   // ------------------------------------------------ 2А: bakery, grocery and the green pavilion
   const K = BAKERY, BROWN = 0x46322b;
   const outline = (b: Building, h: number, y: number, c: number, o = 0.1) => b.outer.forEach((p, i) => { const q = b.outer[(i + 1) % b.outer.length]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.3) return; const f = new Face(p, q); slab(f, f.L + o * 2, h, 0.24, f.L / 2, y, o, c); });
   const find = (num: string) => town.buildings.find((b) => b.num === num && b.addr.startsWith('Псковская'))!;
   outline(find('2А'), 0.95, 3.5, BROWN);
-  slab(K, 11, 2.9, 0.1, 5.5, 1.45, 0.05, 0x1f6b48); slab(K, 11.1, 0.98, 0.3, 5.5, 3.5, 0.16, 0x3d5a50);
-  for (const s of [2, 5, 8]) { window(K, s, 1.75, 1.9, 1.5, 0.12, 0x6e4229); }
-  door(K, 10.1, 0.1, 1, 2.2, 0x174f36, 0.12);
+  // the bar at the western end: teal boards under a row of dark windows, on three walls
+  const TEAL = 0x157a72, POSTS = 0x1d3a38, bar = find('2А').outer;
+  for (const [i, n] of [[0, 3], [1, 1], [2, 3]]) {
+    const f = new Face(bar[i], bar[i + 1]), w = f.L / n;
+    slab(f, f.L, 2.95, 0.08, f.L / 2, 1.47, 0.04, TEAL); slab(f, f.L + 0.2, 1, 0.34, f.L / 2, 3.52, 0.17, 0x2f4644);
+    for (let k = 0; k <= n; k++) slab(f, 0.16, 2.95, 0.14, w * k, 1.47, 0.08, POSTS);
+    for (let k = 0; k < n; k++) window(f, w * (k + 0.5), 1.85, w - 0.3, 1.6, 0.1, POSTS);
+  }
+  slab(K, 11, 2.9, 0.1, 5.5, 1.45, 0.05, TEAL); slab(K, 11.1, 0.98, 0.3, 5.5, 3.5, 0.16, 0x2f4644);
+  for (const s of [2, 5, 8]) { window(K, s, 1.75, 1.9, 1.5, 0.12, POSTS); }
+  door(K, 10.1, 0.1, 1, 2.2, 0x0f5f59, 0.12);
   slab(K, K.L - 11, 2.9, 0.08, (K.L + 11) / 2, 1.45, 0.04, 0xded6b6); for (const s of [11.2, 17.2, 23.4, K.L - 0.2]) slab(K, 0.45, 2.95, 0.16, s, 1.47, 0.08, BROWN);
   slab(K, K.L - 10.9, 1, 0.55, (K.L + 11) / 2, 3.5, 0.28, BROWN);
   text(K, 'РЕМОНТ ОБУВИ', 3.6, 0.62, '#46322b', '#e8e2d2', 13.3, 3.5, 0.57); text(K, 'Мини-пекарня · Выпечка', 6, 0.75, '#46322b', '#f2dfb8', 19.3, 3.5, 0.57); text(K, 'Гастроном', 4.6, 0.8, '#46322b', '#f2dfb8', 26.8, 3.5, 0.57);
