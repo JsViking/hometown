@@ -75,7 +75,7 @@ export function tiled(hex: number, size: number, joint: number, e0: number, e1: 
   m.colorNode = mix(paintOf(hex, joint), paintOf(hex), smoothstep(uniform(e0), uniform(e1), e));
   return m;
 }
-interface Board { text: string; w: number; h: number; bg: string; fg: string; twoSided: boolean; matt?: boolean }
+interface Board { text: string; w: number; h: number; bg: string; fg: string; twoSided: boolean; matt?: boolean; /** Style and family for letters other than plain ones. */ font?: string }
 const HIGH = 128, EDGE = 8; // pixels of a board's height in the shared picture, and of spare background around it
 const blank = new THREE.MeshBasicNodeMaterial();
 /** Text on a flat board. Only a placeholder: `mergeSigns` draws all of them as one object. */
@@ -90,7 +90,7 @@ export function mergeSigns(scene: THREE.Scene) {
   scene.updateMatrixWorld();
   scene.traverse((o) => { if (o.userData.board) boards.push(o as THREE.Mesh); });
   if (!boards.length) return;
-  const key = (b: Board) => [b.text, b.w / b.h, b.bg, b.fg].join('|'), W = 4096;
+  const key = (b: Board) => [b.text, b.w / b.h, b.bg, b.fg, b.font].join('|'), W = 4096;
   let x = 0, y = 0;
   for (const { userData: { board: b } } of boards as unknown as { userData: { board: Board } }[]) {
     if (cells.has(key(b))) continue;
@@ -106,8 +106,8 @@ export function mergeSigns(scene: THREE.Scene) {
   for (const { b, x, y, w } of cells.values()) {
     g.fillStyle = b.bg; g.fillRect(x - EDGE, y - EDGE, w + 2 * EDGE, HIGH + 2 * EDGE);
     g.fillStyle = b.fg;
-    let size = 88;
-    if (b.text) do g.font = `700 ${size}px Arial, sans-serif`; while (g.measureText(b.text).width > w * 0.9 && --size > 12);
+    let size = b.font ? 112 : 88;
+    if (b.text) do g.font = b.font ? b.font.replace('700', `700 ${size}px`) : `700 ${size}px Arial, sans-serif`; while (g.measureText(b.text).width > w * 0.9 && --size > 12);
     g.fillText(b.text, x + w / 2, y + 68);
   }
   const parts: THREE.BufferGeometry[][] = [[], []]; // glossy, matt

@@ -22,8 +22,8 @@ export class Face {
 const TOWER_NE = new Face([-214.89, 19.37], [-186.94, 43.2]), TOWER_SW = new Face([-197.3, 55.3], [-223.76, 32.72]);
 /** Depth of the open recess over the entrance of house 6. */
 export const RECESS = 1.3;
-const BAKERY = new Face([-144.31, 142.72], [-167.75, 122.39]);
-const LODGE = new Face([-125.48, 163.56], [-137.37, 153.02]), LODGE_END = new Face([-117.5, 154.57], [-125.48, 163.56]), LODGE_WEST = new Face([-137.37, 153.02], [-129.38, 144.03]);
+export const BAKERY = new Face([-144.31, 142.72], [-167.75, 122.39]);
+export const LODGE = new Face([-125.48, 163.56], [-137.37, 153.02]), LODGE_END = new Face([-117.5, 154.57], [-125.48, 163.56]), LODGE_WEST = new Face([-137.37, 153.02], [-129.38, 144.03]);
 const FOUR_YARD = new Face([-173.23, 60.76], [-124.18, 6.47]), FOUR_STREET = new Face([-114.72, 15.01], [-163.78, 69.31]);
 const EIGHT_YARD = new Face([-179.51, -40.85], [-228.11, 14]), EIGHT_BACK = new Face([-237.49, 5.7], [-188.89, -49.16]);
 
@@ -36,9 +36,15 @@ town.barriers.push(
   { style: 'bars', pts: [TWELVE.at(GATE_12.right + 0.2, GATE_12.o), TWELVE.at(TWELVE.L, GATE_12.o), TWELVE.at(TWELVE.L, 0.1)] },
 );
 
+/** Asphalt at the drive end of 2А and along the front of 2Б. */
+export const CORNER_WALKS = [BAKERY.quad(31, 35.3, -6, 11.4), LODGE.quad(-1, 18.5, 0.3, 3.4)] as P2[][];
 /** Ground around the shops, added to the hand-made yards. */
 export const FORECOURTS = {
   asphalt: [FOUR_YARD.quad(-15, 62, 5.2, 8.8), TWELVE.quad(17, 26.2, 5.5, 24.5)] as P2[][],
+  /** Maples on the lawn before 2Б: [x, z, species, size]. */
+  trees: [[1.4, 5.6, 2, 0.95], [5.9, 6.2, 3, 0.9], [13.4, 6, 2, 0.85]].map(([s, o, kind, k]) => [...LODGE.at(s, o), kind, k]) as [number, number, number, number][],
+  /** Cleared after the trees are scattered, so that the ones elsewhere stay where they are. */
+  clear: [LODGE.quad(-2, 18, 0, 8), LODGE.quad(3, 10, 8, 16), ...CORNER_WALKS] as P2[][],
   noTrees: [TWELVE.quad(15, 28, 0, 24), [[-152, -482], [-140, -496], [-118, -488], [-128, -474]]] as P2[][],
   walks: [BAKERY.quad(-1, 31.5, 0.4, 11.4), LODGE.quad(4.5, 11.5, 0.4, 5), TOWER_NE.quad(14.7, 22, 0.4, 7.4),
     ...[FOUR_YARD, EIGHT_YARD].flatMap((f) => [0, 1, 2, 3].map((i) => f.quad((f.L * (i + 0.5)) / 4 - 1.1, (f.L * (i + 0.5)) / 4 + 1.1, 0.4, 5.3)))] as P2[][],
@@ -83,18 +89,18 @@ export function buildPlaces(scene: THREE.Scene, col: Collision) {
     solid.push(paint(g, c));
   };
   /** Outside stair to the first floor along a blank end wall. */
-  const fireStair = (f: Face, c: number, doorColor: number) => {
-    const s1 = f.L - 2.4, s0 = Math.max(0.4, s1 - 4.6), y = 3.5, l = Math.hypot(s1 - s0, y), a = Math.atan2(y, s1 - s0);
-    door(f, f.L - 1.5, 0.15, 1, 2.1, doorColor); door(f, f.L - 1.5, y + 0.05, 1, 2.1, doorColor);
-    slab(f, 2.2, 0.08, 1.15, f.L - 1.4, y, 0.65, c);
+  const fireStair = (f: Face, c: number, doorColor: number, end = f.L) => {
+    const s1 = end - 2.4, s0 = Math.max(0.4, s1 - 4.6), y = 3.5, l = Math.hypot(s1 - s0, y), a = Math.atan2(y, s1 - s0);
+    door(f, end - 1.5, 0.15, 1, 2.1, doorColor); door(f, end - 1.5, y + 0.05, 1, 2.1, doorColor);
+    slab(f, 2.2, 0.08, 1.15, end - 1.4, y, 0.65, c);
     for (const o of [0.2, 1.1]) {
       put(f, box(l, 0.16, 0.05, 0, 0, 0, c).rotateZ(a).translate(0, y / 2, 0), (s0 + s1) / 2, o);
-      if (o > 1) { put(f, box(l, 0.05, 0.05, 0, 0, 0, c).rotateZ(a).translate(0, y / 2 + 1, 0), (s0 + s1) / 2, o); slab(f, 2.2, 0.05, 0.05, f.L - 1.4, y + 1, o, c); }
+      if (o > 1) { put(f, box(l, 0.05, 0.05, 0, 0, 0, c).rotateZ(a).translate(0, y / 2 + 1, 0), (s0 + s1) / 2, o); slab(f, 2.2, 0.05, 0.05, end - 1.4, y + 1, o, c); }
     }
     for (let i = 1; i < 14; i++) slab(f, 0.28, 0.04, 0.85, s0 + ((s1 - s0) * i) / 14, (y * i) / 14, 0.65, c);
-    for (const s of [f.L - 0.4, s1]) slab(f, 0.08, y, 0.08, s, y / 2, 1.1, c);
-    for (const s of [f.L - 0.4, f.L - 1.4, s1, (s0 + s1) / 2]) slab(f, 0.04, 1, 0.04, s, (s < s1 ? y / 2 : y) + 0.5, 1.1, c);
-    wall(f, f.L / 2 + 1, 0.65, 6.4, 1, 3);
+    for (const s of [end - 0.4, s1]) slab(f, 0.08, y, 0.08, s, y / 2, 1.1, c);
+    for (const s of [end - 0.4, end - 1.4, s1, (s0 + s1) / 2]) slab(f, 0.04, 1, 0.04, s, (s < s1 ? y / 2 : y) + 0.5, 1.1, c);
+    wall(f, end / 2 + 1, 0.65, 6.4, 1, 3);
   };
 
   // ------------------------------------------------ house 6: the tower
@@ -155,72 +161,13 @@ export function buildPlaces(scene: THREE.Scene, col: Collision) {
     for (const o of [-w / 2 + 0.2, w / 2 - 0.2]) { slab(f, 0.4, 3.15, 2.4, s + o, 1.57, 1.75, white); wall(f, s + o, 1.75, 0.4, 2.4, 3); }
   }
 
-  // ------------------------------------------------ 2А: bakery, grocery and the green pavilion
-  const K = BAKERY, BROWN = 0x46322b;
+  // ------------------------------------------------ 2А: the ledge around the back
+  const BROWN = 0x43302c;
   const outline = (b: Building, h: number, y: number, c: number, o = 0.1) => b.outer.forEach((p, i) => { const q = b.outer[(i + 1) % b.outer.length]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.3) return; const f = new Face(p, q); slab(f, f.L + o * 2, h, 0.24, f.L / 2, y, o, c); });
   const find = (num: string) => town.buildings.find((b) => b.num === num && b.addr.startsWith('Псковская'))!;
-  outline(find('2А'), 0.95, 3.5, BROWN);
-  // the bar at the western end: teal boards under a row of dark windows, on three walls
-  const TEAL = 0x157a72, POSTS = 0x1d3a38, bar = find('2А').outer;
-  for (const [i, n] of [[0, 3], [1, 1], [2, 3]]) {
-    const f = new Face(bar[i], bar[i + 1]), w = f.L / n;
-    slab(f, f.L, 2.95, 0.08, f.L / 2, 1.47, 0.04, TEAL); slab(f, f.L + 0.2, 1, 0.34, f.L / 2, 3.52, 0.17, 0x2f4644);
-    for (let k = 0; k <= n; k++) slab(f, 0.16, 2.95, 0.14, w * k, 1.47, 0.08, POSTS);
-    for (let k = 0; k < n; k++) window(f, w * (k + 0.5), 1.85, w - 0.3, 1.6, 0.1, POSTS);
-  }
-  slab(K, 11, 2.9, 0.1, 5.5, 1.45, 0.05, TEAL); slab(K, 11.1, 0.98, 0.3, 5.5, 3.5, 0.16, 0x2f4644);
-  for (const s of [2, 5, 8]) { window(K, s, 1.75, 1.9, 1.5, 0.12, POSTS); }
-  door(K, 10.1, 0.1, 1, 2.2, 0x0f5f59, 0.12);
-  slab(K, K.L - 11, 2.9, 0.08, (K.L + 11) / 2, 1.45, 0.04, 0xded6b6); for (const s of [11.2, 17.2, 23.4, K.L - 0.2]) slab(K, 0.45, 2.95, 0.16, s, 1.47, 0.08, BROWN);
-  slab(K, K.L - 10.9, 1, 0.55, (K.L + 11) / 2, 3.5, 0.28, BROWN);
-  text(K, 'РЕМОНТ ОБУВИ', 3.6, 0.62, '#46322b', '#e8e2d2', 13.3, 3.5, 0.57); text(K, 'Мини-пекарня · Выпечка', 6, 0.75, '#46322b', '#f2dfb8', 19.3, 3.5, 0.57); text(K, 'Гастроном', 4.6, 0.8, '#46322b', '#f2dfb8', 26.8, 3.5, 0.57);
-  for (const s of [16, 22.8, 29.8]) put(K, cyl(0.3, 0.3, 0.05, 0, 0, 0, 0xd9a545, 18).rotateX(Math.PI / 2).translate(0, 3.5, 0), s, 0.58);
-  window(K, 14.6, 1.6, 3.4, 2.1, 0.1, 0x5a4538); window(K, 21.4, 1.6, 2.8, 2.1, 0.1, 0x5a4538); door(K, 18.9, 0.1, 1.2, 2.4, 0x2b2522, 0.1); door(K, 26.6, 0.1, 1.3, 2.4, 0x2b2522, 0.1); text(K, 'ВЫПЕЧКА', 1.6, 0.4, '#b3231d', '#ffe9b0', 21.4, 2.4, 0.18);
-  // marigold beds in low painted walls
-  const flowers: THREE.BufferGeometry[] = [];
-  for (const [s0, s1] of [[0.5, 14.5], [16.8, 28]]) {
-    const w = s1 - s0, m = (s0 + s1) / 2, o = 7.7, c = 0x93a2ab;
-    for (const k of [-1.1, 1.1]) slab(K, w, 0.46, 0.18, m, 0.23, o + k, c);
-    for (const s of [s0, s1]) slab(K, 0.18, 0.46, 2.38, s, 0.23, o, c);
-    slab(K, w - 0.2, 0.36, 2.1, m, 0.18, o, 0x33411d);
-    for (let s = s0 + 0.25; s < s1 - 0.15; s += 0.27) for (let k = -0.9; k <= 0.95; k += 0.26) {
-      const j = Math.sin(s * 91.7 + k * 47.3) * 43758.5, t = j - Math.floor(j), g = new THREE.OctahedronGeometry(0.1 + t * 0.05).scale(1, 0.6, 1).translate((t - 0.5) * 0.16, 0.43 + t * 0.09, 0);
-      put(K, paint(g, t < 0.28 ? 0xe9b01c : t < 0.8 ? 0xe2650f : 0xb83a0c), s, o + k, flowers);
-    }
-    wall(K, m, o, w, 2.4, 0.46);
-  }
-  // the ice cream kiosk
-  const kiosk = town.buildings.find((b) => b.style === 'kiosk');
-  if (kiosk) {
-    outline(kiosk, 0.6, 2.75, 0x26282a);
-    kiosk.outer.forEach((p, i) => {
-      const f = new Face(p, kiosk.outer[(i + 1) % kiosk.outer.length]);
-      if (f.L < 2) return;
-      for (const s of [0.3, f.L - 0.3]) slab(f, 0.7, 2.5, 0.1, s, 1.25, 0.05, 0xb07a3e);
-      window(f, f.L / 2, 1.5, Math.min(2.6, f.L - 1.8), 1.3, 0.07, 0x26282a);
-      if (f.n[1] > 0.4 && f.n[0] < 0) text(f, 'МОРОЖЕНОЕ', Math.min(3.4, f.L - 0.4), 0.42, '#26282a', '#ffffff', f.L / 2, 2.75, 0.24);
-    });
-  }
-
-  // ------------------------------------------------ 2Б: yellow house under a steep brown roof
-  const H = LODGE, ROOF = 0x4b302a, YELLOW = 0xdcc23c, D = 12, eave = 3.1, ridge = 9.6, k = (ridge - eave) / (D / 2 + 0.7);
-  sheet(H, [[-0.6, eave, 0.7], [H.L + 0.6, eave, 0.7], [H.L + 0.6, ridge, -D / 2], [-0.6, ridge, -D / 2]], ROOF);
-  sheet(H, [[-0.6, eave, -D - 0.7], [H.L + 0.6, eave, -D - 0.7], [H.L + 0.6, ridge, -D / 2], [-0.6, ridge, -D / 2]], ROOF);
-  const top = ridge - 0.12, low = eave + k * 0.7 - 0.12;
-  for (const s of [0.02, H.L - 0.02]) sheet(H, [[s, low, 0], [s, top, -D / 2], [s, low, -D]], YELLOW);
-  for (const s of [-0.6, H.L + 0.6]) for (const o of [0.7, -D - 0.7]) { const l = Math.hypot(D / 2 + 0.7, ridge - eave), a = Math.atan2(ridge - eave, D / 2 + 0.7) * (o > 0 ? 1 : -1); put(H, box(0.1, 0.24, l, 0, 0, 0, 0x3a2521).rotateX(a).translate(0, (eave + ridge) / 2, 0), s, (o - D / 2) / 2); }
-  // porch gable over the arched door
-  const e = H.L / 2, g0 = 2.5, gy = 6.6;
-  slab(H, 4.2, 3.4, 1.2, e, 1.7, 0.6, YELLOW); sheet(H, [[e - 2.1, 3.4, 1.21], [e + 2.1, 3.4, 1.21], [e, gy - 0.35, 1.21]], YELLOW);
-  for (const q of [-1, 1]) sheet(H, [[e + q * g0, 3, 1.6], [e, gy, 1.6], [e, gy, -(gy - eave) / k + 0.7], [e + q * g0, 3, 0.7]], ROOF);
-  slab(H, 1.8, 1.7, 0.06, e, 1.25, 1.22, 0x2a2320); put(H, paint(new THREE.CylinderGeometry(0.9, 0.9, 0.06, 20).rotateX(Math.PI / 2).translate(0, 2.1, 0), 0x2a2320), e, 1.22);
-  const down = 1.2 + 0.9 + steps(H, e, 3, 0.4, 2.1, 0xa58f7c); slab(H, 3, 0.4, 0.9, e, 0.2, 1.65, 0xa58f7c);
-  for (const q of [-1.6, 1.6]) { rail(H, e + q, 1.3, down + 0.1, 0.4, 0, 0xc4242a); rail(H, e + q, 1.3, down + 0.1, 0, -0.4, 0xc4242a); }
-  wall(H, e, down / 2, 4.2, down, 0.8);
-  text(H, 'ПРОДУКТЫ', 2.8, 0.42, '#dcc23c', '#c4242a', e, 3.45, 1.24);
-  window(H, 3, 1.8, 2.2, 1.4); window(H, H.L - 3, 1.8, 2.2, 1.4); window(LODGE_WEST, 6, 5.4, 1.3, 1.2); window(LODGE_WEST, 3.4, 1.8, 1.8, 1.4); window(LODGE_WEST, 8.6, 1.8, 1.8, 1.4);
-  slab(H, H.L + 0.1, 0.5, 0.12, e, 0.25, 0.04, 0x59514b); door(LODGE_END, LODGE_END.L - 1.5, 3.55, 1, 2, 0x5a3b28);
-  fireStair(LODGE_END, 0xb98a32, 0x5a3b28);
+  // 2А itself, the kiosk and 2Б are built in corner.ts
+  outline(find('2А'), 0.9, 3.55, BROWN);
+  fireStair(LODGE_END, 0xc79a34, 0x5a3b28, 9.4);
 
   // ------------------------------------------------ houses 4 and 8: entrances and balconies
   const porch = (f: Face, s: number, no: string) => {
@@ -445,6 +392,6 @@ export function buildPlaces(scene: THREE.Scene, col: Collision) {
 
   const mat = masonry(2, THREE.DoubleSide);
   const add = (g: THREE.BufferGeometry[], m: THREE.Material, cast: boolean) => { const mesh = new THREE.Mesh(merge(g), m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
-  add(solid, mat, true); add(flowers.map((g) => { g.deleteAttribute('uv'); return g; }), mat, false);
+  add(solid, mat, true);
   add(glass, painted(0.06, 0.55), false);
 }

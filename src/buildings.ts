@@ -58,7 +58,7 @@ const STYLES: Record<string, Style> = {
   nursery: S({ base: 0xe6e8e7, accent: 0xa6cbd6, fh: 3.2, bay: 3.4, win: [2.2, 1.7], street: 'WAW', yard: 'WAW', end: '_', endMax: 9, plinth: 0.5 }),
   kinder: S({ endMax: 10, base: 0xd8caa6, accent: 0xc3b48c, fh: 3.2, bay: 3.4, win: [2.2, 1.7], street: 'WWAW', yard: 'WWAW', end: '_', plinth: 0.5 }),
   market: S({ base: 0xe7e7e4, fh: 3.9, bay: 5, win: [3.6, 2.2], seams: 0, plinth: 0.4, top: 1, street: '_', yard: '_', end: '_' }),
-  pavilion: S({ base: 0xd9d0b0, fh: 3.2, bay: 3.4, win: [1.8, 1.4], seams: 0, plinth: 0.3, top: 0.4, street: '_', yard: 'W_', end: '_' }),
+  pavilion: S({ base: 0xd9d0b0, fh: 3.2, bay: 3.4, win: [1.8, 1.4], seams: 0, plinth: 0.3, top: 0.4, street: '_', yard: '_', end: '_' }),
   lodge: S({ base: 0xdcc23c, plinthColor: 0x59514b, fh: 2.9, bay: 3.4, seams: 0, plinth: 0.5, top: 0, street: '_', yard: '_', end: '_' }),
   kiosk: S({ base: 0x3a3c3e, fh: 2.6, bay: 3, seams: 0, plinth: 0.2, top: 0.2, street: '_', yard: '_', end: '_' }),
   retail: S({ base: 0x5c4438, fh: 3.2, bay: 3.4, win: [2.7, 1.9], seams: 0, plinth: 0.3, top: 0.4, street: 'W', yard: 'W_', end: 'W' }),
@@ -539,7 +539,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
       // a white pier where two sections meet between the recesses
       if (ten && pat === 'AAAA') ribs.push(box(0.3, H - 0.9, 0.2, 0, (H + 0.9) / 2 + 0.1, 0.06, 0xc9c9c4).applyMatrix4(place((p[0] + q[0]) / 2, 0, (p[1] + q[1]) / 2, yaw)));
       // house number plates near the corners
-      if (near && ri === 0 && b.num && L > 12 && labelled < 4) {
+      if (near && ri === 0 && b.num && b.style !== 'lodge' && b.style !== 'pavilion' && L > 12 && labelled < 4) {
         labelled++;
         const plate = sign(`Псковская ул., ${b.num}`, 2.6, 0.5, '#14408c', '#ffffff');
         plate.position.set(p[0] + dx * 1.7 + nx * 0.06, Math.min(3.6, H - 0.7), p[1] + dz * 1.7 + nz * 0.06);

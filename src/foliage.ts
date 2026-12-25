@@ -6,6 +6,7 @@ import { T, noiseTexture, place } from './util';
 import { bush, leafTexture, leafy, pine, spruce, type Tree } from './trees';
 import { OVERCAST } from './weather';
 import { YARD, yardTrees } from './yard';
+import { FORECOURTS } from './places';
 import type { Ground } from './ground';
 import type { Collision } from './collision';
 import { LAYER, type View } from './view';
@@ -130,7 +131,8 @@ export class Foliage {
     const busy = (d: Uint8ClampedArray, x: number, z: number) => { const i = Math.round(x - REGION.x), j = Math.round(z - REGION.z); return i < 1 || j < 1 || i >= N - 1 || j >= N - 1 || d[(j * N + i) * 4] > 60; };
     let r = rng(99);
     const woods = town.areas.filter((a) => a.kind === 'wood' && !a.north);
-    const add = (s: number, x: number, z: number, k: number) => {
+    const add = (s: number, x: number, z: number, k: number, own = false) => {
+      if (!own && FORECOURTS.clear.some((p) => inside(x, z, p))) { r(); r(); r(); return; }
       this.lists[s].push({ s, x, z, h: HEIGHT[s] * k, d: 0, m: place(x, 0, z, r() * 6.3, k * (0.9 + r() * 0.2), k, k * (0.9 + r() * 0.2)) });
       if (s !== 5 && inPlay(x, z, 60)) col.disc(x, z, 0.24 * k);
     };
@@ -175,6 +177,7 @@ export class Foliage {
       add(pick(), X, Z, 0.75 + r() * 0.5);
     }
     bushes(now.ways, (x, z) => inPlay(x, z, 20) && !inCore(x, z, 20));
+    for (const [x, z, s, k] of FORECOURTS.trees) add(s, x, z, k, true);
   }
 
   /** Sorts the plants in the picture into detailed and simple versions, nearest first so hidden leaves are skipped cheaply. */

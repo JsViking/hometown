@@ -7,6 +7,7 @@ import { moving } from './life';
 import { CAR, HORSE, equipment, goal, hoop, sandbox, seesaw, slideTower, springer, swings, workout, yardBench } from './play';
 import { buildPlaces } from './places';
 import { buildMagnit } from './magnit';
+import { buildCorner } from './corner';
 import { buildSchool } from './school';
 import { buildGarden } from './garden';
 
@@ -155,5 +156,5 @@ function stops(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
 
 export function buildProps(scene: THREE.Scene, col: Collision) {
   const mat = painted();
-  fences(scene, col, mat); lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col); stops(scene, col, mat); buildYard(scene, col); buildPlaces(scene, col); buildMagnit(scene, col); buildSchool(scene, col); buildGarden(scene, col);
+  fences(scene, col, mat); lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col); stops(scene, col, mat); buildYard(scene, col); buildPlaces(scene, col); buildCorner(scene, col); buildMagnit(scene, col); buildSchool(scene, col); buildGarden(scene, col);
 }
