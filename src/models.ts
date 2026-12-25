@@ -5,12 +5,12 @@ import type { Shape } from './carbody';
 import { BLACK, CHROME, COVER, GAP, RED, carKit, disc, lettering, mirror, numberPlate, rect, round, type Face, type P2 } from './carkit';
 import { box, cyl, paint } from './util';
 
-const AMBER = 0xd98420;
+export const AMBER = 0xd98420;
 type Kit = ReturnType<typeof carKit>;
-const bar = (x0: number, x1: number, y0: number, y1: number): P2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+export const bar = (x0: number, x1: number, y0: number, y1: number): P2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
 /** Mirrors and handles, alike on all of them. */
-function fittings(k: Kit, s: number, side: Face, mirrorAt: P2, handles: P2[], painted: boolean) {
+export function fittings(k: Kit, s: number, side: Face, mirrorAt: P2, handles: P2[], painted: boolean) {
   const [mz, my] = mirrorAt, w = k.widthAt(mz, my - 0.06), x = s * (w + 0.12);
   const cap = new RoundedBoxGeometry(0.2, 0.13, 0.1, 2, 0.035).translate(x, my, mz);
   if (painted) k.body.push(k.plain(cap)); else k.trim.push(paint(cap, BLACK));
@@ -21,7 +21,7 @@ function fittings(k: Kit, s: number, side: Face, mirrorAt: P2, handles: P2[], pa
     if (painted) k.body.push(k.plain(bar)); else k.trim.push(paint(bar, BLACK));
   }
 }
-const filler = (k: Kit, w: number, y: number) => k.trim.push(box(w, 0.44, k.H * 2 - 0.5, 0, y, 0, GAP));
+export const filler = (k: Kit, w: number, y: number) => k.trim.push(box(w, 0.44, k.H * 2 - 0.5, 0, y, 0, GAP));
 
 // ---------------------------------------------------------------- Kia Sorento II: 4685 x 1885 x 1710 mm, wheelbase 2700
 export const SORENTO: Shape = {
@@ -190,7 +190,7 @@ export function jazzGeo() {
 }
 
 /** Tools for parts that go round the corners of a car. */
-function corners(k: Kit) {
+export function corners(k: Kit) {
   const on = (dir: number, p: P2[], c: number, lift: number) => k.trim.push(paint(k.wrap(dir, p, lift), c));
   return {
     on, cover: (dir: number, p: P2[], lift: number) => k.glass.push(paint(k.wrap(dir, p, lift), COVER)),

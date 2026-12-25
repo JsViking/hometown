@@ -36,7 +36,7 @@ export const disc = (x: number, y: number, r: number): P2[] => Array.from({ leng
 
 export const BLACK = 0x141517, GAP = 0x0b0b0c, CHROME = 0xc6cbcf, RED = 0xb00c12;
 /** Window glass and the clear covers of lamps; the glass material tells them apart by brightness. */
-export const PANE = 0x1c2528, COVER = 0xe8eef0;
+export const PANE = 0x1c2528, TINTED = 0x050607, COVER = 0xe8eef0;
 
 /** Convex hull, counter-clockwise. */
 function hull(p: P2[]) {
@@ -68,8 +68,8 @@ function cut(pos: number[], face: Face, hole: P2[]) {
 
 /** Glyphs five wide and seven high, a base-32 digit for every row from the top. */
 const GLYPHS: Record<string, string> = {
-  '0': 'ehhhhhe', '2': 'eh1248v', '5': 'vgu11he', '7': 'v124444', A: 'ehhvhhh', B: 'uhhuhhu', C: 'ehggghe', D: 'uhhhhhu', H: 'hhhvhhh', J: '1111hhe', Z: 'v1248gv', E: 'vgguggv', I: 'e44444e', K: 'hikokih', L: 'ggggggv', M: 'hrllhhh', N: 'hhpljhh', O: 'ehhhhhe',
-  P: 'uhhuggg', R: 'uhhukih', S: 'fgge11u', T: 'v444444', X: 'hha4ahh', i: '40c444e', '-': '000v000',
+  '0': 'ehhhhhe', '2': 'eh1248v', '5': 'vgu11he', '7': 'v124444', A: 'ehhvhhh', B: 'uhhuhhu', C: 'ehggghe', D: 'uhhhhhu', G: 'ehgnhhe', H: 'hhhvhhh', J: '1111hhe', Z: 'v1248gv', E: 'vgguggv', I: 'e44444e', K: 'hikokih', L: 'ggggggv', M: 'hrllhhh', N: 'hhpljhh', O: 'ehhhhhe',
+  P: 'uhhuggg', R: 'uhhukih', S: 'fgge11u', T: 'v444444', V: 'hhhhha4', X: 'hha4ahh', i: '40c444e', '-': '000v000',
 };
 /** Raised characters facing +z, centred on the origin. */
 export function lettering(text: string, h: number, color: number) {
@@ -232,7 +232,7 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
   }
   const holes: [Face, P2[]][] = [];
   /** A window: glass on the body and a hole in the metal behind it. */
-  const decal = (face: Face, outline: P2[], lift = 0.005, cell = 0.05 * coarse) => { holes.push([face, hull(outline)]); return paint(solid(laid(face, outline, lift, cell), 0.6), PANE); };
+  const decal = (face: Face, outline: P2[], lift = 0.005, cell = 0.05 * coarse, color = PANE) => { holes.push([face, hull(outline)]); return paint(solid(laid(face, outline, lift, cell), 0.6), color); };
   // ---- painted shell
   const zs = [-H, H];
   for (let z = -H; z < H; z += Math.abs(z) > H - 0.515 ? 0.02 * coarse : 0.07 * coarse) zs.push(z);
@@ -308,7 +308,7 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
     for (const x of [0.36, -0.36]) { block(0.5, 0.64, 0.14, x, top(o.front) - 0.42, o.front + 0.05, o.cloth, -0.2); block(0.26, 0.17, 0.09, x, top(o.front), o.front - 0.04, o.cloth, -0.12); }
     block(1.22, 0.6, 0.14, 0, top(o.rear) - 0.42, o.rear + 0.05, o.cloth, -0.22); for (const x of [0.38, -0.38]) block(0.26, 0.13, 0.08, x, top(o.rear) - 0.04, o.rear - 0.04, o.cloth, -0.12);
     if (o.rear - 0.12 > o.back) sheet([[-inner(o.rear), belt(o.rear) - 0.05, o.rear - 0.1], [inner(o.rear), belt(o.rear) - 0.05, o.rear - 0.1], [inner(o.back), belt(o.back) - 0.05, o.back], [-inner(o.back), belt(o.back) - 0.05, o.back]], [0, 1, 0], 0x1d1f21);
-    block(0.24, 0.065, 0.03, 0, roof - 0.12, o.foot - 0.66, BLACK, 0, 0.012);
+    block(0.24, 0.065, 0.03, 0, Math.min(roof - 0.12, at(o.foot - 0.66)[4] - 0.12), o.foot - 0.66, BLACK, 0, 0.012);
   }
   const roof = Math.max(...sh.stations.map((q) => q[4]));
   const done = () => {

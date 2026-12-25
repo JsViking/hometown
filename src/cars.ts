@@ -11,32 +11,19 @@ import { ARCH, roofOf, section, smooth, type Shape, type Station } from './carbo
 import type { View } from './view';
 import type { Surface } from './surface';
 import { XTRAIL, xtrailGeo } from './xtrail';
+import { CARAVAN, caravanGeo } from './caravan';
+import { HATCH, SEDAN, SUV, VAN, hatchGeo, sedanGeo, suvGeo, vanGeo } from './everyday';
 import { E34, JAZZ, PASSAT, SORENTO, e34Geo, jazzGeo, passatGeo, sorentoGeo } from './models';
 
-const SEDAN: Shape = {
-  name: 'седан', half: 2.25, hw: 0.88, wheel: 0.32, axles: [-1.32, 1.38], glassFrom: -0.95, glassTo: 0.42, pillars: [-0.25],
-  stations: [[-2.25, 0.42, 0.74, 0.84, 0.87, 0.66], [-2.12, 0.27, 0.84, 0.95, 0.98, 0.72], [-1.62, 0.22, 0.88, 0.98, 1.01, 0.76], [-0.95, 0.2, 0.88, 0.97, 1.4, 0.6], [-0.25, 0.2, 0.88, 0.95, 1.46, 0.62], [0.42, 0.2, 0.88, 0.94, 1.41, 0.6], [1.12, 0.22, 0.88, 0.92, 0.95, 0.76], [1.9, 0.24, 0.86, 0.82, 0.86, 0.72], [2.18, 0.3, 0.79, 0.68, 0.72, 0.62], [2.25, 0.42, 0.7, 0.6, 0.62, 0.56]],
-};
-const HATCH: Shape = {
-  name: 'хэтчбек', half: 2.02, hw: 0.87, wheel: 0.31, axles: [-1.2, 1.28], glassFrom: -1.45, glassTo: 0.4, pillars: [-0.92, -0.2],
-  stations: [[-2.02, 0.42, 0.74, 0.9, 0.93, 0.66], [-1.92, 0.27, 0.84, 0.98, 1.06, 0.7], [-1.45, 0.2, 0.87, 0.98, 1.44, 0.58], [-0.2, 0.2, 0.87, 0.95, 1.5, 0.62], [0.4, 0.2, 0.87, 0.94, 1.44, 0.6], [1.12, 0.22, 0.87, 0.93, 0.96, 0.75], [1.72, 0.24, 0.85, 0.84, 0.87, 0.7], [1.96, 0.3, 0.78, 0.7, 0.74, 0.62], [2.02, 0.42, 0.7, 0.62, 0.64, 0.56]],
-};
-const SUV: Shape = {
-  name: 'внедорожник', half: 2.3, hw: 0.94, wheel: 0.38, axles: [-1.38, 1.4], glassFrom: -1.95, glassTo: 0.4, pillars: [-1.05, -0.2],
-  stations: [[-2.3, 0.5, 0.82, 1.02, 1.08, 0.72], [-2.22, 0.36, 0.91, 1.1, 1.18, 0.74], [-1.95, 0.32, 0.94, 1.12, 1.7, 0.66], [-0.2, 0.3, 0.94, 1.09, 1.77, 0.68], [0.4, 0.3, 0.94, 1.08, 1.7, 0.66], [1.05, 0.32, 0.94, 1.07, 1.11, 0.82], [1.95, 0.34, 0.92, 0.98, 1.02, 0.78], [2.24, 0.42, 0.85, 0.84, 0.88, 0.7], [2.3, 0.52, 0.76, 0.74, 0.76, 0.64]],
-};
-const VAN: Shape = {
-  name: 'фургон', half: 2.75, hw: 1.0, wheel: 0.36, axles: [-1.75, 1.75], glassFrom: 0.75, glassTo: 1.55, pillars: [],
-  stations: [[-2.75, 0.45, 0.95, 1.2, 2.3, 0.84], [-2.7, 0.35, 1.0, 1.22, 2.42, 0.88], [0.75, 0.32, 1.0, 1.22, 2.42, 0.88], [1.55, 0.32, 1.0, 1.16, 2.2, 0.82], [2.15, 0.34, 0.99, 1.08, 1.14, 0.86], [2.62, 0.4, 0.94, 0.9, 0.95, 0.78], [2.75, 0.52, 0.84, 0.74, 0.76, 0.68]],
-};
 /** The last type is the player's own car and is never parked around the district. */
-const SHAPES = [SEDAN, HATCH, SUV, VAN, SORENTO, JAZZ, PASSAT, E34, XTRAIL];
+const SHAPES = [SEDAN, HATCH, SUV, VAN, SORENTO, JAZZ, PASSAT, E34, CARAVAN, XTRAIL];
 /** Painted so dark that they need a material of their own. */
 const DARK = new Set([XTRAIL, PASSAT, E34]);
-/** Detailed close-up models; the far version is swept from the same cross-sections. */
-const DETAILED = new Map([[SORENTO, sorentoGeo], [JAZZ, jazzGeo], [PASSAT, passatGeo], [E34, e34Geo]]);
+/** Close-up models; the far version is swept from the same cross-sections. */
+const DETAILED = new Map([[SORENTO, sorentoGeo], [JAZZ, jazzGeo], [PASSAT, passatGeo], [E34, e34Geo], [CARAVAN, caravanGeo], [SEDAN, sedanGeo], [HATCH, hatchGeo], [SUV, suvGeo], [VAN, vanGeo]]);
 
-function carGeo(sh: Shape, fine: boolean) {
+/** Simple version for the distance. */
+function carGeo(sh: Shape) {
   const src = [...sh.stations].sort((a, b) => a[0] - b[0]).map((q) => [...q] as Station);
   // full-width bumpers with rounded corners
   for (const [i, w, lift] of [[0, 0.91, 0.03], [1, 0.975, 0], [src.length - 1, 0.89, 0.03], [src.length - 2, 0.965, 0]] as const) {
@@ -50,11 +37,10 @@ function carGeo(sh: Shape, fine: boolean) {
   const zs = [...src.map((s) => s[0]), ...screens.flat(), ...cuts, sh.glassFrom + 0.06, sh.glassTo - 0.02, lampF, lampR, H - 0.05];
   for (const a of sh.axles) {
     const R = sh.wheel + ARCH;
-    const n = fine ? 14 : 5;
-    for (let i = 0; i <= n; i++) zs.push(a - R * Math.cos((i / n) * Math.PI));
+    for (let i = 0; i <= 5; i++) zs.push(a - R * Math.cos((i / 5) * Math.PI));
     zs.push(a - R - 0.004, a + R + 0.004);
   }
-  for (let z = -H; z < H; z += fine ? 0.09 : 0.6) zs.push(z);
+  for (let z = -H; z < H; z += 0.6) zs.push(z);
   const list = zs.sort((a, b) => a - b).filter((z, i, all) => i === 0 || z - all[i - 1] > 0.0015);
   const rings = list.map((z) => section(sh, at(z))), M = rings[0].length;
   const body: number[] = [], glass: number[] = [], head: number[] = [], tail: number[] = [], under: number[] = [], lines: number[] = [];
@@ -106,9 +92,9 @@ function details(sh: Shape, at: (z: number) => Station) {
   return g;
 }
 
-type Rim = 'plain' | 'split' | 'turbine' | 'star' | 'steel';
+type Rim = 'plain' | 'split' | 'turbine' | 'star' | 'six' | 'steel';
 /** Rims of the real models. */
-const RIMS: Rim[] = ['plain', 'split', 'turbine', 'star', 'steel'], RIM_OF = new Map<Shape, Rim>([[XTRAIL, 'split'], [E34, 'turbine'], [PASSAT, 'star'], [SORENTO, 'split'], [JAZZ, 'steel']]);
+const RIMS: Rim[] = ['plain', 'split', 'turbine', 'star', 'six', 'steel'], RIM_OF = new Map<Shape, Rim>([[XTRAIL, 'split'], [E34, 'turbine'], [PASSAT, 'star'], [SORENTO, 'split'], [JAZZ, 'steel'], [CARAVAN, 'six'], [SUV, 'split'], [VAN, 'steel']]);
 /** Unit-radius wheel, axle along x: tyre with grooves, dished rim, brake disc and the spokes of the model. */
 function rimGeo(kind: Rim) {
   const lathe = (p: [number, number][], c: number, seg = 40) => paint(new THREE.LatheGeometry(p.map(([r, x]) => new THREE.Vector2(r, x)), seg).rotateZ(Math.PI / 2), c);
@@ -132,11 +118,12 @@ function rimGeo(kind: Rim) {
       continue;
     }
     g.push(lathe([[0, s * 0.05], [0.45, s * 0.05], [0.45, s * 0.02]], 0x7f8487), box(0.09, 0.2, 0.16, s * 0.06, 0.38, 0, 0x4a4e52).rotateX(1.9)); // disc and caliper
-    const n = kind === 'turbine' ? 20 : 5;
+    const n = kind === 'turbine' ? 20 : kind === 'six' ? 6 : 5;
     for (let i = 0; i < n; i++) {
       const a = (i * Math.PI * 2) / n;
       if (kind === 'turbine') bar(s, a, 0.028, 0.036, 0.09 * s, 0.17, 0.61, 0xa9aeb2);
       else if (kind === 'star') bar(s, a, 0.21, 0.13);
+      else if (kind === 'six') bar(s, a, 0.22, 0.09);
       else if (kind === 'split') for (const o of [-1, 1]) bar(s, a, 0.075, 0.055, o * 0.085, 0.12);
       else for (const o of [-0.13, 0.13]) bar(s, a + o, 0.085, 0.075);
     }
@@ -182,10 +169,11 @@ const PARKED = 0.55;
 const LIVERY: Record<number, number[]> = {
   4: [0xf0f0ee, 0xf0f0ee, 0xa9adb1, 0x15161a, 0x1c2c44, 0x8f8676], 5: [0xb3241c, 0xb3241c, 0xe9e8e2, 0x2f5f8f, 0xa9adb1], 6: [0x0b0c0e],
   7: [0x1b4327], // Oxford Green metallic
+  8: [0x7b939b],
 };
 const CIRCLES = [-0.68, 0, 0.68];
 /** Engine power over mass by car type, W/kg, and engine revs per m/s in each gear. */
-const POWER = [44, 42, 48, 30, 52, 46, 46, 60, 54], RPM = [540, 310, 205, 148, 112];
+const POWER = [44, 42, 48, 30, 52, 46, 46, 60, 55, 54], RPM = [540, 310, 205, 148, 112];
 
 export class Cars {
   list: Car[] = [];
@@ -214,9 +202,9 @@ export class Cars {
     // nor inside a fence
     this.list = this.list.filter((c, i) => !i || ![-1.6, 0, 1.6].some((k) => col.resolve(c.x + Math.sin(c.yaw) * k, c.z + Math.cos(c.yaw) * k, 0.8).hit));
     for (const p of STREET_CARS) this.add(p.x, p.z, p.yaw, p.van ? SHAPES.indexOf(VAN) : 1);
-    // the four real models from the yard always wait next to the start
+    // the five real models from the yard always wait next to the start
     const [own1, ...rest] = this.list, model = (sh: Shape, c?: Car) => { if (c) { c.shape = sh; c.type = SHAPES.indexOf(sh); } };
-    rest.filter((c) => c.shape !== VAN).sort((a, b) => Math.hypot(a.x - own1.x, a.z - own1.z) - Math.hypot(b.x - own1.x, b.z - own1.z)).slice(0, 4).forEach((c, i) => model([JAZZ, PASSAT, SORENTO, E34][i], c));
+    rest.filter((c) => c.shape !== VAN).sort((a, b) => Math.hypot(a.x - own1.x, a.z - own1.z) - Math.hypot(b.x - own1.x, b.z - own1.z)).slice(0, 5).forEach((c, i) => model([JAZZ, PASSAT, SORENTO, E34, CARAVAN][i], c));
     for (const c of this.list) this.rest(c, level);
     const paintMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.42, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide });
     // black paint: lacquer only, with weak reflections, because the sky map has no dark ground and would turn the sides grey
@@ -224,11 +212,11 @@ export class Cars {
     const glassMat = painted(0.03, 0.6, THREE.DoubleSide);
     const trimMat = painted(); trimMat.side = THREE.DoubleSide;
     trimMat.roughnessNode = T.attribute('finish', 'vec2').x; trimMat.metalnessNode = T.attribute('finish', 'vec2').y;
-    // see-through glass of the detailed models: nearly clear face on, a mirror at a flat angle; lamp covers are clearer still
+    // see-through glass of the detailed models: nearly clear face on, a mirror at a flat angle; lamp covers are clearer still, tinted panes much darker
     const clearMat = painted(0.03, 0, THREE.DoubleSide);
     clearMat.transparent = true; clearMat.depthWrite = false;
     const edge = T.normalView.dot(T.positionViewDirection).abs().oneMinus().pow(3);
-    clearMat.opacityNode = T.mix(0.42, 0.1, T.step(0.4, T.vertexColor().g)).add(edge.mul(0.5));
+    clearMat.opacityNode = T.mix(0.42, 0.1, T.step(0.4, T.vertexColor().g)).add(T.step(T.vertexColor().g, 0.006).mul(0.42)).add(edge.mul(0.5));
     for (const [m, k] of [[paintMat, 0.3], [blackMat, 0.13], [glassMat, 0.6], [clearMat, 0.7], [trimMat, 0.28]] as const) { m.envMap = scene.environment; m.envMapIntensity = k; }
     // the sky map has no ground, so surfaces that look down would glow: shade them by hand
     for (const m of [paintMat, blackMat, trimMat]) m.aoNode = T.smoothstep(-0.75, 0.1, T.normalWorld.y).mul(0.8).add(0.2);
@@ -243,7 +231,7 @@ export class Cars {
     let own: ReturnType<typeof xtrailGeo> | undefined;
     for (const lod of [0, 1]) {
       SHAPES.forEach((s, t) => {
-        const g = s === XTRAIL ? (own ??= xtrailGeo()) : lod === 0 && DETAILED.has(s) ? DETAILED.get(s)!() : carGeo(s, lod === 0), n = this.list.filter((c) => c.type === t).length, body = add(g.body, DARK.has(s) ? blackMat : paintMat, n, true);
+        const g = s === XTRAIL ? (own ??= xtrailGeo()) : lod === 0 ? DETAILED.get(s)!() : carGeo(s), n = this.list.filter((c) => c.type === t).length, body = add(g.body, DARK.has(s) ? blackMat : paintMat, n, true);
         body.setColorAt(0, new THREE.Color());
         this.parts[lod].push({ body, glass: g.glass.hasAttribute('color') ? add(g.glass, clearMat, n, true) : add(paint(g.glass, 0x39444c), glassMat, n, true), trim: add(finish(g.trim), trimMat, n, lod === 0) });
       });
