@@ -8,6 +8,7 @@ import { FORECOURTS } from './places';
 import { MAGNIT_GROUND } from './magnit';
 import { SCHOOL_GROUND } from './school';
 import { GROUND_10 } from './house10';
+import { equipment, monkeyBars, playTowers, springer, swings, yardBench } from './play';
 import { GARDEN_GATES, GARDEN_GROUND } from './garden';
 
 /** A strip along a line: `s` metres along it, `out` metres to one side. */
@@ -216,73 +217,6 @@ function binShelter(roof: number, L: number) {
   return merge(g);
 }
 
-/** Two roofed towers joined by a bridge, with two slides and climbing walls. */
-function playTowers() {
-  const wood = 0xc79a5a, yel = 0xe7b71c, green = 0x3f9a36, red = 0xcc3326, steel = 0xb9bfc4, g: THREE.BufferGeometry[] = [];
-  for (const x of [-2.6, 2.6]) {
-    for (const a of [-0.65, 0.65]) for (const b of [-0.65, 0.65]) g.push(box(0.11, 3.1, 0.11, x + a, 1.55, b, wood));
-    g.push(box(1.4, 0.09, 1.4, x, 1.3, 0, 0x8a5a34));
-    for (const s of [-1, 1]) g.push(box(1.15, 0.06, 1.7, 0, 0, 0, yel).rotateZ(-s * 0.72).translate(x + s * 0.4, 3.35, 0));
-    g.push(box(1.25, 0.65, 0.05, x, 1.7, -0.66, x < 0 ? red : yel));
-  }
-  for (let i = 0; i < 12; i++) { const t = (i + 0.5) / 12, x = -1.95 + 3.9 * t, y = 1.3 + Math.sin(t * Math.PI) * 0.3; g.push(box(0.29, 0.06, 0.95, x, y, 0, 0x8a5a34), box(0.05, 0.75, 0.05, x, y + 0.4, -0.5, green), box(0.05, 0.75, 0.05, x, y + 0.4, 0.5, green), box(0.35, 0.06, 0.06, x, y + 0.78, -0.5, green), box(0.35, 0.06, 0.06, x, y + 0.78, 0.5, green)); }
-  // slides
-  for (const [x, c] of [[-2.6, red], [2.6, steel]] as const) {
-    const len = 2.75;
-    g.push(box(0.6, 0.05, len, 0, 0, 0, c).rotateX(0.46).translate(x, 0.72, 1.9));
-    for (const s of [-0.31, 0.31]) g.push(box(0.05, 0.2, len, 0, 0.08, 0, c).rotateX(0.46).translate(x + s, 0.72, 1.9));
-  }
-  // climbing wall, green panel with windows, ladder
-  g.push(box(0.09, 2.1, 1.5, -3.45, 1.05, 0, yel));
-  for (let i = 0; i < 10; i++) g.push(box(0.09, 0.1, 0.12, -3.52, 0.3 + (i % 5) * 0.38, -0.45 + ((i * 7) % 4) * 0.3, [red, green, 0x2f6fb0][i % 3]));
-  for (const [y, h] of [[0.25, 0.5], [1.15, 0.35], [2, 0.3]]) g.push(box(0.09, h, 1.5, 3.45, y, 0, green));
-  for (const z of [-0.65, 0, 0.65]) g.push(box(0.09, 2.1, 0.22, 3.45, 1.05, z, green));
-  for (let i = 0; i < 5; i++) g.push(box(0.9, 0.05, 0.07, 2.6, 0.25 + i * 0.25, -0.85 - (4 - i) * 0.05, red));
-  return merge(g);
-}
-function swings() {
-  const dark = 0x33373b, g: THREE.BufferGeometry[] = [box(3.5, 0.09, 0.09, 0, 2.3, 0, dark)];
-  for (const x of [-1.7, 1.7]) for (const s of [-1, 1]) g.push(box(0.08, 2.45, 0.08, 0, 0, 0, dark).rotateX(s * 0.3).translate(x, 1.16, s * 0.35));
-  for (const x of [-0.8, 0.8]) g.push(box(0.5, 0.05, 0.24, x, 0.5, 0, 0xcc3326), ...[-0.22, 0.22].map((o) => box(0.025, 1.8, 0.025, x + o, 1.4, 0, 0x8b9094)));
-  return merge(g);
-}
-function monkeyBars() {
-  const red = 0xc8352b, g: THREE.BufferGeometry[] = [];
-  for (const x of [-1.5, 1.5]) for (const z of [-0.5, 0.5]) g.push(box(0.07, 2.2, 0.07, x, 1.1, z, 0xc79a5a));
-  for (const z of [-0.5, 0.5]) g.push(box(3.1, 0.06, 0.06, 0, 2.2, z, red));
-  for (let i = -5; i <= 5; i++) g.push(box(0.045, 0.045, 1, i * 0.28, 2.2, 0, red));
-  return merge(g);
-}
-const springer = (c: number) => merge([cyl(0.1, 0.1, 0.4, 0, 0.2, 0, 0x33373b), box(0.16, 0.35, 0.85, 0, 0.55, 0, c), box(0.18, 0.4, 0.25, 0, 0.85, 0.35, c), box(0.5, 0.05, 0.05, 0, 0.8, 0.2, 0x33373b)]);
-
-/** Bench with white slats on a green frame; the seat looks along local +z, the litter bin stands to its +x. */
-export function yardBench() {
-  const slat = 0xe6e3d6, frame = 0x2c7a45, g: THREE.BufferGeometry[] = [];
-  for (const z of [-0.16, 0, 0.16]) g.push(box(2, 0.04, 0.12, 0, 0.46, z, slat));
-  for (const y of [0.64, 0.79, 0.94]) g.push(box(2, 0.11, 0.035, 0, y, -0.24 - (y - 0.64) * 0.3, slat));
-  for (const x of [-0.85, 0.85]) g.push(box(0.06, 0.45, 0.06, x, 0.22, 0.18, frame), box(0.06, 1, 0.06, x, 0.5, -0.27, frame), box(0.06, 0.05, 0.5, x, 0.42, -0.04, frame));
-  g.push(cyl(0.16, 0.2, 0.62, 1.65, 0.36, 0, 0x1f7a45), cyl(0.21, 0.21, 0.04, 1.65, 0.68, 0, 0x185c35));
-  return merge(g);
-}
-
-/** Bench of 2 к2, from a photo: wooden slats on bent green tubes; the seat looks along local +z, the bin on its stand is at -x. */
-export function slatBench() {
-  const g: THREE.BufferGeometry[] = [], WOOD = [0xb39b7a, 0xa88f6f, 0xbda585], TUBE = 0x2c7f69, BIN = 0x76848c, dark = 0x2c3a4a;
-  const slat = (y: number, z: number, tilt: number, i: number) => g.push(box(2.3, 0.035, 0.1, 0, 0, 0, WOOD[i % 3]).rotateX(tilt).translate(0, y, z));
-  for (let i = 0; i < 5; i++) slat(0.45 - i * 0.012, 0.26 - i * 0.115, -0.1, i);
-  for (let i = 0; i < 5; i++) slat(0.52 + i * 0.105, -0.3 - i * 0.045, 1.17, i + 1);
-  // each side is one tube: up from the front foot, over as an arm rest, down to the back
-  const path: [number, number][] = [[0.42, 0], [0.36, 0.42], [0.28, 0.6], [0.12, 0.69], [-0.1, 0.66], [-0.27, 0.5], [-0.4, 0.2], [-0.46, 0]];
-  for (const x of [-1.02, 1.02]) {
-    path.slice(1).forEach(([z, y], i) => { const [z0, y0] = path[i], l = Math.hypot(z - z0, y - y0); g.push(box(0.05, 0.05, l + 0.03, 0, 0, 0, TUBE).rotateX(-Math.atan2(y - y0, z - z0)).translate(x, (y + y0) / 2, (z + z0) / 2)); });
-    g.push(box(0.05, 0.05, 0.68, x, 0.41, 0.03, TUBE), box(0.05, 0.62, 0.05, 0, 0.3, 0, TUBE).rotateX(-0.4).translate(x, 0.42, -0.28));
-  }
-  g.push(cyl(0.17, 0.2, 0.46, -1.6, 0.52, 0, BIN, 14), cyl(0.21, 0.21, 0.03, -1.6, 0.86, 0, 0x9fa9ae, 14));
-  for (const z of [-0.23, 0.23]) g.push(box(0.04, 0.87, 0.04, -1.6, 0.44, z, dark));
-  g.push(box(0.04, 0.04, 0.46, -1.6, 0.26, 0, dark), box(0.3, 0.04, 0.04, -1.6, 0.02, -0.23, dark), box(0.3, 0.04, 0.04, -1.6, 0.02, 0.23, dark));
-  return merge(g);
-}
-
 const flat = (pts: P2[], hole: P2[] | null, y: number, mat: THREE.Material) => {
   const v = (p: P2) => new THREE.Vector2(p[0], -p[1]), shape = new THREE.Shape(pts.map(v));
   if (hole) shape.holes.push(new THREE.Path(hole.map(v)));
@@ -292,7 +226,7 @@ const flat = (pts: P2[], hole: P2[] | null, y: number, mat: THREE.Material) => {
 };
 
 export function buildYard(scene: THREE.Scene, col: Collision) {
-  const mat = painted();
+  const mat = painted(), kitMat = equipment();
 
   for (const e of ENTRANCES) {
     const p = HOUSE.at(e.s + 2.02, 0.12), yaw = Math.atan2(HOUSE.n[0], HOUSE.n[1]);
@@ -357,7 +291,7 @@ export function buildYard(scene: THREE.Scene, col: Collision) {
   const face = Math.atan2(PLAYGROUND[1][0] - PLAYGROUND[0][0], PLAYGROUND[1][1] - PLAYGROUND[0][1]) - Math.PI / 2, k = Math.cos(face), q = Math.sin(face);
   const things: [THREE.BufferGeometry, number, number, number, number, number][] = [
     [playTowers(), 0, -0.6, 0, 3.6, 0.8], [swings(), 5.6, 2.2, 1.2, 1.8, 0.3], [monkeyBars(), -5.2, -0.8, 1.4, 1.6, 0.5],
-    [springer(0x2f6fb0), -2.6, 5, 0.6, 0.2, 0.3], [springer(0xe7b71c), -0.4, 5.8, -0.5, 0.2, 0.3],
+    [springer(0x2f6fb0), -2.6, 5, 0.6, 0.2, 0.3], [springer(0xe7b71c, true), -0.4, 5.8, -0.5, 0.2, 0.3],
     [yardBench(), 1.4, -5.2, 0, 1, 0.3], [yardBench(), 4.2, 6, Math.PI, 1, 0.3],
   ];
   const kit: THREE.BufferGeometry[] = [];
@@ -366,7 +300,7 @@ export function buildYard(scene: THREE.Scene, col: Collision) {
     kit.push(g.rotateY(face + turn).translate(x, 0.02, z));
     col.box(x, z, hx, hz, face + turn, 2);
   }
-  const play = new THREE.Mesh(merge(kit), mat);
+  const play = new THREE.Mesh(merge(kit), kitMat);
   play.castShadow = play.receiveShadow = true;
   scene.add(play);
 
@@ -375,5 +309,5 @@ export function buildYard(scene: THREE.Scene, col: Collision) {
   scene.add(flat(SAND, null, 0.02, sand));
   const seats: THREE.Matrix4[] = [];
   for (const [x, z, yaw] of [[30.4, -64.6, 0], [34.3, -46, -2.2], [26.4, -51.6, 2.9], [21.5, -42.5, -1.1]]) { seats.push(place(x, 0.02, z, yaw)); col.box(x, z, 1, 0.3, yaw, 0.9); }
-  scene.add(instanced(yardBench(), mat, seats));
+  scene.add(instanced(yardBench(), kitMat, seats));
 }

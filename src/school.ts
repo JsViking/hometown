@@ -7,6 +7,7 @@ import { T, box, cyl, instanced, merge, paint, painted, place, sign, tiled } fro
 import { Face } from './places';
 import type { Collision } from './collision';
 import { LAYER } from './view';
+import { equipment, yardBench } from './play';
 
 const PLINTH = 0.9, FH = 3.3, FLOORS = 3, TOP = 1.7, H = PLINTH + FLOORS * FH + TOP, BAY = 2.9, OUT = 0.28, EDGE = 0.45;
 const f = (a: P2, b: P2) => new Face(a, b);
@@ -186,7 +187,9 @@ export function buildSchool(scene: THREE.Scene, col: Collision) {
   };
   bed(SOUTH, 0.5, 13, 2.6, 4.2, [0xe2650f, 0xe9b01c, 0x4c7a2c, 0xb83a0c]); wall(SOUTH, 6.75, 3.4, 12.5, 1.6, 0.25);
   for (const [s0, s1] of [[14, 20.5], [25.5, SOUTH.L + 2]]) bed(SOUTH, s0, s1, 8.9, 9.8, [0xf0c419, 0xf4d03a, 0x5a8a34], false);
-  for (const s of [18, 24, 36, 42]) { slab(SOUTH, 1.9, 0.08, 0.45, s, 0.46, 7.6, 0x9a6a3a); slab(SOUTH, 1.9, 0.35, 0.06, s, 0.8, 7.85, 0x9a6a3a); for (const k of [-0.8, 0.8]) slab(SOUTH, 0.08, 0.95, 0.4, s + k, 0.47, 7.65, 0x3a3e41); wall(SOUTH, s, 7.65, 1.9, 0.5, 0.9); }
+  const seat = yardBench([0x9a6a3a, 0x8f6235, 0xa57341], 0x3a3e41, false), seats: THREE.Matrix4[] = [];
+  for (const s of [18, 24, 36, 42]) { const [x, z] = SOUTH.at(s, 7.62); seats.push(place(x, 0, z, SOUTH.yaw + Math.PI)); wall(SOUTH, s, 7.65, 1.9, 0.5, 0.9); }
+  scene.add(instanced(seat, equipment(), seats));
   text(SOUTH, 'Псковская ул., 12 к3', 2.4, 0.42, '#14408c', '#ffffff', 1.9, PLINTH + FH + 0.05, OUT + 0.05);
   text(NORTH, 'Псковская ул., 12 к3', 2.4, 0.42, '#14408c', '#ffffff', 8, PLINTH + FH, OUT + 0.05);
 

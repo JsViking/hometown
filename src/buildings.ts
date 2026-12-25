@@ -7,7 +7,8 @@ import { T, noiseTexture, box, cyl, merge, paint, place, painted, instanced, sig
 import type { Collision } from './collision';
 import { RECESS } from './places';
 import { walls10, LOBBY_DEPTH, OFFICE_10 } from './house10';
-import { yardBench, slatBench, SIDE_DOORS } from './yard';
+import { SIDE_DOORS } from './yard';
+import { equipment, slatBench, yardBench } from './play';
 
 /** How one bay (a vertical strip of wall) looks. */
 const PLAIN = 0, TILED = 1, STAIR = 2, SMOOTH = 3;
@@ -273,7 +274,7 @@ function hipRoof(b: Building, y: number, color: number, over = 0.5) {
 const BLUE_CORNER: [number, number, string][] = [[-24, 163.17, '_S'], [-29.34, 169.32, '__A']];
 
 export function buildBuildings(scene: THREE.Scene, col: Collision) {
-  const wallMat = wallMaterial(), glassMat = glassMaterial(), solidMat = painted(), stoneMat = masonry();
+  const wallMat = wallMaterial(), glassMat = glassMaterial(), solidMat = painted(), benchMat = equipment(), stoneMat = masonry();
   const roofs: THREE.BufferGeometry[][] = [[], []], lifts: THREE.BufferGeometry[][] = [[], []]; // near the player, far away
   const felt = surfaceAt(T.uniform(layer('concrete')), T.positionWorld.xz.div(2.4)), roofMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 });
   roofMat.colorNode = T.uniform(new THREE.Color(0x4a4a4c)).mul(T.mix(T.vec3(1), felt.ratio, AMOUNT));
@@ -480,5 +481,5 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
   // the platforms and steps of 2 к2 are concrete, what stands on them is painted
   const porchMat = painted(), stone = onBox(layer('concrete'), 1.4), low = T.step(T.positionGeometry.y, 0.49);
   porchMat.colorNode = T.mix(T.vec3(1), stone.ratio, low); porchMat.normalNode = stone.normal(low);
-  scene.add(instanced(porch, porchMat, porches), instanced(porchBlue.solid, stoneMat, porchesBlue), instanced(porchBlue.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesBlue, false), instanced(porchTen.solid, stoneMat, porchesTen), instanced(porchTen.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesTen, false), instanced(yardBench(), solidMat, benches), instanced(slatBench(), solidMat, benchesWhite));
+  scene.add(instanced(porch, porchMat, porches), instanced(porchBlue.solid, stoneMat, porchesBlue), instanced(porchBlue.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesBlue, false), instanced(porchTen.solid, stoneMat, porchesTen), instanced(porchTen.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesTen, false), instanced(yardBench(), benchMat, benches), instanced(slatBench(), benchMat, benchesWhite));
 }

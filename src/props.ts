@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { town, inside, inPlay, along, isCarRoad, isStreet, lineDist, segDist, centroid, rng, type P2 } from './map';
+import { town, inside, inPlay, along, isCarRoad, isStreet, lineDist, segDist, centroid, type P2 } from './map';
 import { box, cyl, merge, paint, painted, instanced, place, sign } from './util';
 import type { Collision } from './collision';
 import { YARD, buildYard } from './yard';
+import { CAR, HORSE, carousel, equipment, goal, hoop, sandbox, seesaw, slideTower, springer, swings, workout, yardBench } from './play';
 import { buildPlaces } from './places';
 import { buildMagnit } from './magnit';
 import { buildSchool } from './school';
@@ -93,37 +94,32 @@ function rails(scene: THREE.Scene, mat: THREE.Material) {
   scene.add(instanced(box(1, 0.15, 0.07, 0, 0, 0, 0xffffff), new THREE.MeshStandardNodeMaterial({ color: 0x8a7a6c, metalness: 0.8, roughness: 0.4 }), steel, false));
 }
 
-function playgrounds(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
-  const frame = 0x2f6fb0, red = 0xc9372c, yel = 0xe5b020;
-  const swing = merge([...[-1.6, 1.6].flatMap((x) => [box(0.09, 2.5, 0.09, x, 1.2, 0, frame).rotateX(0.22), box(0.09, 2.5, 0.09, x, 1.2, 0, frame).rotateX(-0.22)]), box(3.4, 0.09, 0.09, 0, 2.35, 0, red),
-    ...[-0.75, 0.75].flatMap((x) => [box(0.03, 1.75, 0.03, x - 0.22, 1.45, 0, 0x777777), box(0.03, 1.75, 0.03, x + 0.22, 1.45, 0, 0x777777), box(0.5, 0.05, 0.25, x, 0.55, 0, yel)])]);
-  const slide = merge([...[[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]].map(([x, z]) => box(0.1, 3, 0.1, x, 1.5, z, frame)), box(1.4, 0.1, 1.4, 0, 1.45, 0, yel), box(1.7, 0.08, 1.7, 0, 3, 0, red),
-    box(0.65, 0.06, 2.9, 0, 0, 0, yel).rotateX(0.5).translate(0, 0.78, 1.95), ...[0.3, 0.6, 0.9, 1.2].map((y) => box(1, 0.06, 0.1, 0, y, -0.75, red)), box(1.3, 0.7, 0.05, 0, 1.85, -0.65, 0x3a9a55), box(0.05, 0.7, 1.3, 0.65, 1.85, 0, 0x3a9a55), box(0.05, 0.7, 1.3, -0.65, 1.85, 0, 0x3a9a55)]);
-  const sand = merge([box(3, 0.3, 0.15, 0, 0.15, 1.5, red), box(3, 0.3, 0.15, 0, 0.15, -1.5, yel), box(0.15, 0.3, 3, 1.5, 0.15, 0, frame), box(0.15, 0.3, 3, -1.5, 0.15, 0, frame), box(2.9, 0.18, 2.9, 0, 0.09, 0, 0xc9b183)]);
-  const hoop = merge([cyl(0.07, 0.07, 3.4, 0, 1.7, 0, 0xb8322a), box(1.8, 1.1, 0.05, 0, 3.4, 0.4, 0xe8e8e8), box(0.5, 0.04, 0.45, 0, 3.05, 0.65, red), box(0.06, 0.06, 0.5, 0, 3.3, 0.2, 0x55595c)]);
-  const goal = merge([box(0.1, 2, 0.1, -1.5, 1, 0, 0xffffff), box(0.1, 2, 0.1, 1.5, 1, 0, 0xffffff), box(3.1, 0.1, 0.1, 0, 2, 0, 0xffffff)]);
-  const sets: [THREE.BufferGeometry, THREE.Matrix4[]][] = [[swing, []], [slide, []], [sand, []], [hoop, []], [goal, []]];
-  const r = rng(12);
+function playgrounds(scene: THREE.Scene, col: Collision) {
+  const kits: Record<string, THREE.BufferGeometry> = { tower: slideTower(0x2f6fb0, 1.45, 0x3a9a55), swing: swings(0x2f6fb0, 0xc9372c, 0xe5b020), sand: sandbox(), round: carousel(), seesaw: seesaw(), horse: springer(HORSE), car: springer(CAR, true), bench: yardBench(), hoop: hoop(), goal: goal(), bars: workout() };
+  const sets = new Map<string, THREE.Matrix4[]>(Object.keys(kits).map((k) => [k, []]));
+  /** What stands on a playground, best first: place along and across it, turn, half sizes. Things that do not fit inside its outline are left out. */
+  const plan: [string, number, number, number, number, number, number?][] = [['tower', 0, -0.8, 0, 0.8, 0.8, 2.6], ['swing', -5, 1.5, 0, 1.9, 0.8], ['sand', 4.5, -1, 0, 1.5, 1.5], ['round', 4.2, 3.4, 0, 1, 1], ['seesaw', -4.6, -2.4, 0.3, 1.4, 0.3], ['bench', 1, -4.3, 0, 1.9, 0.4], ['horse', -1.9, 3.6, 0.5, 0.25, 0.5], ['car', -2.2, -3.6, -0.6, 0.25, 0.5], ['bench', 8.4, 0.5, -Math.PI / 2, 1.9, 0.4], ['bench', -8.6, 0, Math.PI / 2, 1.9, 0.4]];
   for (const a of town.areas) {
     const [x, z] = centroid(a.pts);
     if (!inPlay(x, z, 60) || a.sport === 'yard') continue;
     const e = a.pts.map((p, i) => [p, a.pts[(i + 1) % a.pts.length]] as const).sort((m, n) => Math.hypot(n[1][0] - n[0][0], n[1][1] - n[0][1]) - Math.hypot(m[1][0] - m[0][0], m[1][1] - m[0][1]))[0];
-    const yaw = Math.atan2(-(e[1][1] - e[0][1]), e[1][0] - e[0][0]), c = Math.cos(yaw), s = Math.sin(yaw);
-    const at = (i: number, u: number, v: number, turn = 0, hx = 1.6, hz = 0.5) => {
-      const X = x + u * c + v * s, Z = z - u * s + v * c;
-      sets[i][1].push(place(X, 0.02, Z, yaw + turn));
-      col.box(X, Z, hx, hz, yaw + turn, 2.5);
-    };
-    if (a.kind === 'playground') { at(1, 0, 0, r() * 6, 0.7, 0.7); at(0, -5, 1.5); at(2, 4.5, -1, 0, 1.5, 1.5); }
-    else if (a.sport === 'basketball') { const d = Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]) / 2 - 1; at(3, -d, 0, Math.PI / 2, 0.1, 0.1); at(3, d, 0, -Math.PI / 2, 0.1, 0.1); }
-    else if (a.sport === 'soccer') { at(4, -27, 0, Math.PI / 2, 1.5, 0.1); at(4, 27, 0, Math.PI / 2, 1.5, 0.1); }
+    const yaw = Math.atan2(-(e[1][1] - e[0][1]), e[1][0] - e[0][0]), c = Math.cos(yaw), s = Math.sin(yaw), world = (u: number, v: number): P2 => [x + u * c + v * s, z - u * s + v * c];
+    const at = (kind: string, u: number, v: number, turn = 0, hx = 1.6, hz = 0.5) => { const [X, Z] = world(u, v); sets.get(kind)!.push(place(X, 0.02, Z, yaw + turn)); col.box(X, Z, hx, hz, yaw + turn, 2.5); };
+    if (a.kind === 'playground') for (const [kind, u, v, turn, hx, hz, front] of plan) {
+      const cs = Math.cos(turn), sn = Math.sin(turn), fits = [[-hx, -hz], [hx, -hz], [-hx, front ?? hz], [hx, front ?? hz]].every(([p, q]) => { const w = world(u + p * cs + q * sn, v - p * sn + q * cs); return inside(w[0], w[1], a.pts); });
+      if (fits) at(kind, u, v, turn, hx, hz);
+    }
+    else if (a.kind === 'fitness_station') at('bars', 0.4, -0.9, 0, 2.1, 0.3);
+    else if (a.sport === 'basketball') { const d = Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]) / 2 - 1; at('hoop', -d, 0, Math.PI / 2, 0.1, 0.1); at('hoop', d, 0, -Math.PI / 2, 0.1, 0.1); }
+    else if (a.sport === 'soccer') { at('goal', -27, 0, Math.PI / 2, 1.5, 0.1); at('goal', 27, 0, -Math.PI / 2, 1.5, 0.1); }
   }
   // artificial turf inside the school's running track
   for (const a of town.areas) if (a.sport === 'soccer') {
     const m = new THREE.Mesh(paint(new THREE.ShapeGeometry(new THREE.Shape(a.pts.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, 0.03, 0), 0x3f7a35), painted(0.95));
     m.receiveShadow = true; scene.add(m);
   }
-  for (const [g, m] of sets) scene.add(instanced(g, mat, m));
+  const kitMat = equipment();
+  for (const [k, m] of sets) if (m.length) scene.add(instanced(kits[k], kitMat, m));
 }
 
 function stops(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
@@ -156,5 +152,5 @@ function stops(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
 
 export function buildProps(scene: THREE.Scene, col: Collision) {
   const mat = painted();
-  fences(scene, col, mat); lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col, mat); stops(scene, col, mat); buildYard(scene, col); buildPlaces(scene, col); buildMagnit(scene, col); buildSchool(scene, col); buildGarden(scene, col);
+  fences(scene, col, mat); lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col); stops(scene, col, mat); buildYard(scene, col); buildPlaces(scene, col); buildMagnit(scene, col); buildSchool(scene, col); buildGarden(scene, col);
 }

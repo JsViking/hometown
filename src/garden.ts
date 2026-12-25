@@ -3,7 +3,8 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { town, type P2 } from './map';
 import { patchy, masonry } from './textures';
-import { box, cyl, merge, painted, sign, tiled } from './util';
+import { box, cyl, instanced, merge, painted, place, sign, tiled } from './util';
+import { equipment, mushroomSand, playboat, playhouse, slideTower } from './play';
 import { Face } from './places';
 import type { Collision } from './collision';
 import { LAYER } from './view';
@@ -145,12 +146,11 @@ export function buildGarden(scene: THREE.Scene, col: Collision) {
   { const p = lane(110, 18.6), q = lane(122.6, 18.6), p2 = lane(110, 22), q2 = lane(122.6, 22); col.segment(p[0], p[1], q[0], q[1], 1.6); col.segment(p[0], p[1], p2[0], p2[1], 1.6); col.segment(q[0], q[1], q2[0], q2[1], 1.6); }
 
   // play things: a round sandbox under a mushroom, a slide, a playhouse, a boat, another sandbox behind the house
-  const RED = 0xc8352b, BLUE = 0x2f6fb0, ORANGE = 0xe08a1e, WOOD = 0xc79a5a;
-  const sandbox = () => { const g = [cyl(1.45, 1.45, 0.14, 0, 0.09, 0, 0xc9b183, 8), cyl(0.07, 0.07, 1.9, 0, 0.95, 0, 0xe9e9e4), cyl(1.15, 0.1, 0.6, 0, 2.05, 0, RED, 12)]; for (let i = 0; i < 8; i++) g.push(box(1.24, 0.3, 0.14, 0, 0.15, 1.45, i % 2 ? BLUE : ORANGE).rotateY((i * Math.PI) / 4 + Math.PI / 8)); return g; };
-  const slide = () => [...[-0.5, 0.5].flatMap((x) => [-0.5, 0.5].map((z) => box(0.09, 2.5, 0.09, x, 1.25, z, GREEN))), box(1.15, 0.07, 1.15, 0, 1.2, 0, WOOD), box(1.4, 0.07, 1.4, 0, 2.5, 0, RED), box(0.55, 0.05, 2.5, 0, 0, 0, YB).rotateX(0.48).translate(0, 0.65, 1.6), ...[-0.28, 0.28].map((x) => box(0.04, 0.18, 2.5, 0, 0.08, 0, RED).rotateX(0.48).translate(x, 0.65, 1.6)), ...[0.25, 0.55, 0.85].map((y) => box(0.9, 0.05, 0.08, 0, y, -0.62, RED))];
-  const house = () => [box(1.7, 1.2, 0.05, 0, 0.65, -0.7, BLUE), box(0.05, 1.2, 1.4, -0.85, 0.65, 0, RED), box(0.05, 1.2, 1.4, 0.85, 0.65, 0, RED), box(0.5, 1.2, 0.05, -0.6, 0.65, 0.7, BLUE), box(0.5, 1.2, 0.05, 0.6, 0.65, 0.7, BLUE), box(2, 0.05, 1, 0, 0, 0, RED).rotateX(0.6).translate(0, 1.55, 0.4), box(2, 0.05, 1, 0, 0, 0, BLUE).rotateX(-0.6).translate(0, 1.55, -0.4)];
-  const boat = () => [box(2.6, 0.5, 0.06, 0, 0.35, 0.55, ORANGE), box(2.6, 0.5, 0.06, 0, 0.35, -0.55, ORANGE), box(0.06, 0.5, 1.1, -1.3, 0.35, 0, BLUE), box(0.06, 0.7, 1.1, 1.3, 0.45, 0, BLUE), box(0.4, 0.05, 1.05, -0.4, 0.42, 0, WOOD), box(0.07, 1.9, 0.07, 0.4, 0.95, 0, WOOD), box(0.7, 0.5, 0.03, 0.05, 1.6, 0, RED)];
-  for (const [g, x, z, yw, hx, hz] of [[sandbox(), -61, 1.8, 0, 1.3, 1.3], [slide(), -54.6, 5.4, 2.6, 0.6, 1.7], [house(), -57.6, 9, 2.8, 0.9, 0.75], [boat(), -65, 11.3, 0.3, 1.35, 0.6], [sandbox(), -66.5, 48.6, 0, 1.3, 1.3], [slide(), -62.4, 53.2, 0.8, 0.6, 1.7], [sandbox(), -33.6, 35.6, 0, 1.3, 1.3]] as [THREE.BufferGeometry[], number, number, number, number, number][]) { for (const p of g) at(p, [x, z], yw, 0.02); col.box(x, z, hx, hz, yw, 1); }
+  const RED = 0xc8352b, kitMat = equipment();
+  for (const [g, spots] of [[mushroomSand(), [[-61, 1.8, 0, 1.3, 1.3], [-66.5, 48.6, 0, 1.3, 1.3], [-33.6, 35.6, 0, 1.3, 1.3]]], [slideTower(), [[-54.6, 5.4, 2.6, 0.6, 1.7], [-62.4, 53.2, 0.8, 0.6, 1.7]]], [playhouse(), [[-57.6, 9, 2.8, 0.9, 0.75]]], [playboat(), [[-65, 11.3, 0.3, 1.35, 0.6]]]] as [THREE.BufferGeometry, number[][]][]) {
+    scene.add(instanced(g, kitMat, spots.map(([x, z, yw]) => place(x, 0.02, z, yw))));
+    for (const [x, z, yw, hx, hz] of spots) col.box(x, z, hx, hz, yw, 1);
+  }
 
   // the ball court behind the house, inside tall blue mesh with a gap at the path
   const NET = 0x2a55b0, HN = 3;
