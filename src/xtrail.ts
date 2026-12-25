@@ -49,7 +49,7 @@ export function xtrailGeo() {
     // low dark roof rail along the edge of the roof, its ends sunk into it
     const rail = [-1.75, -1.2, -0.5, 0.05].map((z) => new THREE.Vector3(s * 0.645, at(z)[4] + 0.022, z));
     rail.unshift(new THREE.Vector3(s * 0.64, at(-1.9)[4] - 0.03, -1.92)); rail.push(new THREE.Vector3(s * 0.63, at(0.32)[4] - 0.03, 0.34));
-    trim.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rail), 40, 0.03, 8), 0x24272a));
+    trim.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rail), 40, 0.022, 10), 0x24272a));
 
     // ---- lamps: a deep housing with two bowls under a clear cover that wraps onto the wing
     const lamp: P2[] = [[0.475, 0.835], [0.6, 0.812], [0.78, 0.808], [0.92, 0.828], [0.965, 0.92], [0.965, 1.005], [0.88, 1.03], [0.72, 1.025], [0.57, 0.99], [0.485, 0.935]];

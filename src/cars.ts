@@ -6,7 +6,7 @@ import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeomet
 import { town, inPlay, inCore, along, isCarRoad, lineDist, segDist, inside, rng, type P2 } from './map';
 import { lotBays } from './markings';
 import { T, box, cyl, merge, paint, painted } from './util';
-import { BLACK, MODEL, SEAT, WIPERS } from './carkit';
+import { BLACK, MODEL, SEAT, WIPERS, bow } from './carkit';
 import { DETAILED, RIMS, RIM_OF, finish, rimGeo, weld, type Rim } from './cardetail';
 import type { Fine, Packed } from './carworker';
 import { XTRAIL, xtrailGeo } from './xtrail';
@@ -76,7 +76,7 @@ function carGeo(sh: Shape) {
     return toCreasedNormals(mergeVertices(g, 1e-4), crease);
   };
   const trim = [paint(mk(head, 0.6), 0xc9d3dc), paint(mk(tail, 0.6), 0xa80a0d), paint(mk(under, 0.6), 0x101011), paint(mk(lines, 0.6), 0x0c0c0d), ...details(sh, at)];
-  return { body: mk(body, 0.5), glass: mk(glass, 0.5), trim: merge(trim) };
+  return { body: bow(sh, mk(body, 0.5)), glass: bow(sh, mk(glass, 0.5)), trim: bow(sh, merge(trim)) };
 }
 
 function details(sh: Shape, at: (z: number) => Station) {
@@ -201,7 +201,7 @@ export class Cars {
     const drops = glassDrops();
     clearMat.opacityNode = T.mix(0.42, 0.1, T.step(0.4, T.vertexColor().g)).add(T.step(T.vertexColor().g, 0.006).mul(0.42)).add(edge.mul(0.5)).mul(SEATED.mul(T.smoothstep(2.4, 1.6, T.positionWorld.distance(T.cameraPosition))).mul(0.85).oneMinus()).max(drops.x.mul(0.6));
     clearMat.emissiveNode = T.vec3(0.9, 0.96, 1).mul(drops.x.mul(drops.y.mul(0.62).add(0.07)));
-    for (const [m, k] of [[paintMat, 0.3], [blackMat, 0.13], [glassMat, 0.6], [clearMat, 0.7], [trimMat, 0.28]] as const) { m.envMap = scene.environment; m.envMapIntensity = k; }
+    for (const [m, k] of [[paintMat, 0.42], [blackMat, 0.42], [glassMat, 0.6], [clearMat, 0.7], [trimMat, 0.28]] as const) { m.envMap = scene.environment; m.envMapIntensity = k; }
     this.shiny = [paintMat, blackMat, glassMat, clearMat].map((m) => [m, m.envMapIntensity]);
     // light that finds its way into the cabin, seen only from the driver's seat
     const indoors = SEATED.mul(T.smoothstep(2.2, 1.2, T.positionWorld.distance(T.cameraPosition)));
@@ -209,7 +209,10 @@ export class Cars {
     // the sky map has no ground, so surfaces that look down would glow: shade them by hand
     for (const m of [paintMat, blackMat, trimMat]) m.aoNode = T.smoothstep(-0.75, 0.1, T.normalWorld.y).mul(0.8).add(0.2);
     // at a flat angle a bonnet mirrors the trees and houses along the street, not the bright rim of the sky
-    for (const m of [paintMat, blackMat]) m.clearcoatNode = T.float(1).sub(edge.mul(m === blackMat ? 0.85 : 0.6));
+    // and a side seen from above mirrors the asphalt: only what looks up over the roofs catches the sky, so the light breaks along the shoulder line
+    const sky = T.smoothstep(-0.12, 0.42, T.reflectVector.y).mul(0.92).add(0.08);
+    for (const m of [paintMat, blackMat]) { m.clearcoatNode = T.float(1).sub(edge.mul(0.55)).mul(sky); m.specularIntensityNode = m === blackMat ? T.float(0) : sky; }
+    for (const m of [glassMat, clearMat]) m.aoNode = sky;
     const r = rng(21);
     for (const c of this.list) c.color.setHex(c === this.list[0] ? 0x0b0c0e : c.type === 3 ? 0xeeeeec : (LIVERY[c.type] ?? COLORS)[(r() * (LIVERY[c.type] ?? COLORS).length) | 0]);
     const add = (g: THREE.BufferGeometry, m: THREE.Material, n: number, cast: boolean) => {

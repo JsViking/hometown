@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { suspension } from './underbody';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { ARCH, smooth, softProfile, type Shape } from './carbody';
+import { ARCH, WAIST, bend, outlinePoints, smooth, softProfile, type Shape } from './carbody';
 import { box, cyl, merge, paint } from './util';
 
 export type P2 = [number, number];
@@ -145,6 +145,19 @@ export function numberPlate(letters: string) {
     box(0.03, 0.006, 0.002, 0.215, -0.03, 0.01, 0xf6f6f6), box(0.03, 0.006, 0.002, 0.215, -0.036, 0.01, 0x2a52a8), box(0.03, 0.006, 0.002, 0.215, -0.042, 0.01, 0xc02a2a)];
 }
 
+/** Bends the finished parts of a car together, turning their normals along. */
+export function bow(sh: Shape, g: THREE.BufferGeometry) {
+  const bent = bend(sh);
+  const P = g.attributes.position, N = g.attributes.normal, e = 1e-3;
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), [w, q] = bent(x, y, z), [wx, qx] = bent(x + e, y, z), [wy, qy] = bent(x, y + e, z), [wz, qz] = bent(x, y, z + e);
+    // rows of the slope: how the new place moves with each of the old directions
+    const a = (wx - w) / e, b = (qx - q) / e, c = (wy - w) / e, d = (qy - q) / e, f = (wz - w) / e, h = (qz - q) / e, D = a * h - b * f || 1, X = N.getX(i), Y = N.getY(i), Z = N.getZ(i);
+    const nx = (h * X - b * Z) / D, nz = (a * Z - f * X) / D, ny = Y - c * nx - d * nz, l = Math.hypot(nx, ny, nz) || 1;
+    P.setXYZ(i, w, y, q); N.setXYZ(i, nx / l, ny / l, nz / l);
+  }
+  return g;
+}
 
 /** Builds the painted shell. Below `cuts` it is unpainted plastic; `coarse` above 1 saves triangles on cars that stand in numbers. */
 export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: number }, coarse = 1) {
@@ -153,7 +166,7 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
   const at = smooth(sh.stations);
   const ring = (z: number) => { const p = softProfile(sh, at(z), ROUND), n = p.length / 2; return Array.from({ length: 2 * n - 1 }, (_, i) => (i < n ? [p[i * 2], p[i * 2 + 1], z] : [-p[(2 * n - 2 - i) * 2], p[(2 * n - 2 - i) * 2 + 1], z])); };
   // outlines every two millimetres, with straight lines between them
-  const GRID = 0.002, rows = new Map<number, Float64Array>(), POINTS = 2 + 7 * ROUND, SHOULDER = 1 + 3 * ROUND;
+  const GRID = 0.002, rows = new Map<number, Float64Array>(), POINTS = outlinePoints(ROUND), SHOULDER = 1 + WAIST * ROUND;
   const row = (i: number) => { let r = rows.get(i); if (!r) rows.set(i, r = softProfile(sh, at(Math.max(-H, Math.min(H, i * GRID))), ROUND)); return r; };
   /** Half width of the body at a height, or -1 above it. */
   function widthAt(z: number, y: number) {
@@ -208,15 +221,20 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
   };
   /** Lays an outline of (distance round the corner, height) on an end of the car: lamps that wrap onto the side. */
   function wrap(dir: number, outline: P2[], lift: number | ((nz: number) => number)) {
-    const cell = FINE ? 0.022 : 0.035, pos: number[] = [], us = outline.map((p) => p[0]), ys = outline.map((p) => p[1]);
+    let facing = 0; const cell = FINE ? 0.022 : 0.035, pos: number[] = [], us = outline.map((p) => p[0]), ys = outline.map((p) => p[1]);
     const lay = ([u, y]: P2) => { const { p, n } = around(dir, u, y); const l = typeof lift === 'number' ? lift : lift(n[2] * dir); return { p: [p[0] + n[0] * l, y, p[2] + n[2] * l], n }; };
     for (let i = Math.floor(Math.min(...us) / cell); i * cell < Math.max(...us); i++) {
       const col = clip(clip(outline, 0, i * cell, 1), 0, (i + 1) * cell, -1);
       for (let j = Math.floor(Math.min(...ys) / cell); j * cell < Math.max(...ys) && col.length > 2; j++) {
         const p = clip(clip(col, 1, j * cell, 1), 1, (j + 1) * cell, -1).map(lay);
-        for (let k = 1; k + 1 < p.length; k++) push3(pos, p[0].p, p[k].p, p[k + 1].p, p[0].n);
+        for (let k = 1; k + 1 < p.length; k++) {
+          const [a, b, c] = [p[0].p, p[k].p, p[k + 1].p], n = p[0].n, e = [0, 1, 2].map((q) => b[q] - a[q]), f = [0, 1, 2].map((q) => c[q] - a[q]);
+          facing += (e[1] * f[2] - e[2] * f[1]) * n[0] + (e[2] * f[0] - e[0] * f[2]) * n[1] + (e[0] * f[1] - e[1] * f[0]) * n[2]; pos.push(...a, ...b, ...c);
+        }
       }
     }
+    // the pieces all turn the same way: one decision for the whole, or steep ones would come out inside out
+    if (facing < 0) for (let i = 0; i < pos.length; i += 9) for (let q = 3; q < 6; q++) { const t = pos[i + q]; pos[i + q] = pos[i + q + 3]; pos[i + q + 3] = t; }
     return solid(pos, 0.6);
   }
   /** A proud moulding with soft edges, swept along `us`. */
@@ -362,7 +380,7 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
       for (const y of ys) { const w = half(y) - 0.045; trim.push(paint(solid(laid(face, rect(0, y, w * 2, 0.0016), lift + 0.002, 0.12), 0.6), 0x3b2a20)); }
       for (const s of [1, -1]) { const a = ys[0] - 0.006, b = ys[ys.length - 1] + 0.006, p = half(a) - 0.045, q = half(b) - 0.045; trim.push(paint(solid(laid(face, [[s * p, a], [s * (p + 0.008), a], [s * (q + 0.008), b], [s * q, b]], lift + 0.002), 0.6), 0x3b2a20)); }
     }
-    if (FINE && face === 'front' && wide > 0.85) trim.push(paint(solid(laid(face, round([[-0.07, high - 0.095], [0.07, high - 0.095], [0.1, high - 0.004], [-0.1, high - 0.004]], 0.02), lift + 0.002), 0.6), BLACK));
+    if (FINE && face === 'front' && wide > 0.85) trim.push(paint(solid(laid(face, round([[-0.04, high - 0.045], [0.04, high - 0.045], [0.06, high - 0.004], [-0.06, high - 0.004]], 0.012), lift + 0.002), 0.6), BLACK));
     holes.push(holeOf(face, outline)); if (FINE) trim.push(paint(bead(outline, 0.0065, lift + 0.004, onFace(face)), BLACK)); return paint(solid(laid(face, outline, lift, cell), 0.6), color); };
   // ---- painted shell
   const zs = [-H, H];
@@ -380,7 +398,11 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
     quad(k === M - 1 ? under : shell, rings[i][k], rings[i][n], rings[i + 1][n], rings[i + 1][k]);
   }
   for (const [r, flip] of [[rings[0], true], [rings.at(-1)!, false]] as const)
-    for (let k = 1; k + 1 < M; k++) shell.push(...(flip ? [...r[0], ...r[k + 1], ...r[k]] : [...r[0], ...r[k], ...r[k + 1]]));
+    // rows from side to side, in pieces small enough to follow the bow of the nose and the tail
+    for (let k = 0; k + 1 < POINTS; k++) for (let j = 0; j < 14; j++) {
+      const [a, b] = [r[k], r[k + 1]], at2 = (p: number[], t: number) => [p[0] * (1 - t / 7), p[1], p[2]], v = [at2(a, j), at2(b, j), at2(b, j + 1), at2(a, j + 1)];
+      if (Math.abs(b[1] - a[1]) > 1e-6) { if (flip) quad(shell, v[3], v[2], v[1], v[0]); else quad(shell, v[0], v[1], v[2], v[3]); }
+    }
 
   // unpainted plastic along the bottom: bumpers and sills are cut out of the shell, so there is no seam
   const upper: number[] = [], plastic: number[] = [], [ra, fa] = sh.axles, R = sh.wheel + ARCH;
@@ -431,7 +453,7 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
   };
   /** Seats, dashboard, door cards and headlining, seen through the glass. Positions are along the car: windscreen foot, front and rear backrests, tailgate or parcel shelf. */
   function cabin(o: { foot: number; front: number; rear: number; back: number; cloth: number; panel: number; roof: number }) {
-    const inner = (z: number) => at(z)[2] * 0.955 - 0.045, belt = (z: number) => at(z)[3], sheet = (a: number[][], n: number[], c: number) => { const p: number[] = []; push3(p, a[0], a[1], a[2], n); push3(p, a[0], a[2], a[3], n); trim.push(paint(solid(p, 0.5), c)); };
+    const inner = (z: number) => at(z)[2] * 0.94 - 0.045, belt = (z: number) => at(z)[3], sheet = (a: number[][], n: number[], c: number) => { const p: number[] = []; push3(p, a[0], a[1], a[2], n); push3(p, a[0], a[2], a[3], n); trim.push(paint(solid(p, 0.5), c)); };
     const block = (w: number, h: number, d: number, x: number, y: number, z: number, c: number, tilt = 0, r = 0.05) => trim.push(paint(new RoundedBoxGeometry(w, h, d, FINE ? 4 : 2, Math.min(r, h * 0.45, d * 0.45, w * 0.45)).rotateX(tilt).translate(x, y, z), c));
     const eye = Math.min(roof - 0.3, belt(o.foot) + 0.27), my = Math.min(roof - 0.12, at(o.foot - 0.66)[4] - 0.12);
     SEAT.set(sh, { y: eye, foot: o.foot, mirror: [my, o.foot - 0.66] });
@@ -500,6 +522,7 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
     block(0.24, 0.074, 0.03, 0, my, o.foot - 0.66, BLACK, 0, 0.012); block(0.02, 0.07, 0.02, 0, my + 0.05, o.foot - 0.64, BLACK, 0, 0.005);
   }
   const roof = Math.max(...sh.stations.map((q) => q[4]));
+  const curve = (g: THREE.BufferGeometry) => bow(sh, g);
   const done = () => {
     for (const [f, g] of rims) trim.push(paint(cut(g, holes.filter((h) => h.face === f)), GAP));
     // dark lining of the wheel arches: a curved roof and the wall behind the wheel
@@ -509,7 +532,7 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
       trim.push(paint(solid(pos, 0.6), 0x0d0e0f));
     }
     if (FINE && sh.stations[2][1] < 0.45) trim.push(...suspension(sh));
-    return { body: merge([cut(solid(upper, 0.5), holes), ...body.map(plain)]), glass: merge(glass), trim: merge(trim) };
+    return { body: curve(merge([cut(solid(upper, 0.5), holes), ...body.map(plain)])), glass: curve(merge(glass)), trim: curve(merge(trim)) };
   };
   /** Wiper arms and blades at the foot of the windscreen, the blades lying towards the right side of the car. */
   const wipers = (z: number, w: number) => {
