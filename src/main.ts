@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { loadTextures, AMOUNT } from './textures';
+import { bounceLight, skyShare, softShadow, spreadLight, FILL, EDGE } from './light';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
@@ -56,7 +57,8 @@ async function boot() {
   sky.showSunDisc.value = 0; skyScene.add(sky);
   scene.environment = pmrem.fromScene(skyScene, 0, 1, 5000).texture;
   scene.environmentIntensity = 0.26;
-  scene.add(new THREE.HemisphereLight(0xfff6ea, 0xb39f7e, 0.85)); // sunlight bounced off walls and ground
+  const haze = new THREE.HemisphereLight(0xfff6ea, 0xb39f7e, 0.5); // what the grid of light.ts leaves out
+  scene.add(haze, bounceLight());
   sky.showSunDisc.value = 1; sky.renderOrder = 4; scene.add(sky); // drawn only where nothing else is
   const sun = new THREE.DirectionalLight(0xffeed6, 5.2);
   sun.castShadow = true;
@@ -66,9 +68,13 @@ async function boot() {
   sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.06;
   const csm = new CSMShadowNode(sun, { cascades: 3, maxFar: 260, mode: 'practical', lightMargin: 160 });
   csm.fade = true;
+  if (isGPU) (sun.shadow as any).filterNode = softShadow((s) => csm.lights.findIndex((l) => (l as any).shadow === s));
   (sun.shadow as any).shadowNode = csm;
   scene.add(sun, sun.target);
-  scene.fogNode = T.fog(T.color(0xb7cbdd), T.densityFogFactor(0.0007));
+  // haze: blue away from the sun, warm and bright towards it
+  const FOG = { away: T.uniform(new THREE.Color(0xa9c2da)), sun: T.uniform(new THREE.Color(0xf3e3c8)), amount: T.uniform(0.0011) };
+  const towards = T.positionWorld.sub(T.cameraPosition).normalize().dot(T.uniform(SUN_DIR)).max(0);
+  scene.fogNode = T.fog(T.mix(FOG.away, FOG.sun, towards.pow(4)), T.densityFogFactor(FOG.amount));
 
   const col = new Collision();
   const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -107,6 +113,7 @@ async function boot() {
     pipeline?.dispose();
     pipeline = new THREE.RenderPipeline(renderer);
     const lit = T.pass(scene, camera, { samples: 4 });
+    lit.contextNode = T.builtinAOContext(skyShare());
     if (q > 0) {
       const pre = T.pass(scene, camera, { samples: 0 });
       pre.transparent = false;
@@ -119,7 +126,7 @@ async function boot() {
       const texel = T.vec2(1).div(T.screenSize), opts = { resolutionScale: scale, format: THREE.RedFormat, depthBuffer: false };
       const across = T.rtt((depthAwareBlur as any)(occ.getTextureNode(), depth, T.vec2(texel.x, 0), camera), null, null, opts);
       const smooth = T.rtt((depthAwareBlur as any)(across, depth, T.vec2(0, texel.y), camera), null, null, opts);
-      lit.contextNode = T.builtinAOContext(smooth.sample(T.screenUV).r);
+      lit.contextNode = T.builtinAOContext(smooth.sample(T.screenUV).r.mul(skyShare()));
     }
     const color = lit.getTextureNode();
     pipeline.outputNode = q > 0 ? color.add(bloom(color, 0.06, 0.4, 3) as any) : color;
@@ -156,6 +163,7 @@ async function boot() {
   setDown(scene, ground.level); col.ground = ground.level;
   hud.progress('Сажаю деревья…'); await tick();
   const foliage = new Foliage(scene, ground, col);
+  spreadLight(ground, foliage.lists.filter((_, i) => i !== 5).flat(), sun.color.clone().multiplyScalar(sun.intensity));
   buildBumps(scene);
   hud.progress('Расставляю машины…'); await tick();
   const under = surface(ground), sound = new Sound();
@@ -313,7 +321,7 @@ async function boot() {
   hud.ready(start, isGPU);
   if (import.meta.env.DEV) {
     const { attachDev } = await import('./dev');
-    attachDev({ SKYLIGHT, AMOUNT, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
+    attachDev({ SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
       get driving() { return driving; }, get fps() { return fps; }, get res() { return res; }, set dist(v: number) { dist = v; },
       renderFrom(p: [number, number, number], t: [number, number, number]) { camera.position.set(...p); camera.lookAt(...t); draw(); } });
   }

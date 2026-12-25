@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { town, lineDist, REGION, inPlay, isCarRoad, inside, rng, type P2 } from './map';
+import { skyOverhead } from './light';
 import { AMOUNT, onTrunk, layer } from './textures';
 import { T, noiseTexture, paint, merge, place } from './util';
 import { YARD, yardTrees } from './yard';
@@ -133,7 +134,7 @@ function leafMaterial(tex: THREE.Texture, a: number, b: number, sway: number) {
   const sunView = cameraViewMatrix.mul(vec4(uniform(SUN_DIR), 0)).xyz;
   const through = positionViewDirection.negate().dot(sunView).clamp(0, 1).pow(4).mul(0.9).add(0.1);
   const skylight = mix(SKYLIGHT.down, SKYLIGHT.up, attribute('normal', 'vec3').y.mul(0.5).add(0.5));
-  m.emissiveNode = c.mul(vec3(1.0, 1.05, 0.35).mul(through).mul(float(0.55)).add(skylight)).add(SKYLIGHT.sheen);
+  m.emissiveNode = c.mul(vec3(1.0, 1.05, 0.35).mul(through).mul(float(0.55)).add(skylight.mul(skyOverhead(T.positionWorld).mul(0.5).add(0.62)))).add(SKYLIGHT.sheen);
   m.normalNode = normalView.mul(T.frontFacing.select(1, -1)); // cards share the crown's outward normal on both faces
   const p = positionLocal, ph = p.x.mul(0.31).add(p.z.mul(0.27));
   m.positionNode = p.add(vec3(sin(time.mul(1.3).add(ph)), sin(time.mul(2.1).add(ph.mul(3))).mul(0.4), sin(time.mul(1.1).add(ph.mul(1.7)))).mul(p.y.mul(0.006).min(0.08)).mul(uniform(sway)));
@@ -141,7 +142,7 @@ function leafMaterial(tex: THREE.Texture, a: number, b: number, sway: number) {
 }
 export const SUN_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 43), THREE.MathUtils.degToRad(-52));
 
-interface Plant { s: number; m: THREE.Matrix4; x: number; z: number; h: number; d: number }
+export interface Plant { s: number; m: THREE.Matrix4; x: number; z: number; h: number; d: number }
 interface Meshes { wood: THREE.InstancedMesh; near: THREE.InstancedMesh; far: THREE.InstancedMesh; tiny: THREE.InstancedMesh; woodShadow: THREE.InstancedMesh; leafShadow: THREE.InstancedMesh }
 /** Plant heights by species, for deciding what is in the picture. */
 const HEIGHT = [12, 15, 11, 14, 9, 1.6, 13.8];
@@ -150,7 +151,7 @@ const CAST = { x: -SUN_DIR.x / SUN_DIR.y, z: -SUN_DIR.z / SUN_DIR.y };
 
 export class Foliage {
   private species: Species[] = [];
-  private lists: Plant[][] = [];
+  readonly lists: Plant[][] = [];
   private meshes: Meshes[] = [];
 
   constructor(scene: THREE.Scene, ground: Ground, col: Collision) {
@@ -166,7 +167,7 @@ export class Foliage {
       { wood: limb(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.8, 0), 0.05, 0.02), near: crown([[0, 0.85, 0, 0.85, 0.75], [0.6, 0.7, 0.3, 0.6, 0.6], [-0.5, 0.65, -0.3, 0.65, 0.6]], 90, 0.75, rng(3)), far: crown([[0, 0.8, 0, 1.1, 0.75]], 20, 1.25, rng(4)), tiny: crown([[0, 0.8, 0, 1, 0.7]], 4, 2, rng(6)), woodMat: bark, leafMat: bushLeaf },
       { ...pine(), woodMat: pineMaterial(), leafMat: leafMaterial(spruceT, 0x3f5f38, 0x6b8548, 0.6) },
     ];
-    this.lists = this.species.map(() => []);
+    this.lists.push(...this.species.map((): Plant[] => []));
     this.scatter(ground, col);
     this.species.forEach((s, i) => {
       const n = Math.max(1, this.lists[i].length);
@@ -293,7 +294,7 @@ function grass(ground: Ground) {
   const g = positionGeometry, a = h3.mul(6.28), bend = sin(time.mul(1.7).add(base.x.mul(0.5)).add(base.y.mul(0.35))).mul(0.18).mul(g.y);
   mat.positionNode = vec3(base.x.add(g.x.mul(cos(a)).sub(g.z.mul(sin(a))).mul(free)).add(bend.mul(H)), g.y.mul(H).sub(0.005), base.y.add(g.x.mul(sin(a)).add(g.z.mul(cos(a))).mul(free)));
   const blade = mix(vec3(0.05, 0.1, 0.02), mix(vec3(0.13, 0.22, 0.045), vec3(0.22, 0.28, 0.08), h1), T.varying(g.y));
-  mat.colorNode = blade; mat.emissiveNode = blade.mul(SKYLIGHT.up).add(SKYLIGHT.sheen);
+  mat.colorNode = blade; mat.emissiveNode = blade.mul(SKYLIGHT.up).mul(skyOverhead(vec3(base.x, 0.5, base.y))).add(SKYLIGHT.sheen);
   mat.normalNode = T.transformNormalToView(vec3(0, 1, 0));
   const mesh = new THREE.Mesh(geo, mat) as THREE.Mesh & { count: number };
   mesh.count = COUNT;
