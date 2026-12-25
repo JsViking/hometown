@@ -5,7 +5,7 @@ import { box, cyl, merge, paint, painted, sign } from './util';
 import type { Collision } from './collision';
 
 /** One wall seen from outside: `s` metres from its left end, `y` up, `o` out from the wall. */
-class Face {
+export class Face {
   readonly L: number; readonly u: P2; readonly n: P2; readonly yaw: number;
   /** `a` and `b` in the order of the building's outline. */
   constructor(a: P2, readonly b: P2) {

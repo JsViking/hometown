@@ -4,6 +4,7 @@ import { town, rng, inside, isCarRoad, type P2 } from './map';
 import { box, cyl, merge, painted, instanced, place, sign, noiseTexture, T } from './util';
 import type { Collision } from './collision';
 import { FORECOURTS } from './places';
+import { SCHOOL_GROUND } from './school';
 
 /** A strip along a line: `s` metres along it, `out` metres to one side. */
 class Strip {
@@ -86,9 +87,9 @@ export const YARD = {
   asphalt: [HOUSE.quad(-12, 134, KERB, BAY), ...[0, 2, 4, 6, 8].map((i) => HOUSE.quad(between[i], between[i + 1], KERB, BACK)), SOUTH.quad(7, 65, 1, 8.6), ...NEAR_ASPHALT, ...FORECOURTS.asphalt],
   /** Asphalt pavement along the kerb and the paths to the entrances, behind a kerb. */
   walks: [HOUSE.quad(-11.6, 129, 8.4, KERB + 0.1), ...ENTRANCES.map((e) => HOUSE.quad(e.s - 2.5, e.s + 2.5, 1, KERB)),
-    BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.3, s + 2.3, 1, 6.2)), BLUE_BACK.quad(0, 134, 0.6, 2.2), ...FORECOURTS.walks],
+    BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.3, s + 2.3, 1, 6.2)), BLUE_BACK.quad(0, 134, 0.6, 2.2), ...FORECOURTS.walks, ...SCHOOL_GROUND.walks],
   /** Kept free of random trees; the lawn and the islands are planted by hand. */
-  noTrees: [HOUSE.quad(-14, 136, 0, FENCE + 0.8), SOUTH.quad(6, 66, 0, 10), SAND, BLUE_YARD.quad(-5, 125, 0, 18.6), BLUE_BACK.quad(-2, 160, 0, 15.4), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, ...FORECOURTS.walks],
+  noTrees: [HOUSE.quad(-14, 136, 0, FENCE + 0.8), SOUTH.quad(6, 66, 0, 10), SAND, BLUE_YARD.quad(-5, 125, 0, 18.6), BLUE_BACK.quad(-2, 160, 0, 15.4), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, ...FORECOURTS.walks, ...SCHOOL_GROUND.noTrees],
   /** Porches, their paths and benches: no bushes here. */
   porch: (x: number, z: number) => ENTRANCES.some((e) => HOUSE.has(x, z, e.s - 4, e.s + 5, -1, 11)) || BLUE_DOORS.some((s) => BLUE_YARD.has(x, z, s - 8.5, s + 8.5, -1, 7)),
   /** Places where cars and lamps are set by hand. */

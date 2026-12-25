@@ -28,6 +28,7 @@ const STYLES: Record<string, Style> = {
   tower: S({ endMax: 20, base: 0xc9ccca, accent: 0xa8adae, loggia: 0xb8b2a6, street: 'LWWL', yard: 'LWWL', end: 'W_LW', top: 1.6 }),
   brickYellow: S({ base: 0xe2d2a4, accent: 0xe0c48e, plinthColor: 0x7e2f27, fh: 3.2, bay: 3, seams: 0, win: [1.3, 1.75], plinth: 0.8, top: 0.5, end: 'W' }),
   school: S({ base: 0xe4e6e6, accent: 0x9dbccb, fh: 3.4, bay: 3.6, win: [2.7, 1.9], street: 'WAAW', yard: 'WAAW', end: 'WA', plinth: 0.6 }),
+  campus: S({ fh: 3.3, plinth: 0.9, top: 1.7 }),
   nursery: S({ base: 0xe6e8e7, accent: 0xa6cbd6, fh: 3.2, bay: 3.4, win: [2.2, 1.7], street: 'WAW', yard: 'WAW', end: '_', endMax: 9, plinth: 0.5 }),
   kinder: S({ endMax: 10, base: 0xd8caa6, accent: 0xc3b48c, fh: 3.2, bay: 3.4, win: [2.2, 1.7], street: 'WWAW', yard: 'WWAW', end: '_', plinth: 0.5 }),
   market: S({ base: 0xe7e7e4, fh: 4.6, bay: 5, win: [3.6, 2.2], seams: 0, plinth: 0.4, top: 1, street: '_', yard: '_', end: '_' }),
@@ -176,9 +177,10 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
     const put = (m: Map<string, THREE.Matrix4[]>, k: string, x: THREE.Matrix4) => (m.get(k) ?? m.set(k, []).get(k)!).push(x);
 
     const rings = [simplify(b.outer), ...b.holes.map(simplify)];
-    if (inPlay(cx, cz, 120)) rings.forEach((r) => col.ring(r, H));
+    const own = b.style === 'campus'; // its walls are made by hand in school.ts
+    if (!own && inPlay(cx, cz, 120)) rings.forEach((r) => col.ring(r, H));
     let labelled = 0;
-    rings.forEach((ring, ri) => ring.forEach((p, i) => {
+    if (!own) rings.forEach((ring, ri) => ring.forEach((p, i) => {
       const q = ring[(i + 1) % ring.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
       if (L < 0.05) return;
       const dx = (q[0] - p[0]) / L, dz = (q[1] - p[1]) / L, nx = dz, nz = -dx, yaw = Math.atan2(nx, nz);

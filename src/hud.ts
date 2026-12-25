@@ -16,7 +16,7 @@ export class Hud {
     g.strokeStyle = '#f3efe2'; for (const r of town.roads) if (!isCarRoad(r)) { line(r.pts); g.lineWidth = 1.6 * s; g.stroke(); }
     g.strokeStyle = '#ffffff'; for (const r of town.roads) if (isCarRoad(r)) { line(r.pts); g.lineWidth = r.width * s; g.stroke(); }
     g.strokeStyle = '#77736b'; for (const r of town.rails) { line(r); g.lineWidth = 1.2 * s; g.stroke(); }
-    for (const b of town.buildings) { line(b.outer); g.closePath(); g.fillStyle = b.num === '2 к2' ? '#e3a21a' : '#8f979f'; g.fill(); }
+    for (const b of town.buildings) { line(b.outer); g.closePath(); g.fillStyle = b.num === '2 к2' ? '#e3a21a' : '#8f979f'; g.fill(); for (const h of b.holes) { line(h); g.closePath(); g.fillStyle = '#d9d6cf'; g.fill(); } }
     g.fillStyle = '#22282d'; g.textAlign = 'center'; g.font = `600 ${7 * s}px system-ui`;
     for (const b of town.buildings) if (b.num && b.levels > 1) { const [x, z] = centroid(b.outer); g.fillText(b.num, (x - REGION.x) * s, (z - REGION.z) * s); }
   }

@@ -4,6 +4,7 @@ import { box, cyl, merge, painted, instanced, place, sign } from './util';
 import type { Collision } from './collision';
 import { YARD, buildYard } from './yard';
 import { buildPlaces } from './places';
+import { buildSchool } from './school';
 
 const PANEL = 2.5;
 
@@ -90,7 +91,7 @@ function playgrounds(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
   const slide = merge([...[[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]].map(([x, z]) => box(0.1, 3, 0.1, x, 1.5, z, frame)), box(1.4, 0.1, 1.4, 0, 1.45, 0, yel), box(1.7, 0.08, 1.7, 0, 3, 0, red),
     box(0.65, 0.06, 2.9, 0, 0, 0, yel).rotateX(0.5).translate(0, 0.78, 1.95), ...[0.3, 0.6, 0.9, 1.2].map((y) => box(1, 0.06, 0.1, 0, y, -0.75, red)), box(1.3, 0.7, 0.05, 0, 1.85, -0.65, 0x3a9a55), box(0.05, 0.7, 1.3, 0.65, 1.85, 0, 0x3a9a55), box(0.05, 0.7, 1.3, -0.65, 1.85, 0, 0x3a9a55)]);
   const sand = merge([box(3, 0.3, 0.15, 0, 0.15, 1.5, red), box(3, 0.3, 0.15, 0, 0.15, -1.5, yel), box(0.15, 0.3, 3, 1.5, 0.15, 0, frame), box(0.15, 0.3, 3, -1.5, 0.15, 0, frame), box(2.9, 0.18, 2.9, 0, 0.09, 0, 0xc9b183)]);
-  const hoop = merge([cyl(0.07, 0.07, 3.4, 0, 1.7, 0, 0x55595c), box(1.8, 1.1, 0.05, 0, 3.4, 0.4, 0xe8e8e8), box(0.5, 0.04, 0.45, 0, 3.05, 0.65, red), box(0.06, 0.06, 0.5, 0, 3.3, 0.2, 0x55595c)]);
+  const hoop = merge([cyl(0.07, 0.07, 3.4, 0, 1.7, 0, 0xb8322a), box(1.8, 1.1, 0.05, 0, 3.4, 0.4, 0xe8e8e8), box(0.5, 0.04, 0.45, 0, 3.05, 0.65, red), box(0.06, 0.06, 0.5, 0, 3.3, 0.2, 0x55595c)]);
   const goal = merge([box(0.1, 2, 0.1, -1.5, 1, 0, 0xffffff), box(0.1, 2, 0.1, 1.5, 1, 0, 0xffffff), box(3.1, 0.1, 0.1, 0, 2, 0, 0xffffff)]);
   const sets: [THREE.BufferGeometry, THREE.Matrix4[]][] = [[swing, []], [slide, []], [sand, []], [hoop, []], [goal, []]];
   const r = rng(12);
@@ -146,5 +147,5 @@ function stops(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
 
 export function buildProps(scene: THREE.Scene, col: Collision) {
   const mat = painted();
-  fences(scene, col, mat); lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col, mat); stops(scene, col, mat); buildYard(scene, col); buildPlaces(scene, col);
+  fences(scene, col, mat); lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col, mat); stops(scene, col, mat); buildYard(scene, col); buildPlaces(scene, col); buildSchool(scene, col);
 }
