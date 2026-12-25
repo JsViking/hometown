@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { town, inPlay, centroid, rng, type Building, type P2 } from './map';
 import { T, noiseTexture, box, merge, paint, place, painted, instanced, sign } from './util';
 import type { Collision } from './collision';
-import { yardBench } from './yard';
+import { yardBench, slatBench } from './yard';
 
 /** How one bay (a vertical strip of wall) looks. */
 const PLAIN = 0, TILED = 1, STAIR = 2, SMOOTH = 3;
@@ -22,7 +22,7 @@ const S = (s: Partial<Style>): Style => ({
   win: [1.5, 1.45], loggia: 0xd9d9d6, seams: 1, street: 'W', yard: 'W', end: '_W_', endMax: 0, ...s,
 });
 const STYLES: Record<string, Style> = {
-  white: S({ endMax: 20, yard: 'WWWSWWW', street: 'LWWLWWL', accent: 0xc4820f, base: 0xc2b9a3, plinth: 1.2, plinthColor: 0x2b2c2e }),
+  white: S({ endMax: 20, yard: 'WWWSWWW', street: 'LWWLWWL', accent: 0xcb7a22, base: 0xcfc8b7, plinth: 1.2, plinthColor: 0x57585c }),
   blue: S({ endMax: 20, base: 0xd3d4d0, accent: 0x5b93b5, loggia: 0xb9b2a2, street: 'LAAAL', yard: 'LAASAAL', end: '____', win: [1.45, 1.45], plinth: 1.1 }),
   slab: S({ endMax: 20, base: 0xd3d5d3, loggia: 0xe6e5e0, bay: 3.06, street: 'LLLLLLLLLLLL', yard: 'WWWWWLLWWWWW', end: '_W__W', win: [1.9, 1.5], plinth: 1.2, plinthColor: 0x25272a, top: 1.4 }),
   tower: S({ endMax: 20, base: 0xc9ccca, accent: 0xa8adae, loggia: 0xb8b2a6, street: 'LWWL', yard: 'LWWL', end: 'W_LW', top: 1.6 }),
@@ -62,7 +62,9 @@ function wallMaterial() {
   const tiled = mix(accent.mul(1.35), accent, smoothstep(0.02, 0.1, tj)).mul(n.g.mul(0.3).add(0.85));
   // stairwell: accent field with light vertical ribs and a cross rib on every floor
   const rib = smoothstep(0.42, 0.45, abs(fract(s.mul(3)).sub(0.5))).max(smoothstep(0.455, 0.47, abs(cell.sub(0.5))));
-  const stair = mix(accent, vec3(0.8), rib);
+  // 2 к2 has five thin ribs, and the cross ribs run along the floor slabs
+  const own = step(grid.w, -0.5), five = smoothstep(0.13, 0.1, abs(fract(s.sub(0.035).div(0.19)).sub(0.5))).mul(step(abs(s.sub(0.51)), 0.44));
+  const stair = mix(accent, vec3(0.8), mix(rib, five.max(smoothstep(0.478, 0.484, abs(cell.sub(0.5)))), own));
   const is = (k: number) => step(abs(kind.sub(k)), 0.5);
   const above = smoothstep(0, 0.01, f);
   let c = base.mul(n.r.mul(0.12).add(0.94));
@@ -76,7 +78,8 @@ function wallMaterial() {
   c = mix(c, vec3(0.1, 0.13, 0.17), farWin);
   // whitewashed ground floor
   c = mix(c, vec3(0.8, 0.8, 0.77).mul(n.r.mul(0.14).add(0.9)).mul(seam.mul(0.2).add(0.8)), step(grid.w, -0.5).mul(step(f, 1)));
-  mat.colorNode = mix(plinthC.mul(n.a.mul(0.3).add(0.8)), c, step(grid.y, y));
+  const plinth = plinthC.mul(n.a.mul(0.3).add(0.8)).mul(mix(float(1), smoothstep(0.01, 0.05, tj).mul(0.3).add(0.7), own));
+  mat.colorNode = mix(plinth, c, step(grid.y, y));
   mat.roughnessNode = mix(float(0.9), float(0.25), farWin);
   return mat;
 }
@@ -131,6 +134,35 @@ function porchGeo(accent: number) {
   return merge(g);
 }
 
+/** How far the entrances of 2 к2 stand to the right of their stairwells. */
+export const PORCH_SHIFT = 2.4;
+/** Entrance of 2 к2, from a photo: a wide canopy on one post, a lattice before the side door, a concrete platform with steps and a steel ramp. */
+function porchWhite() {
+  const DARK = 0x353b3b, SAND = 0xd6a35c, CONCRETE = 0x8f9294, LATTICE = 0x6a7267, WHITE = 0xe9eae8, F = 0.48, TOP = 2.95, g: THREE.BufferGeometry[] = [];
+  const plate = (w: number, h: number, y: number, c: number) => {
+    const s = new THREE.Shape(([[-2.5, 0], [2.5, 0], [w, 2.3], [w, 3], [-w, 3], [-w, 2.3]] as const).map(([x, z]) => new THREE.Vector2(x, z)));
+    return paint(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, y + h, 0), c);
+  };
+  g.push(plate(3.1, 0.34, TOP + 0.06, 0x7f868b), plate(3.02, 0.06, TOP, WHITE), plate(3.14, 0.04, TOP + 0.4, 0x666c70));
+  // the wall under it with two steel doors
+  g.push(box(4.7, TOP, 0.1, 0, TOP / 2, 0.05, SAND), box(1.8, 2.3, 0.08, 0.8, F + 1.15, 0.13, DARK), box(1.62, 0.26, 0.04, 0.8, F + 2.1, 0.17, 0x6d7a80), box(1.8, 0.05, 0.1, 0.8, F + 1.93, 0.14, 0x262b2b), box(0.03, 1.9, 0.1, 0.62, F + 0.96, 0.14, 0x1f2323),
+    box(0.17, 0.42, 0.04, 0.14, F + 1.25, 0.19, 0xb9bec1), box(0.11, 0.1, 0.03, 0.14, F + 1.35, 0.215, 0x2d5fa0), box(0.04, 0.3, 0.07, 0.75, F + 1.05, 0.21, 0xc9ccce),
+    box(1.15, 1.9, 0.08, -1.25, F + 0.95, 0.13, DARK), box(0.05, 0.22, 0.07, -1.0, F + 1, 0.2, 0xc9ccce), box(0.95, 0.07, 0.12, 0.7, TOP - 0.06, 0.9, 0xf2f2ee));
+  // platform, two steps, a sloping steel sheet over their right end
+  g.push(box(5.9, F - 0.03, 2.5, 0, (F - 0.03) / 2, 1.25, CONCRETE), box(5.7, 0.04, 2.4, 0, F - 0.015, 1.22, 0x7c6f60));
+  for (const [h, z] of [[0.32, 2.66], [0.16, 2.98]]) g.push(box(2.9, h, 0.32, 0.85, h / 2, z, 0xa0a3a3));
+  const run = 1.5, a = Math.atan2(F - 0.02, run), l = Math.hypot(run, F);
+  g.push(box(1.15, 0.04, l, 0, 0, 0, 0x8a7a6b).rotateX(a).translate(1.85, F / 2 + 0.03, 2.4 + run / 2));
+  for (const x of [1.29, 2.41]) g.push(box(0.05, 0.1, l, 0, 0, 0, 0xa2a7a9).rotateX(a).translate(x, F / 2 + 0.05, 2.4 + run / 2));
+  // post, handrail, lattice
+  g.push(box(0.18, TOP - F, 0.24, -0.42, (TOP + F) / 2, 2.1, WHITE));
+  g.push(box(0.05, 0.9, 0.05, -0.42, F + 0.45, 2.42, 0x7c8184), box(0.05, 0.9, 0.05, -0.42, 0.45, 3.1, 0x7c8184), box(0.05, 0.05, 0.84, 0, 0, 0, 0x7c8184).rotateX(Math.atan2(F, 0.68)).translate(-0.42, 0.9 + F / 2, 2.76));
+  const xs = [-1.82, -1.52, -1.24, -0.96, -0.68];
+  for (const x of xs) g.push(box(0.05, TOP - F, 0.05, x, (TOP + F) / 2, 2.1, LATTICE));
+  [[0.3, 1.05, 1.75, 2.4], [0.55, 0.8, 1.5, 2.1], [0.2, 1.2, 1.9, 2.4], [0.7, 1.0, 1.65, 2.15]].forEach((ys, i) => ys.forEach((y) => g.push(box(xs[i + 1] - xs[i], 0.05, 0.04, (xs[i] + xs[i + 1]) / 2, F + y, 2.1, LATTICE))));
+  return merge(g);
+}
+
 /** Drops points that lie on a straight line, so a facade split into sections becomes one wall. */
 function simplify(ring: P2[]) {
   return ring.filter((p, i) => {
@@ -164,7 +196,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
   const winCache = new Map<string, ReturnType<typeof windowGeo>>();
   const attrs = { position: [] as number[], normal: [] as number[], face: [] as number[], grid: [] as number[], base: [] as number[], accent: [] as number[], plinthC: [] as number[] };
   const farAttrs = structuredClone(attrs);
-  const porch = porchGeo(0xdfae82), porchBlue = porchGeo(0x9aa6ad), porches: THREE.Matrix4[] = [], porchesBlue: THREE.Matrix4[] = [], benches: THREE.Matrix4[] = [];
+  const porch = porchWhite(), porchBlue = porchGeo(0x9aa6ad), porches: THREE.Matrix4[] = [], porchesBlue: THREE.Matrix4[] = [], benches: THREE.Matrix4[] = [], benchesWhite: THREE.Matrix4[] = [];
   const C = new THREE.Color();
 
   for (const b of town.buildings) {
@@ -185,7 +217,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
       const q = ring[(i + 1) % ring.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
       if (L < 0.05) return;
       const dx = (q[0] - p[0]) / L, dz = (q[1] - p[1]) / L, nx = dz, nz = -dx, yaw = Math.atan2(nx, nz);
-      const long = L > 20;
+      const long = L > 20, white = b.style === 'white';
       // the yard side of 2 к2 looks west; elsewhere it looks towards the block's middle
       const yard = b.num === '2 к2' ? nx < 0 : (-120 - (p[0] + q[0]) / 2) * nx + (-20 - (p[1] + q[1]) / 2) * nz > 0;
       const pat = L <= st.endMax ? st.end : yard ? st.yard : st.street;
@@ -209,21 +241,32 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
           if (ch === 'L') { put(logs, w.toFixed(2), place(mx, y, mz, yaw)); continue; }
           if (ch === 'S') {
             if (f === 0) continue;
+            if (white) { for (const o of [-0.16, 1.08]) put(wins, '0.6x0.85', place(mx + dx * o + nx * 0.02, y + st.fh * 0.3, mz + dz * o + nz * 0.02, yaw)); continue; }
             for (const o of [-1, 1]) put(wins, '0.75x0.9', place(mx + dx * o * w * 0.17 + nx * 0.02, y + st.fh * 0.5, mz + dz * o * w * 0.17 + nz * 0.02, yaw));
             continue;
           }
+          if (white && f === 0 && yard && pat[(k + n - 1) % pat.length] === 'S') continue; // the entrance is here
           const ww = Math.min(st.win[0], w - 0.7);
           if (ww < 0.5) continue;
           put(wins, `${ww.toFixed(1)}x${st.win[1]}`, place(mx + nx * 0.02, y + st.fh * 0.55, mz + nz * 0.02, yaw));
         }
         if (ch === 'S') {
-          (b.style === 'white' ? porches : porchesBlue).push(place(mx, 0, mz, yaw));
-          // local +x of the porch, and a bench on that side of the path, facing it
-          // (2 к1 has its pavement closer to the wall, so there it stands on the lawn, facing the drive)
-          const tight = b.num === '2 к1', a = tight ? 5.6 : 3.1, o = tight ? 2.8 : 5.2, face = tight ? yaw : yaw - Math.PI / 2;
-          const rx = nz, rz = -nx, bx = mx + rx * a + nx * o, bz = mz + rz * a + nz * o;
-          benches.push(place(bx, 0, bz, face));
-          col.box(bx, bz, 1, 0.3, face, 0.9);
+          const rx = nz, rz = -nx; // local +x of the porch
+          if (white) {
+            const X = mx + rx * PORCH_SHIFT, Z = mz + rz * PORCH_SHIFT;
+            porches.push(place(X, 0, Z, yaw));
+            // the lattice and the post, the bench on the left of the path with a litter bin at its far end
+            col.box(X - rx * 1.1 + nx * 2.1, Z - rz * 1.1 + nz * 2.1, 0.78, 0.12, yaw, 3);
+            const bx = X - rx * 3.9 + nx * 4.6, bz = Z - rz * 3.9 + nz * 4.6;
+            benchesWhite.push(place(bx, 0, bz, yaw + Math.PI / 2 - 0.12));
+            col.box(bx + nx * 0.25, bz + nz * 0.25, 1.45, 0.35, yaw + Math.PI / 2, 0.9);
+            continue;
+          }
+          porchesBlue.push(place(mx, 0, mz, yaw));
+          // a bench on that side of the path, facing the drive: the pavement of 2 к1 runs close to the wall, so it stands on the lawn
+          const a = 5.6, o = 2.8, bx = mx + rx * a + nx * o, bz = mz + rz * a + nz * o;
+          benches.push(place(bx, 0, bz, yaw));
+          col.box(bx, bz, 1, 0.3, yaw, 0.9);
           for (const o of [2.6, -2.75]) col.box(mx + rx * o + nx * 1.25, mz + rz * o + nz * 1.25, 0.15, 1.25, yaw, 3);
         }
       }
@@ -281,5 +324,5 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
     m.castShadow = near; m.receiveShadow = true;
     scene.add(m);
   }
-  scene.add(instanced(porch, solidMat, porches), instanced(porchBlue, solidMat, porchesBlue), instanced(yardBench(), solidMat, benches));
+  scene.add(instanced(porch, solidMat, porches), instanced(porchBlue, solidMat, porchesBlue), instanced(yardBench(), solidMat, benches), instanced(slatBench(), solidMat, benchesWhite));
 }

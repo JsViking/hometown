@@ -23,7 +23,7 @@ const HOUSE = new Strip([-16.9, -53.2], [0.304, 0.9527], [-0.9527, 0.304]);
 const SOUTH = new Strip([10, 86], [-0.64, 0.768], [-0.768, -0.64]);
 
 const STEP = 23.24;
-const ENTRANCES = ['574–621', '622–669', '670–717', '718–765', '766–813', '814–860'].map((flats, i) => ({ ref: i + 1, flats, s: i * STEP }));
+const ENTRANCES = ['574–621', '622–669', '670–717', '718–765', '766–813', '814–860'].map((flats, i) => ({ ref: i + 1, flats, s: i * STEP + 2.4 })); // 2.4 is PORCH_SHIFT of buildings.ts
 
 const PLAYGROUND: P2[] = [[-40.7, 103.6], [-26.2, 98.2], [-19.9, 104.8], [-29.8, 115]];
 const SAND: P2[] = [[25.8, -66.1], [31.2, -67.5], [33, -60.7], [36, -61.5], [37.8, -54.7], [35.8, -54.2], [38.7, -43.4], [31.3, -41.4], [28.9, -50.4], [23.6, -49], [20.5, -60.5], [26.9, -62.2]];
@@ -109,14 +109,14 @@ export const YARD = {
   /** Grass where the map would put a pavement beside the street. */
   lawns: MAGNIT_GROUND.lawns,
   /** Asphalt pavement along the kerb and the paths to the entrances, behind a kerb. */
-  walks: [HOUSE.quad(55.6, 57.6, BAY, FENCE + 0.6), ...GARDEN_GROUND.walks, NORTH_WALK, LANE_WALK, HOUSE.quad(-6.2, 129, 8.4, KERB + 0.1), ...ENTRANCES.map((e) => HOUSE.quad(e.s - 2.5, e.s + 2.5, 1, KERB)),
+  walks: [HOUSE.quad(55.6, 57.6, BAY, FENCE + 0.6), ...GARDEN_GROUND.walks, NORTH_WALK, LANE_WALK, HOUSE.quad(-6.2, 129, 8.4, KERB + 0.1), ...ENTRANCES.map((e) => HOUSE.quad(e.s - 3.1, e.s + 3.1, 1, KERB)),
     BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.3, s + 2.3, 1, 6.2)), BLUE_BACK.quad(0, 134, 0.6, 2.2), ...FORECOURTS.walks, ...MAGNIT_GROUND.walks, ...SCHOOL_GROUND.walks],
   /** No kerbs here: paths and drives go through on the level. */
   flush: [HOUSE.quad(55.7, 57.5, BAY, FENCE + 1), ...GARDEN_GROUND.flush, ...MAGNIT_GROUND.flush],
   /** Kept free of random trees; the lawn and the islands are planted by hand. */
   noTrees: [...GARDEN_GROUND.noTrees, LANE.quad(3, 172, 0.3, 14.4), HOUSE.quad(-14, 136, 0, FENCE + 0.8), SOUTH.quad(6, 66, 0, 10), SAND, BLUE_YARD.quad(-5, 125, 0, 18.6), BLUE_BACK.quad(-2, 160, 0, 15.4), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, ...FORECOURTS.walks, ...MAGNIT_GROUND.asphalt, ...MAGNIT_GROUND.walks, ...MAGNIT_GROUND.noTrees, ...SCHOOL_GROUND.noTrees],
   /** Porches, their paths and benches: no bushes here. */
-  porch: (x: number, z: number) => ENTRANCES.some((e) => HOUSE.has(x, z, e.s - 4, e.s + 5, -1, 11)) || BLUE_DOORS.some((s) => BLUE_YARD.has(x, z, s - 8.5, s + 8.5, -1, 7)),
+  porch: (x: number, z: number) => ENTRANCES.some((e) => HOUSE.has(x, z, e.s - 6, e.s + 4.5, -1, 11)) || BLUE_DOORS.some((s) => BLUE_YARD.has(x, z, s - 8.5, s + 8.5, -1, 7)),
   /** Places where cars and lamps are set by hand. */
   own: (x: number, z: number) => HOUSE.has(x, z, -13, 136, 3, 25) || SOUTH.has(x, z, 6, 66, 1, 10) || nearOwn(x, z) || [...FORECOURTS.asphalt, ...FORECOURTS.walks, ...MAGNIT_GROUND.asphalt, ...MAGNIT_GROUND.walks].some((p) => inside(x, z, p)),
 };
@@ -155,7 +155,7 @@ export function yardCars() {
 /** Birches and a few broad trees on the lawn under the windows: [x, z, species, size]. */
 export function yardTrees() {
   const out: [number, number, number, number][] = [];
-  const row: [number, number, number, number][] = [[6.8, 5.6, 0, 0.95], [9.6, 6.8, 1, 0.8], [13.2, 5.4, 0, 1.05], [17.6, 6.4, 2, 0.75]];
+  const row: [number, number, number, number][] = [[6.8, 5.6, 0, 0.95], [9.6, 6.8, 1, 0.8], [13.2, 5.4, 0, 1.05], [16, 6.6, 2, 0.75]];
   ENTRANCES.forEach((e, i) => row.forEach(([s, o, kind, k], j) => {
     if ((i * 3 + j) % 5 === 4 || e.s + s > 126) return;
     const p = HOUSE.at(e.s + s + ((i * 7 + j * 3) % 5) * 0.3, o);
@@ -238,6 +238,24 @@ export function yardBench() {
   return merge(g);
 }
 
+/** Bench of 2 к2, from a photo: wooden slats on bent green tubes; the seat looks along local +z, the bin on its stand is at -x. */
+export function slatBench() {
+  const g: THREE.BufferGeometry[] = [], WOOD = [0xb39b7a, 0xa88f6f, 0xbda585], TUBE = 0x2c7f69, BIN = 0x76848c, dark = 0x2c3a4a;
+  const slat = (y: number, z: number, tilt: number, i: number) => g.push(box(2.3, 0.035, 0.1, 0, 0, 0, WOOD[i % 3]).rotateX(tilt).translate(0, y, z));
+  for (let i = 0; i < 5; i++) slat(0.45 - i * 0.012, 0.26 - i * 0.115, -0.1, i);
+  for (let i = 0; i < 5; i++) slat(0.52 + i * 0.105, -0.3 - i * 0.045, 1.17, i + 1);
+  // each side is one tube: up from the front foot, over as an arm rest, down to the back
+  const path: [number, number][] = [[0.42, 0], [0.36, 0.42], [0.28, 0.6], [0.12, 0.69], [-0.1, 0.66], [-0.27, 0.5], [-0.4, 0.2], [-0.46, 0]];
+  for (const x of [-1.02, 1.02]) {
+    path.slice(1).forEach(([z, y], i) => { const [z0, y0] = path[i], l = Math.hypot(z - z0, y - y0); g.push(box(0.05, 0.05, l + 0.03, 0, 0, 0, TUBE).rotateX(-Math.atan2(y - y0, z - z0)).translate(x, (y + y0) / 2, (z + z0) / 2)); });
+    g.push(box(0.05, 0.05, 0.68, x, 0.41, 0.03, TUBE), box(0.05, 0.62, 0.05, 0, 0.3, 0, TUBE).rotateX(-0.4).translate(x, 0.42, -0.28));
+  }
+  g.push(cyl(0.17, 0.2, 0.46, -1.6, 0.52, 0, BIN, 14), cyl(0.21, 0.21, 0.03, -1.6, 0.86, 0, 0x9fa9ae, 14));
+  for (const z of [-0.23, 0.23]) g.push(box(0.04, 0.87, 0.04, -1.6, 0.44, z, dark));
+  g.push(box(0.04, 0.04, 0.46, -1.6, 0.26, 0, dark), box(0.3, 0.04, 0.04, -1.6, 0.02, -0.23, dark), box(0.3, 0.04, 0.04, -1.6, 0.02, 0.23, dark));
+  return merge(g);
+}
+
 const flat = (pts: P2[], hole: P2[] | null, y: number, mat: THREE.Material) => {
   const v = (p: P2) => new THREE.Vector2(p[0], -p[1]), shape = new THREE.Shape(pts.map(v));
   if (hole) shape.holes.push(new THREE.Path(hole.map(v)));
@@ -250,10 +268,12 @@ export function buildYard(scene: THREE.Scene, col: Collision) {
   const mat = painted();
 
   for (const e of ENTRANCES) {
-    const p = HOUSE.at(e.s, 2.93), yaw = Math.atan2(HOUSE.n[0], HOUSE.n[1]);
-    const plate = sign(`Подъезд ${e.ref}  ·  кв. ${e.flats}`, 3.6, 0.36, '#eef0ee', '#1d2a44');
-    plate.position.set(p[0], 3.27, p[1]); plate.rotation.y = yaw;
-    scene.add(plate);
+    const p = HOUSE.at(e.s + 2.02, 0.12), yaw = Math.atan2(HOUSE.n[0], HOUSE.n[1]);
+    for (const [text, y] of [[`Подъезд ${e.ref}`, 2.22], [`кв. ${e.flats}`, 2.07]] as const) {
+      const plate = sign(text, 0.56, 0.15, '#eef0ee', '#1d2a44');
+      plate.position.set(p[0], y, p[1]); plate.rotation.y = yaw;
+      scene.add(plate);
+    }
   }
 
   // rubbish shelters
