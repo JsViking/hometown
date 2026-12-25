@@ -4,7 +4,7 @@ import { town, TURN, type P2 } from './map';
 import { masonry } from './textures';
 import { box, cyl, merge, painted, sign } from './util';
 import { Face } from './places';
-import { shopGlass } from './rooms';
+import { Halls, type Hall } from './halls';
 import type { Collision } from './collision';
 
 /** Along Псковская street, `s` from the western end; the corner with the open passage is cut off in map.ts. */
@@ -73,7 +73,7 @@ function buildTurn(scene: THREE.Scene, col: Collision) {
 
 export function buildMagnit(scene: THREE.Scene, col: Collision) {
   buildTurn(scene, col);
-  const solid: THREE.BufferGeometry[] = [], fine: THREE.BufferGeometry[] = [], glass: THREE.BufferGeometry[] = [];
+  const solid: THREE.BufferGeometry[] = [], fine: THREE.BufferGeometry[] = [], halls = new Halls();
   const put = (f: Face, g: THREE.BufferGeometry, s: number, o = 0, list = solid) => { const [x, z] = f.at(s, o); list.push(g.rotateY(f.yaw).translate(x, 0, z)); };
   const slab = (f: Face, w: number, h: number, d: number, s: number, y: number, o: number, c: number, list = solid) => put(f, box(w, h, d, 0, y, 0, c), s, o, list);
   /** The same by its edges: from s0 to s1 and from y0 to y1. */
@@ -85,8 +85,8 @@ export function buildMagnit(scene: THREE.Scene, col: Collision) {
     m.position.set(x, y, z); m.rotation.y = f.yaw; scene.add(m);
   };
   const WHITE = 0xe4e6e7, RED = 0xd3121b, REDS = '#d3121b', SEAM = 0xa9adb0, DARK = 0x24272a, STEEL = 0x9ba1a5, STONE = 0xa7a49d, YELLOW = 0xd2a92c;
-  const window = (f: Face, s: number, y0: number, y1: number, w: number, o: number, frame = 0xe9eae8, parts = 2, cross = 0) => {
-    panel(f, s - w / 2, s + w / 2, y0, y1, o, 0.03, 0x5a6872, glass);
+  const window = (f: Face, s: number, y0: number, y1: number, w: number, o: number, room: Hall, frame = 0xe9eae8, parts = 2, cross = 0) => {
+    halls.pane(f, s - w / 2, s + w / 2, y0, y1, o + 0.015, room);
     for (const y of [y0, y1]) slab(f, w + 0.08, 0.08, 0.08, s, y, o + 0.03, frame, fine);
     for (let i = 0; i <= parts; i++) slab(f, 0.08, y1 - y0, 0.08, s - w / 2 + (w * i) / parts, (y0 + y1) / 2, o + 0.03, frame, fine);
     if (cross) slab(f, w, 0.07, 0.07, s, y0 + (y1 - y0) * cross, o + 0.03, frame, fine);
@@ -129,16 +129,20 @@ export function buildMagnit(scene: THREE.Scene, col: Collision) {
     for (let s = s0 + 1.8; s < s1 - 0.6; s += 1.8) panel(f, s - 0.012, s + 0.012, foot ? PLINTH : 0, BAND, o + 0.122, 0.01, SEAM, fine);
   };
 
+  /** What is behind the windows, by the names over them. */
+  const MARKET: Hall = { kind: 'magnit', s0: 8, s1: 45.2, floor: FLOOR, high: 2.9, deep: 9, middle: 5, close: 2 }, KITCHEN: Hall = { kind: 'kitchen', s0: 45.4, s1: 52.6, floor: FLOOR, high: 2.9, middle: 2 };
+  const FARM: Hall = { kind: 'farm', s0: 7.4, s1: 16.8, floor: 0.75, high: 3.1 };
+
   // ---- along the street: windows between white piers
   const L = STREET.L, windows = [15.2, 17.6, 23.2, 26.7, 36.4, 38.8, 41.2, 43.9, 47.2, 50], W = 1.7;
   band(STREET, 0, L, [[48.7, 51.1], [53.7, 57.1]]); band(WEST, 0, WEST.L); white(WEST, 0, WEST.L);
   const holes: [number, number][] = [[1.5, 7], [11.8, 13.2], ...windows.map((s): [number, number] => [s - W / 2, s + W / 2]), NICHE].sort((a, b) => a[0] - b[0]) as [number, number][];
   let from = 0;
   for (const [a, b] of [...holes, [L + 0.05, L + 0.05]]) { if (a - from > 0.05) white(STREET, from, a); from = b; }
-  for (const s of windows) { window(STREET, s, 1.35, BAND, W, 0.05, 0xe9eae8, 2, 0.38); panel(STREET, s - W / 2, s + W / 2, PLINTH, 1.32, 0.05, 0.1, WHITE); panel(STREET, s - W / 2, s + W / 2, 0, PLINTH, 0.04, 0.1, DARK); slab(STREET, W, 0.05, 0.25, s, 1.32, 0.12, 0xc3c7c9, fine); }
+  for (const s of windows) { window(STREET, s, 1.35, BAND, W, 0.05, s > 45 ? KITCHEN : MARKET, 0xe9eae8, 2, 0.38); panel(STREET, s - W / 2, s + W / 2, PLINTH, 1.32, 0.05, 0.1, WHITE); panel(STREET, s - W / 2, s + W / 2, 0, PLINTH, 0.04, 0.1, DARK); slab(STREET, W, 0.05, 0.25, s, 1.32, 0.12, 0xc3c7c9, fine); }
   cage(10.2, 1.7); cage(20.4, 1.4); cage(31.6, 2.4);
   // staff door on small steps
-  panel(STREET, 11.8, 13.2, 0, BAND, 0.02, 0.06, WHITE); window(STREET, 12.5, 0.55, 2.75, 1, 0.07, 0xe9eae8, 1, 0.4); slab(STREET, 1.5, 0.5, 0.9, 12.5, 0.25, 0.45, STONE);
+  panel(STREET, 11.8, 13.2, 0, BAND, 0.02, 0.06, WHITE); window(STREET, 12.5, 0.55, 2.75, 1, 0.07, { ...MARKET, floor: 0.5, close: 0 }, 0xe9eae8, 1, 0.4); slab(STREET, 1.5, 0.5, 0.9, 12.5, 0.25, 0.45, STONE);
   { const end = steps(STREET, 12.5, 1.5, 0.5, 0.9, STONE); for (const s of [11.8, 13.2]) rail(STREET, s, 0.8, end, 0.5, 0); wall(STREET, 11.7, 13.3, 0, end, 0.6); }
   // delivery gate under a canopy on two square posts
   panel(STREET, 1.5, 7, 0, BAND, 0.02, 0.06, WHITE); door(STREET, 4.3, 0.25, 2.2, 2.9, 0xeceeee, 0.08); panel(STREET, 4.29, 4.31, 0.25, 3.15, 0.13, 0.01, SEAM, fine);
@@ -153,13 +157,13 @@ export function buildMagnit(scene: THREE.Scene, col: Collision) {
   panel(STREET, n0, n1, 0, FLOOR, (PORCH - DEEP) / 2, PORCH + DEEP, STONE); panel(FRONT, e0, DEEP, 0, FLOOR, (NEAR - L + n1) / 2, NEAR + L - n1, STONE);
   panel(STREET, n0, L - 0.05, BAND, H, -DEEP / 2 - 0.02, DEEP, WHITE); panel(STREET, n0, L, H, H + 0.04, -DEEP / 2, DEEP, 0x4a4a4c);
   panel(STREET, n0, L - 0.02, FLOOR, BAND, back, 0.1, WHITE); for (const y of [1.45, 2.15, 2.85]) panel(STREET, n0, L - 0.02, y - 0.012, y + 0.012, back + 0.055, 0.01, SEAM, fine);
-  window(STREET, nm + 0.4, FLOOR + 0.05, 3.2, 2.2, back + 0.08, 0xdfe2e4, 2, 0.88); slab(STREET, 0.05, 0.5, 0.06, nm + 0.52, 1.95, back + 0.18, STEEL, fine); slab(STREET, 0.05, 0.5, 0.06, nm + 0.28, 1.95, back + 0.18, STEEL, fine);
+  window(STREET, nm + 0.4, FLOOR + 0.05, 3.2, 2.2, back + 0.08, { kind: 'pharmacy', s0: n0 - 1, s1: L + 1.5, floor: FLOOR, high: 2.75 }, 0xdfe2e4, 2, 0.88); slab(STREET, 0.05, 0.5, 0.06, nm + 0.52, 1.95, back + 0.18, STEEL, fine); slab(STREET, 0.05, 0.5, 0.06, nm + 0.28, 1.95, back + 0.18, STEEL, fine);
   // the pier left standing on the corner
   panel(STREET, n1, L - 0.03, 0, BAND, -e0 / 2, e0, WHITE); wall(FRONT, -0.1, e0, n1 - L, 0.1, H);
   // the way into «Магнит» at the far end, in a red surround
   const far = n0 - L;
   white(FRONT, 0.05, DEEP - 0.05, far - 0.05); panel(FRONT, 1.55, DEEP - 0.08, FLOOR, 3.3, far + 0.1, 0.06, RED);
-  window(FRONT, 2.65, FLOOR + 0.04, 2.95, 0.95, far + 0.14, 0x4b5156, 1); slab(FRONT, 0.04, 0.4, 0.05, 2.3, 1.95, far + 0.22, STEEL, fine);
+  window(FRONT, 2.65, FLOOR + 0.04, 2.95, 0.95, far + 0.14, { kind: 'magnit', s0: -1.5, s1: 11, floor: FLOOR, high: 2.75, deep: 9, middle: 5, close: 1.8 }, 0x4b5156, 1); slab(FRONT, 0.04, 0.4, 0.05, 2.3, 1.95, far + 0.22, STEEL, fine);
   for (const [s, y] of [[1.87, 2.35], [1.87, 1.95]]) slab(FRONT, 0.22, 0.3, 0.01, s, y, far + 0.137, 0xf2f2ee, fine);
   for (const s of [nm - 0.9, nm + 0.9]) slab(STREET, 0.9, 0.04, 0.14, s, BAND - 0.02, -1.6, 0xf6f6f2, fine);
   text(STREET, 'АПТЕКА', 3.2, 0.9, REDS, '#0c8a45', 55.4, 4.15, 0.46); text(STREET, 'Кухня', 2.2, 0.85, REDS, '#ffffff', 49.9, 4.15, 0.46);
@@ -215,10 +219,10 @@ export function buildMagnit(scene: THREE.Scene, col: Collision) {
     if (right) panel(F, s1 - 0.08, s1 + 0.08, 0, y1 + 0.16, 0.12, 0.16, DARK);
   };
   panel(F, M - 0.02, M + 0.16, 0, 5.1, 0.1, 0.2, DARK); panel(F, E - 0.1, E + 0.08, 0, 5.1, 0.08, 0.2, DARK);
-  frame(M, 11.2, 3.75, false); window(F, 9.4, 2.9, 3.6, 3.2, 0.1, 0x33373a, 5);
-  frame(12.2, 16.5, 3.85); window(F, 14.4, 2.95, 3.7, 3.7, 0.1, 0x33373a, 5); slab(F, 4.3, 0.1, 0.9, 14.35, 2.62, 0.5, 0xe3dfcd); door(F, 15.85, 0.25, 0.9, 2, 0x26292c, 0.12);
+  frame(M, 11.2, 3.75, false); window(F, 9.4, 2.9, 3.6, 3.2, 0.1, FARM, 0x33373a, 5);
+  frame(12.2, 16.5, 3.85); window(F, 14.4, 2.95, 3.7, 3.7, 0.1, FARM, 0x33373a, 5); slab(F, 4.3, 0.1, 0.9, 14.35, 2.62, 0.5, 0xe3dfcd); door(F, 15.85, 0.25, 0.9, 2, 0x26292c, 0.12);
   slab(F, 0.55, 0.42, 0.03, 19.6, 2.35, 0.1, 0xd9c21e);
-  frame(20.4, 23, 3.85); slab(F, 2.3, 2.8, 0.06, 21.7, 2.4, 0.1, 0xb06a34); window(F, 21.7, 0.98, 3.15, 1.8, 0.15, 0x8d9296, 2); slab(F, 3, 0.95, 1, 21.9, 0.475, 0.5, 0x8a7565);
+  frame(20.4, 23, 3.85); slab(F, 2.3, 2.8, 0.06, 21.7, 2.4, 0.1, 0xb06a34); window(F, 21.7, 0.98, 3.15, 1.8, 0.15, { kind: 'greens', s0: 20, s1: 24.5, floor: 0.85, high: 2.8, middle: 1.3 }, 0x8d9296, 2); slab(F, 3, 0.95, 1, 21.9, 0.475, 0.5, 0x8a7565);
   { const end = steps(F, 21.9, 3, 0.95, 1, 0x8a7565); wall(F, 20.4, 23.4, 0, end, 0.95); }
   // air conditioners behind a grille
   for (const s of [24.9, 26.5]) { slab(F, 1.4, 1.2, 0.8, s, 2.3, 0.75, 0xc9cbc6); slab(F, 1.2, 1.3, 0.7, s, 0.8, 0.75, 0xdcdedb); put(F, cyl(0.42, 0.42, 0.04, 0, 0, 0, 0x2d3033, 18).rotateX(Math.PI / 2).translate(0, 2.3, 0), s, 1.17); }
@@ -235,16 +239,16 @@ export function buildMagnit(scene: THREE.Scene, col: Collision) {
 
   // ---- the back passage and the little court under the tower
   panel(BACK, 0, BACK.L - 6, PLINTH, 5.02, 0.02, 0.1, 0xcabf97); panel(BACK, 0, BACK.L, 5.02, 5.2, 0.05, 0.2, DARK); panel(BACK, 0, BACK.L - 6, 0, PLINTH, 0.02, 0.14, DARK);
-  for (let s = 3; s < BACK.L - 10; s += 4.4) { window(BACK, s, 2.7, 3.9, 2.6, 0.08, 0x6d6248, 2); for (let i = -5; i <= 5; i++) slab(BACK, 0.03, 1.4, 0.03, s + i * 0.24, 3.3, 0.18, 0x5b5340, fine); }
+  for (let s = 3; s < BACK.L - 10; s += 4.4) { window(BACK, s, 2.7, 3.9, 2.6, 0.08, { ...MARKET, s0: 0, s1: BACK.L, floor: 0.75, high: 3.3, close: 0 }, 0x6d6248, 2); for (let i = -5; i <= 5; i++) slab(BACK, 0.03, 1.4, 0.03, s + i * 0.24, 3.3, 0.18, 0x5b5340, fine); }
   const C = COURT;
   panel(C, 4.4, C.L, 0, 2.9, 0.02, 0.06, 0x9a4b31); panel(C, 0, 4.4, 0, 2.9, 0.02, 0.1, 0xc4c5c0); panel(C, 0, C.L, 2.9, 5.2, 0.05, 0.16, 0xa9a9a2); panel(C, 0, C.L, 5.2, H + 0.05, 0.05, 0.24, 0x7d8082);
   for (let y = 0.3; y < 2.8; y += 0.3) panel(C, 4.4, C.L, y - 0.008, y + 0.008, 0.052, 0.01, 0x7e3b26, fine);
   door(C, 8.4, 0.05, 1, 2.2, 0x24272a, 0.08); slab(C, 0.9, 0.9, 0.04, 13.4, 1.5, 0.06, 0x7f2f22); panel(C, 3.9, 4.3, 0, 2.9, 0.14, 0.2, 0xb5b6b1);
   for (const s of [1.3, 1.75]) slab(C, 0.05, 3.6, 0.05, s, 4.3, 0.35, 0x3f4447, fine);
   for (let y = 2.7; y < 6; y += 0.32) slab(C, 0.45, 0.04, 0.04, 1.52, y, 0.35, 0x3f4447, fine);
-  const Q = POST; panel(Q, Q.L - 6.4, Q.L, 0, 5.1, 0.03, 0.07, 0xc79a58); panel(Q, 0, Q.L, 5.1, H + 0.05, 0.08, 0.2, 0x3a3630);
+  const Q = POST, SALON: Hall = { kind: 'salon', s0: Q.L - 6.4, s1: Q.L - 0.2, middle: 2.6 }; panel(Q, Q.L - 6.4, Q.L, 0, 5.1, 0.03, 0.07, 0xc79a58); panel(Q, 0, Q.L, 5.1, H + 0.05, 0.08, 0.2, 0x3a3630);
   text(Q, 'ПОЧТА РОССИИ', 4.6, 0.6, '#cfd2d2', '#1b4fa0', 3.4, 4.3, 0.1); text(Q, 'САЛОН КРАСОТЫ', 4.4, 0.5, '#c79a58', '#b0203a', Q.L - 3.2, 4.2, 0.09);
-  window(Q, 2.4, 1.3, 2.9, 2.2, 0.06); window(Q, Q.L - 5.3, 1.2, 2.9, 1.2, 0.1, 0xe9eae8, 1); window(Q, Q.L - 1.1, 1.2, 2.9, 1.2, 0.1, 0xe9eae8, 1); door(Q, Q.L - 3.2, 0.15, 1.2, 2.4, 0x24272a, 0.1); door(Q, 5, 0.15, 1.1, 2.2, 0x4e565c, 0.08);
+  window(Q, 2.4, 1.3, 2.9, 2.2, 0.06, { kind: 'post', s0: 0.3, s1: 6.6 }); window(Q, Q.L - 5.3, 1.2, 2.9, 1.2, 0.1, SALON, 0xe9eae8, 1); window(Q, Q.L - 1.1, 1.2, 2.9, 1.2, 0.1, SALON, 0xe9eae8, 1); door(Q, Q.L - 3.2, 0.15, 1.2, 2.4, 0x24272a, 0.1); door(Q, 5, 0.15, 1.1, 2.2, 0x4e565c, 0.08);
   // painted hatching where cars must not stand
   for (let s = 5; s < C.L - 0.4; s += 1.1) put(C, box(0.5, 0.012, 3.4, 0, 0.012, 0, 0x9c5a50).rotateY(0.5), s, 2.2, fine);
   for (let s = 1.5; s < 9; s += 0.9) slab(BACK, 0.4, 0.012, 4, s, 0.012, 2.6, 0x9c5a50, fine);
@@ -264,5 +268,5 @@ export function buildMagnit(scene: THREE.Scene, col: Collision) {
   }
 
   const mat = masonry(), add = (g: THREE.BufferGeometry[], m: THREE.Material, cast: boolean) => { const mesh = new THREE.Mesh(merge(g), m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
-  add(solid, mat, true); add(fine, mat, false); add(glass, shopGlass('shop', 0.85), false);
+  add(solid, mat, true); add(fine, mat, false); halls.build(scene);
 }

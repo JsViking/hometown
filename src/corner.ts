@@ -5,6 +5,7 @@ import { masonry } from './textures';
 import { T, box, cyl, merge, paint, painted, sign } from './util';
 import { BAKERY, Face, LODGE, LODGE_END, LODGE_WEST } from './places';
 import { shopGlass } from './rooms';
+import { Halls, type Hall } from './halls';
 import { Stains } from './stains';
 import type { Collision } from './collision';
 
@@ -12,7 +13,7 @@ type G = THREE.BufferGeometry;
 const SCRIPT = 'italic 700 "Monotype Corsiva", "Lobster", Georgia, serif';
 
 export function buildCorner(scene: THREE.Scene, col: Collision) {
-  const solid: G[] = [], fine: G[] = [], glass: G[] = [], tinted: G[] = [], wine: G[] = [];
+  const solid: G[] = [], fine: G[] = [], glass: G[] = [], tinted: G[] = [], wine: G[] = [], halls = new Halls();
   const put = (f: Face, g: G, s: number, o = 0, list = solid) => { const [x, z] = f.at(s, o); list.push(g.rotateY(f.yaw).translate(x, 0, z)); };
   const slab = (f: Face, w: number, h: number, d: number, s: number, y: number, o: number, c: number, list = solid) => put(f, box(w, h, d, 0, y, 0, c), s, o, list);
   /** By its edges: from s0 to s1, from y0 to y1; `o` is its middle. */
@@ -25,8 +26,8 @@ export function buildCorner(scene: THREE.Scene, col: Collision) {
   };
   const disc = (f: Face, r: number, d: number, c: number, s: number, y: number, o: number) => put(f, cyl(r, r, d, 0, 0, 0, c, 28).rotateX(Math.PI / 2).translate(0, y, 0), s, o, fine);
   /** Panes between upright bars. */
-  const panes = (f: Face, s0: number, s1: number, y0: number, y1: number, n: number, o: number, frame: number, pane: number, bar = 0.07, list = glass) => {
-    panel(f, s0, s1, y0, y1, o, 0.03, pane, list);
+  const panes = (f: Face, s0: number, s1: number, y0: number, y1: number, n: number, o: number, frame: number, pane: number, bar = 0.07, list: G[] | Hall = glass) => {
+    if (Array.isArray(list)) panel(f, s0, s1, y0, y1, o, 0.03, pane, list); else halls.pane(f, s0, s1, y0, y1, o + 0.015, list);
     for (const y of [y0, y1]) panel(f, s0 - bar / 2, s1 + bar / 2, y - bar / 2, y + bar / 2, o + 0.03, 0.07, frame, fine);
     for (let i = 0; i <= n; i++) { const s = s0 + ((s1 - s0) * i) / n; panel(f, s - bar / 2, s + bar / 2, y0, y1, o + 0.03, 0.07, frame, fine); }
   };
@@ -98,18 +99,19 @@ export function buildCorner(scene: THREE.Scene, col: Collision) {
   cream(K, 11, 11.8); cream(K, 21.1, 24.6); cream(K, 26.1, L - 0.6); panel(K, L - 0.6, L + 0.09, 0, 3.1, 0.06, 0.1, BROWN);
   // the shop window of the bakery: low foot, large panes, the door on the right
   panel(K, 11.8, 21.1, 0, 3.1, 0.03, 0.05, FRAME); panel(K, 11.8, 19.7, 0, 0.55, 0.09, 0.1, BROWN);
-  panes(K, 11.95, 15.15, 0.62, 2.95, 3, 0.09, FRAME, DARK, 0.09); panes(K, 15.95, 19.6, 0.62, 2.95, 3, 0.09, FRAME, DARK, 0.09);
+  const SHOES: Hall = { kind: 'shoes', s0: 11.1, s1: 13, deep: 2.6, middle: 1.1 }, BREAD: Hall = { kind: 'bakery', s0: 13.05, s1: 21.4 }, FOOD: Hall = { kind: 'grocery', s0: 21.6, s1: 30.4, deep: 5.5, middle: 2.6, close: 1 };
+  panes(K, 11.95, 13.02, 0.62, 2.95, 1, 0.09, FRAME, DARK, 0.09, SHOES); panes(K, 13.02, 15.15, 0.62, 2.95, 2, 0.09, FRAME, DARK, 0.09, BREAD); panes(K, 15.95, 19.6, 0.62, 2.95, 3, 0.09, FRAME, DARK, 0.09, BREAD);
   panel(K, 15.28, 15.82, 0.62, 2.95, 0.1, 0.06, 0xa8231d); text(K, 'ШАУРМА', 0.5, 0.13, '#a8231d', '#ffe9b0', 15.55, 2.2, 0.14); text(K, 'ГРИЛЬ', 0.5, 0.16, '#a8231d', '#ffe9b0', 15.55, 1.9, 0.14);
   text(K, 'ВЫПЕЧКА · ЗАКАЗ ШАУРМЫ', 3.1, 0.3, '#15211c', '#7be08a', 17.8, 2.72, 0.17);
-  for (const [s, y, w, h, c] of [[12.5, 1.5, 0.55, 0.75, 0xd8d2c2], [13.6, 1.35, 0.5, 0.5, 0xcf8a3a], [16.6, 1.5, 0.6, 0.8, 0xe2c79a], [18.9, 1.35, 0.5, 0.65, 0xc9d3da]] as const) { slab(K, w, h, 0.012, s, y, 0.112, c, fine); slab(K, w * 0.8, h * 0.4, 0.014, s, y + h * 0.18, 0.114, new THREE.Color(c).multiplyScalar(0.55).getHex(), fine); }
+  for (const [t, s, y, w, bg, fg] of [['КЛЮЧИ', 12.5, 0.82, 0.62, '#f2efe6', '#a8231d'], ['ГОРЯЧИЙ ХЛЕБ', 14.6, 0.8, 0.9, '#f3d9a0', '#5a2a12'], ['ПИРОЖКИ', 16.55, 0.8, 0.85, '#a8231d', '#ffe9b0'], ['КОФЕ С СОБОЙ', 19, 0.8, 0.95, '#2f2320', '#f0e2c4']] as const) text(K, t, w, 0.2, bg, fg, s, y, 0.115);
   disc(K, 0.13, 0.02, 0xc4242a, 12.35, 2.35, 0.13); disc(K, 0.085, 0.02, 0xf2f2ee, 12.35, 2.35, 0.14);
   /** A glazed door in a dark frame with a low step before it. */
-  const entrance = (s0: number, s1: number) => {
-    const m = (s0 + s1) / 2; panel(K, s0, s1, 0, 3.1, 0.05, 0.08, FRAME); panes(K, s0 + 0.14, s1 - 0.14, 2.35, 2.95, 1, 0.12, FRAME, DARK);
-    panes(K, s0 + 0.14, s1 - 0.14, 0.75, 2.22, 2, 0.12, FRAME, DARK); panel(K, s0 + 0.14, s1 - 0.14, 0.16, 0.7, 0.12, 0.05, 0x4c3831);
-    handle(K, m + 0.12, 1.25, 0.2); slab(K, s1 - s0 + 0.5, 0.13, 1.1, m, 0.065, 0.55, 0x9d9a93); slab(K, 0.26, 0.34, 0.012, m - 0.32, 1.7, 0.145, 0xe9e7df, fine);
+  const entrance = (s0: number, s1: number, room: Hall) => {
+    const m = (s0 + s1) / 2; panel(K, s0, s1, 0, 3.1, 0.05, 0.08, FRAME); panes(K, s0 + 0.14, s1 - 0.14, 2.35, 2.95, 1, 0.12, FRAME, DARK, 0.07, room);
+    panes(K, s0 + 0.14, s1 - 0.14, 0.75, 2.22, 2, 0.12, FRAME, DARK, 0.07, room); panel(K, s0 + 0.14, s1 - 0.14, 0.16, 0.7, 0.12, 0.05, 0x4c3831);
+    handle(K, m + 0.12, 1.25, 0.2); slab(K, s1 - s0 + 0.5, 0.13, 1.1, m, 0.065, 0.55, 0x9d9a93); text(K, 'ОТКРЫТО', 0.42, 0.12, '#1b7f3f', '#ffffff', m - 0.3, 1.85, 0.15);
   };
-  entrance(19.7, 21.1); entrance(24.6, 26.1);
+  entrance(19.7, 21.1, BREAD); entrance(24.6, 26.1, FOOD);
   slab(K, 0.42, 0.6, 0.02, 23.95, 1.6, 0.1, 0x3b8fc4, fine); slab(K, 0.3, 0.3, 0.025, 23.95, 1.7, 0.1, 0xf0f2f2, fine);
   // the brown ledge with the names of the shops; the grocery's stands a little higher
   const LEDGE = 0.62;
@@ -284,7 +286,7 @@ export function buildCorner(scene: THREE.Scene, col: Collision) {
 
   const add = (g: G[], m: THREE.Material, cast: boolean) => { for (const q of g) if (q.attributes.uv) q.deleteAttribute('uv'); const mesh = new THREE.Mesh(merge(g), m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
   const mat = masonry(2, THREE.DoubleSide);
-  add(solid, mat, true); add([...fine, ...flowers], painted(0.7, 0, THREE.DoubleSide), false); add(glass, shopGlass('shop'), false); add(wine, shopGlass('wine', 0.6), false);
+  add(solid, mat, true); add([...fine, ...flowers], painted(0.7, 0, THREE.DoubleSide), false); add(glass, shopGlass('office'), false); add(wine, shopGlass('wine', 0.6), false);
   // the green pavilion has tinted panes: only a dim reflection, nothing of the inside
   const film = painted(0.05, 0.85); film.colorNode = T.vertexColor().rgb.mul(0.5); add(tinted, film, false);
   // water below the sills, at the drain pipes and the air conditioner; rust under the bolts of the ledge
@@ -295,5 +297,5 @@ export function buildCorner(scene: THREE.Scene, col: Collision) {
   for (const f of [LODGE_WEST, LODGE_END]) for (const s of [0.25, f.L - 0.25, f.L * 0.37]) marks.add(f, s, 3.1, 0.7, 2.3, 0.012);
   for (const s of [11.4, 21.6, 24.2, 27.2, 29.6]) marks.add(K, s, 3.05, 0.55, 1.9, 0.096, false, 0.25);
   for (const f of near) for (const s of [0.7, f.L * 0.6]) if (f.L > 1.4) marks.add(f, s, 3.05, 0.6, 1.8, 0.096, false, 0.2);
-  marks.build(scene);
+  marks.build(scene); halls.build(scene);
 }

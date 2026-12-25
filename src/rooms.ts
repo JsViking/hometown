@@ -5,7 +5,7 @@ import { T, noiseTexture } from './util';
 import { OVERCAST } from './weather';
 
 /** The line of sight in the wall's own directions: right, up, inwards. */
-function sight() {
+export function sight() {
   const { positionWorld, cameraPosition, normalWorldGeometry: n, vec3 } = T, d = positionWorld.sub(cameraPosition).normalize(), right = vec3(n.z, 0, n.x.negate());
   return { right, d: vec3(d.dot(right), d.y, d.dot(n).negate().max(0.03)).toVar() };
 }
@@ -51,8 +51,8 @@ export function flatGlass(low: number, loggia = false, side: THREE.Side = THREE.
   return m;
 }
 
-/** Large panes built in place, their colour from the vertices; a pale one has blinds drawn behind it. Bottles on shelves stand only in the wine shop; other shops have a counter before a plain wall, an office just walls. */
-export function shopGlass(kind: 'wine' | 'shop' | 'office', ground = 0.15) {
+/** Large panes built in place, their colour from the vertices; a pale one has blinds drawn behind it. Bottles on shelves stand only in the wine shop, an office has just walls; the other shops are in halls.ts. */
+export function shopGlass(kind: 'wine' | 'office', ground = 0.15) {
   const { positionGeometry: g, vertexColor, hash, floor, fract, vec2, vec3, float, mix, step, smoothstep, abs, positionWorld, cameraPosition, uniform } = T;
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.06, vertexColors: true }), { right, d } = sight(), c = vertexColor(), goods = uniform(kind === 'wine' ? 1 : 0), counter = uniform(kind === 'office' ? 0 : 1), y0 = uniform(ground);
   const p = vec2(g.dot(right), g.y), { at, back, flat } = meet(p, d, float(-1e5), float(1e5), y0, y0.add(2.95), float(3.4)), up = at.y.sub(y0);

@@ -99,7 +99,7 @@ export function buildGround(scene: THREE.Scene): Ground {
   const spotOf = (p: any) => p.sub(vec2(REGION.x, REGION.z)).mul(S).sub(vec2(road.i0, road.j0)).div(vec2(road.W, road.H)), spot = spotOf(w), out = abs(spot.sub(0.5));
   const verge = smoothstep(0.02, 0.45, texture(road.map, spot).r).mul(T.step(max(out.x, out.y), 0.49));
   const poor = mid.b.mul(0.7).add(big.r.mul(0.42)).add(texture(lawnWear.map, at).r.mul(fine.b.mul(0.5).add(0.3))).add(verge.mul(fine.g).mul(0.3));
-  grass = mix(grass, vec3(0.235, 0.187, 0.122), smoothstep(0.62, 0.82, poor)).mul(fine.r.mul(0.7).add(0.62));
+  grass = mix(grass, vec3(0.235, 0.187, 0.122), smoothstep(0.62, 0.82, poor).mul(T.step(max(off.x, off.y), 0.5).mul(0.85).add(0.15))).mul(fine.r.mul(0.7).add(0.62));
   // even grey, only broad soft changes of tone
   const asphalt = mix(vec3(0.132, 0.132, 0.131), vec3(0.198, 0.198, 0.196), mid.g.mul(0.16).add(big.b.mul(0.5)).add(0.17)).mul(n(0.029).a.mul(0.26).add(0.87)).toVar();
   // photographed surfaces

@@ -18,6 +18,7 @@ import { Spray } from './spray';
 import { FALL, LEAN, MIRROR, MIST, WET, SEATED, SHELTER, Weather, overcast, rainfall, reflections } from './weather';
 import { buildBuildings } from './buildings';
 import { buildProps } from './props';
+import { buildHorizon } from './horizon';
 import { EVENING, setHour } from './hour';
 import { Foliage, SKYLIGHT, SUN_DIR } from './foliage';
 import { Cars, type Car } from './cars';
@@ -87,13 +88,14 @@ async function boot() {
   // haze: blue away from the sun, warm and bright towards it
   const FOG = { away: T.uniform(new THREE.Color(EVENING ? 0xb5bccb : 0xa9c2da)), sun: T.uniform(new THREE.Color(EVENING ? 0xf6c48c : 0xf3e3c8)), amount: T.uniform(0.0011) };
   const towards = T.positionWorld.sub(T.cameraPosition).normalize().dot(T.uniform(SUN_DIR)).max(0);
-  scene.fogNode = T.fog(T.mix(FOG.away, FOG.sun, towards.pow(4)), hazeFactor(FOG.amount));
+  const hazy = T.mix(FOG.away, FOG.sun, towards.pow(4));
+  scene.fogNode = T.fog(hazy, hazeFactor(FOG.amount));
   const shafts = new Shafts(csm as any);
 
   const col = new Collision();
   const tick = () => new Promise((r) => setTimeout(r, 0));
   hud.progress('Строю дома…'); await tick();
-  buildBuildings(scene, col); buildProps(scene, col); mergeSigns(scene); drape(scene);
+  buildBuildings(scene, col); buildProps(scene, col); mergeSigns(scene); drape(scene); buildHorizon(scene, { color: hazy, amount: FOG.amount });
 
   // ---- rendering: normals + depth first, then ambient occlusion feeds the lit pass
   let quality = Number(localStorage.getItem('quality') ?? 1);
