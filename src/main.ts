@@ -21,6 +21,7 @@ import { compileTogether, waitForGPU } from './gpu';
 import { roofOf } from './carbody';
 import { LAYER, View } from './view';
 import { PLAY } from './map';
+import { buildMarkings } from './markings';
 import { buildWear, WEAR } from './wear';
 import { yardCars } from './yard';
 import { buildRelief, drape, relief, settle as setDown } from './relief';
@@ -170,8 +171,10 @@ async function boot() {
   hud.progress('Расставляю машины…'); await tick();
   const under = surface(ground), sound = new Sound();
   const cars = new Cars(scene, col, { x: -17.4, z: -0.6, yaw: 0.309 }, (x, z) => ground.sample(x, z, 0) > 128 && ground.sample(x, z, 1) < 128, ground.level);
+  const onAsphalt = (x: number, z: number) => ground.sample(x, z, 0) > 128 && ground.sample(x, z, 1) < 128;
+  buildMarkings(scene, onAsphalt, ground.level);
   buildWear(scene, [...cars.list.slice(1), ...yardCars()], // the free places have their stains as well
-    ground.kerbs, (x, z) => ground.sample(x, z, 0) > 128 && ground.sample(x, z, 1) < 128, ground.level);
+    ground.kerbs, onAsphalt, ground.level);
   const player = new Player();
 
   // ---- input

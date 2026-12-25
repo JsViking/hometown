@@ -121,7 +121,6 @@ export function buildGround(scene: THREE.Scene): Ground {
     mesh.receiveShadow = true; mesh.userData.ground = true;
     scene.add(mesh);
   }
-  scene.add(markings());
 
   return {
     mask, kerbs: lines, level: road.level, road: (p) => texture(road.map, spotOf(p)).level(0).r,
@@ -302,48 +301,5 @@ function kerbs(road: RoadShape, lines: KerbLine[]) {
   mat.normalNode = stone.normal(AMOUNT);
   const mesh = new THREE.Mesh(paint(geo, 0x9b9890), mat);
   mesh.receiveShadow = true; mesh.userData.ground = true;
-  return mesh;
-}
-
-function markings() {
-  const pos: number[] = [];
-  const strip = (x: number, z: number, dx: number, dz: number, len: number, wid: number) => {
-    const nx = -dz * wid / 2, nz = dx * wid / 2, ex = dx * len / 2, ez = dz * len / 2, y = 0.022 - KERB;
-    const a = [x - ex - nx, y, z - ez - nz], b = [x + ex - nx, y, z + ez - nz], c = [x + ex + nx, y, z + ez + nz], d = [x - ex + nx, y, z - ez + nz];
-    pos.push(...a, ...d, ...c, ...a, ...c, ...b);
-  };
-  const streets = town.roads.filter((r) => isStreet(r) && r.width >= 9);
-  const zebras: P2[] = [];
-  for (const f of town.roads) {
-    if (isCarRoad(f) || f.tunnel) continue;
-    for (let i = 0; i + 1 < f.pts.length; i++) for (const s of streets) for (let j = 0; j + 1 < s.pts.length; j++) {
-      const [ax, az] = f.pts[i], [bx, bz] = f.pts[i + 1], [cx, cz] = s.pts[j], [dx, dz] = s.pts[j + 1];
-      const rx = bx - ax, rz = bz - az, sx = dx - cx, sz = dz - cz, den = rx * sz - rz * sx, L = Math.hypot(sx, sz), R = Math.hypot(rx, rz);
-      if (Math.abs(den) < 0.5 * L * R) continue;
-      const t = ((cx - ax) * sz - (cz - az) * sx) / den, u = ((cx - ax) * rz - (cz - az) * rx) / den;
-      if (t < 0 || t > 1 || u < 0 || u > 1) continue;
-      const x = ax + rx * t, z = az + rz * t;
-      if (zebras.some((q) => Math.hypot(q[0] - x, q[1] - z) < 12)) continue;
-      zebras.push([x, z]);
-      const ux = sx / L, uz = sz / L;
-      for (let o = -s.width / 2 + 0.6; o < s.width / 2 - 0.3; o += 1) strip(x - uz * o, z + ux * o, ux, uz, 3.6, 0.48);
-    }
-  }
-  for (const s of streets) {
-    along(s.pts, 5, 1, (x, z, dx, dz) => {
-      if (zebras.some((q) => Math.hypot(q[0] - x, q[1] - z) < 6)) return;
-      if (town.roads.some((r) => r !== s && r.name !== s.name && isStreet(r) && r.pts.some((p, i) => i + 1 < r.pts.length && segDist(x, z, p, r.pts[i + 1]) < 7))) return;
-      strip(x, z, dx, dz, 2.6, 0.13);
-    });
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.computeVertexNormals();
-  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.8, side: THREE.DoubleSide });
-  // paint worn through to the asphalt
-  const at = T.positionWorld.xz, chips = T.smoothstep(0.5, 0.62, T.texture(noiseTexture(), at.mul(0.9)).g.mul(0.6).add(T.texture(noiseTexture(), at.mul(0.13)).b.mul(0.4)));
-  mat.colorNode = T.mix(T.vec3(0.62).mul(T.texture(noiseTexture(), at.mul(0.4)).r.mul(0.5).add(0.6)), T.vec3(0.17, 0.16, 0.148), chips.mul(0.85).mul(WEAR));
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.receiveShadow = true;
   return mesh;
 }

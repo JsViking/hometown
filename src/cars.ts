@@ -2,7 +2,8 @@ import { YARD, yardCars } from './yard';
 import { STREET_CARS } from './magnit';
 import * as THREE from 'three/webgpu';
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { town, inPlay, along, isCarRoad, lineDist, segDist, rng } from './map';
+import { town, inPlay, along, isCarRoad, lineDist, segDist, inside, rng, type P2 } from './map';
+import { lotBays } from './markings';
 import { T, box, cyl, merge, paint, painted } from './util';
 import { BLACK, CHROME, RED } from './carkit';
 import type { Collision } from './collision';
@@ -198,6 +199,13 @@ export class Cars {
     // leave free places: only this share of the parked cars stays
     const keep = rng(5);
     this.list = this.list.filter((_, i) => !i || keep() < PARKED);
+    // whoever stands in the middle of the car park by the sports field takes the nearest painted place
+    const bays = lotBays(), LOT: P2[] = [[-167.64, -20.05], [-152.05, -37.23], [-124.53, -12.28], [-140.11, 4.91]];
+    for (const c of this.list.slice(1)) {
+      if (!inside(c.x, c.z, LOT) || !bays.length) continue;
+      bays.sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z));
+      Object.assign(c, bays.shift());
+    }
     // nobody parks across a kerb: drop cars with more than one corner off the asphalt
     this.list = this.list.filter((c, i) => {
       const s = Math.sin(c.yaw), k = Math.cos(c.yaw), l = c.shape.half - 0.2, w = c.shape.hw - 0.15;

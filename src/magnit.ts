@@ -35,6 +35,8 @@ export const MAGNIT_GROUND = {
     [-173.4, 103.6, 2, 1.15], [-150.2, 104.8, 3, 1], [-184.2, 118.6, 3, 0.7]] as [number, number, number, number][],
   /** Cars nose to the shops. */
   cars: [[8.6, 4.1], [11.3, 4], [14, 4.2], [16.8, 4], [26.4, 4.7], [29.3, 4.2]].map(([s, o]) => { const p = FRONT.at(s, o); return { x: p[0], z: p[1], yaw: FRONT.yaw + Math.PI, bay: true }; }),
+  /** Lines between them. */
+  bays: [7.2, 9.95, 12.65, 15.4, 18.15, 20.9, 25, 27.8, 30.6].map((s): [P2, P2] => [FRONT.at(s, 1.4), FRONT.at(s, 6.6)]),
 };
 
 /** Vans and cars standing along the street by the shops. */

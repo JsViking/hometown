@@ -138,7 +138,11 @@ export const YARD = {
 };
 
 /** Parked cars: along the kerb by the house, and nose to the drive in the bays. */
-export function yardCars() {
+export const yardCars = () => layout().cars;
+/** The painted lines between the bays. */
+export const parkingRows = () => layout().rows;
+function layout() {
+  const rows: { line: [P2, P2]; worn: number }[] = [];
   const r = rng(202), out: { x: number; z: number; yaw: number; bay: boolean }[] = [];
   const put = (p: P2, yaw: number, bay: boolean) => out.push({ bay, x: p[0], z: p[1], yaw: yaw + (r() - 0.5) * 0.05 });
   for (let s = -8; s < 128; s += 5.5) {
@@ -147,7 +151,8 @@ export function yardCars() {
   }
   // `side` is where the drive lies from the bays: -1 towards the strip's line, 1 away from it
   const bays = (strip: Strip, s0: number, s1: number, mid: number, side = -1) => {
-    const nose = Math.atan2(strip.n[0] * side, strip.n[1] * side), n = Math.floor((s1 - s0) / 2.6), w = (s1 - s0) / n;
+    const nose = Math.atan2(strip.n[0] * side, strip.n[1] * side), n = Math.floor((s1 - s0) / 2.6), w = (s1 - s0) / n, worn = 0.42 + ((Math.abs(s0 * 7.3 + mid * 3.1) % 1) * 0.22);
+    for (let i = 0; i <= n; i++) rows.push({ line: [strip.at(s0 + w * i, mid - 2.5), strip.at(s0 + w * i, mid + 2.5)], worn });
     for (let i = 0; i < n; i++) if (r() > 0.1) put(strip.at(s0 + w * (i + 0.5), mid + (r() - 0.5) * 0.3), nose + (r() < 0.25 ? Math.PI : 0), true);
   };
   for (const [s0, s1] of [[0, 13], [21, 51.2], [58, 83.8], [87.2, 110.2], [121.4, 129.6]]) bays(HOUSE, s0, s1, 20.4);
@@ -167,7 +172,8 @@ export function yardCars() {
   bays(HOUSE, 4.4, 12.8, 26.6, 1);
   bays(LANE, 51, 64, 3.2, 1); bays(LANE, 72, 82.4, 3.2, 1); bays(LANE, 98, 106, 3.2, 1); kerbside(LANE, 12, 34, 9.7, [], 0.35);
   out.push(...MAGNIT_GROUND.cars);
-  return out;
+  rows.push(...MAGNIT_GROUND.bays.map((line) => ({ line, worn: 0.4 })));
+  return { cars: out, rows };
 }
 
 /** Birches and a few broad trees on the lawn under the windows: [x, z, species, size]. */
