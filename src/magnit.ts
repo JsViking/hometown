@@ -264,5 +264,5 @@ export function buildMagnit(scene: THREE.Scene, col: Collision) {
   }
 
   const mat = masonry(), add = (g: THREE.BufferGeometry[], m: THREE.Material, cast: boolean) => { const mesh = new THREE.Mesh(merge(g), m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
-  add(solid, mat, true); add(fine, mat, false); add(glass, shopGlass(true, 0.85), false);
+  add(solid, mat, true); add(fine, mat, false); add(glass, shopGlass('shop', 0.85), false);
 }

@@ -51,10 +51,10 @@ export function flatGlass(low: number, loggia = false, side: THREE.Side = THREE.
   return m;
 }
 
-/** Large panes built in place, their colour from the vertices; a pale one has blinds drawn behind it. A shop shows a counter and shelves of goods, an office plain walls. */
-export function shopGlass(shop: boolean, ground = 0.15) {
+/** Large panes built in place, their colour from the vertices; a pale one has blinds drawn behind it. Bottles on shelves stand only in the wine shop; other shops have a counter before a plain wall, an office just walls. */
+export function shopGlass(kind: 'wine' | 'shop' | 'office', ground = 0.15) {
   const { positionGeometry: g, vertexColor, hash, floor, fract, vec2, vec3, float, mix, step, smoothstep, abs, positionWorld, cameraPosition, uniform } = T;
-  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.06, vertexColors: true }), { right, d } = sight(), c = vertexColor(), goods = uniform(shop ? 1 : 0), y0 = uniform(ground);
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.06, vertexColors: true }), { right, d } = sight(), c = vertexColor(), goods = uniform(kind === 'wine' ? 1 : 0), counter = uniform(kind === 'office' ? 0 : 1), y0 = uniform(ground);
   const p = vec2(g.dot(right), g.y), { at, back, flat } = meet(p, d, float(-1e5), float(1e5), y0, y0.add(2.95), float(3.4)), up = at.y.sub(y0);
   const near = smoothstep(55, 18, positionWorld.distance(cameraPosition)), upright = step(abs(T.normalWorldGeometry.y), 0.5);
   /** Rows of packets: each its own colour and height. */
@@ -72,8 +72,8 @@ export function shopGlass(shop: boolean, ground = 0.15) {
   const seen = mix(mix(plain, shelf, goods), mix(vec3(tiles), vec3(0.6), step(1.5, up)), flat).mul(mix(float(1), back.max(flat), 1));
   const lit = seen.mul(EVENING ? 0.7 : 0.46).add(vec3(1, 0.95, 0.85).mul(tube).mul(flat).mul(EVENING ? 1.6 : 0.9));
   // the counter stands in front
-  const t = float(1.25).div(d.z), cx = p.x.add(d.x.mul(t)), cy = p.y.add(d.y.mul(t)).sub(y0), bar = step(cy, 1.02).mul(step(0.3, fract(cx.div(4.1)))).mul(step(0, cy)).mul(goods);
-  const front = mix(rows(cx, cy.add(3), 0.19, 0.5, 503), vec3(0.42, 0.4, 0.37), step(0.94, cy)).mul(EVENING ? 0.55 : 0.36);
+  const t = float(1.25).div(d.z), cx = p.x.add(d.x.mul(t)), cy = p.y.add(d.y.mul(t)).sub(y0), bar = step(cy, 1.02).mul(step(0.3, fract(cx.div(4.1)))).mul(step(0, cy)).mul(counter);
+  const front = mix(mix(vec3(0.36, 0.33, 0.29), rows(cx, cy.add(3), 0.19, 0.5, 503), goods), vec3(0.42, 0.4, 0.37), step(0.94, cy)).mul(EVENING ? 0.55 : 0.36);
   const inside = mix(lit, front, bar).mul(vec3(1, 0.93, 0.8)).mul(cloudy().mul(0.4).add(0.6));
   const blind = smoothstep(0.2, 0.3, c.g), slats = step(0.2, fract(g.y.mul(18))).mul(0.25).add(0.75);
   m.colorNode = mix(c, vec3(0.66, 0.64, 0.58).mul(slats), blind); m.metalnessNode = mix(float(0.5), float(0.12), blind);

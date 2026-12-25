@@ -174,7 +174,8 @@ const LIVERY: Record<number, number[]> = {
   7: [0x1b4327], // Oxford Green metallic
   8: [0x7b939b],
 };
-const CIRCLES = [-0.68, 0, 0.68];
+/** Round bumpers along the car, close enough that no corner of another car fits between two of them. */
+const CIRCLES = [-0.7, -0.35, 0, 0.35, 0.7];
 /** Engine power over mass by car type, W/kg, and engine revs per m/s in each gear. */
 const POWER = [44, 42, 48, 30, 52, 46, 46, 60, 55, 54], RPM = [540, 310, 205, 148, 112];
 
@@ -242,6 +243,8 @@ export class Cars {
     trimMat.emissiveNode = T.vertexColor().rgb.mul(0.5).add(0.006).mul(indoors).add(lampGlow()); blackMat.emissiveNode = T.vec3(0.035, 0.036, 0.038).mul(indoors); paintMat.emissiveNode = T.vec3(0.05).mul(indoors);
     // the sky map has no ground, so surfaces that look down would glow: shade them by hand
     for (const m of [paintMat, blackMat, trimMat]) m.aoNode = T.smoothstep(-0.75, 0.1, T.normalWorld.y).mul(0.8).add(0.2);
+    // at a flat angle a bonnet mirrors the trees and houses along the street, not the bright rim of the sky
+    for (const m of [paintMat, blackMat]) m.clearcoatNode = T.float(1).sub(edge.mul(m === blackMat ? 0.85 : 0.6));
     const r = rng(21);
     for (const c of this.list) c.color.setHex(c === this.list[0] ? 0x0b0c0e : c.type === 3 ? 0xeeeeec : (LIVERY[c.type] ?? COLORS)[(r() * (LIVERY[c.type] ?? COLORS).length) | 0]);
     const add = (g: THREE.BufferGeometry, m: THREE.Material, n: number, cast: boolean) => {

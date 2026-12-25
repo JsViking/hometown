@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { town, type P2 } from './map';
 import { masonry } from './textures';
-import { box, cyl, merge, paint, painted, sign } from './util';
+import { T, box, cyl, merge, paint, painted, sign } from './util';
 import { BAKERY, Face, LODGE, LODGE_END, LODGE_WEST } from './places';
 import { shopGlass } from './rooms';
 import { Stains } from './stains';
@@ -12,7 +12,7 @@ type G = THREE.BufferGeometry;
 const SCRIPT = 'italic 700 "Monotype Corsiva", "Lobster", Georgia, serif';
 
 export function buildCorner(scene: THREE.Scene, col: Collision) {
-  const solid: G[] = [], fine: G[] = [], glass: G[] = [];
+  const solid: G[] = [], fine: G[] = [], glass: G[] = [], tinted: G[] = [], wine: G[] = [];
   const put = (f: Face, g: G, s: number, o = 0, list = solid) => { const [x, z] = f.at(s, o); list.push(g.rotateY(f.yaw).translate(x, 0, z)); };
   const slab = (f: Face, w: number, h: number, d: number, s: number, y: number, o: number, c: number, list = solid) => put(f, box(w, h, d, 0, y, 0, c), s, o, list);
   /** By its edges: from s0 to s1, from y0 to y1; `o` is its middle. */
@@ -25,8 +25,8 @@ export function buildCorner(scene: THREE.Scene, col: Collision) {
   };
   const disc = (f: Face, r: number, d: number, c: number, s: number, y: number, o: number) => put(f, cyl(r, r, d, 0, 0, 0, c, 28).rotateX(Math.PI / 2).translate(0, y, 0), s, o, fine);
   /** Panes between upright bars. */
-  const panes = (f: Face, s0: number, s1: number, y0: number, y1: number, n: number, o: number, frame: number, pane: number, bar = 0.07) => {
-    panel(f, s0, s1, y0, y1, o, 0.03, pane, glass);
+  const panes = (f: Face, s0: number, s1: number, y0: number, y1: number, n: number, o: number, frame: number, pane: number, bar = 0.07, list = glass) => {
+    panel(f, s0, s1, y0, y1, o, 0.03, pane, list);
     for (const y of [y0, y1]) panel(f, s0 - bar / 2, s1 + bar / 2, y - bar / 2, y + bar / 2, o + 0.03, 0.07, frame, fine);
     for (let i = 0; i <= n; i++) { const s = s0 + ((s1 - s0) * i) / n; panel(f, s - bar / 2, s + bar / 2, y0, y1, o + 0.03, 0.07, frame, fine); }
   };
@@ -63,10 +63,10 @@ export function buildCorner(scene: THREE.Scene, col: Collision) {
       const a = s0 + w * i + 0.07, b = a + w - 0.14;
       if (i === door) {
         // glazed upper half, the door leaf below a window over it
-        const m = (a + b) / 2; panes(f, a, b, 2.25, 2.85, 2, 0.1, LEAF, PANE);
-        for (const q of [a, m]) { panel(f, q + 0.04, q + (b - a) / 2 - 0.04, 0.1, 1.1, 0.1, 0.05, 0x1a7150); panes(f, q + 0.06, q + (b - a) / 2 - 0.06, 1.15, 2.15, 1, 0.1, LEAF, PANE); }
+        const m = (a + b) / 2; panes(f, a, b, 2.25, 2.85, 2, 0.1, LEAF, PANE, 0.07, tinted);
+        for (const q of [a, m]) { panel(f, q + 0.04, q + (b - a) / 2 - 0.04, 0.1, 1.1, 0.1, 0.05, 0x1a7150); panes(f, q + 0.06, q + (b - a) / 2 - 0.06, 1.15, 2.15, 1, 0.1, LEAF, PANE, 0.07, tinted); }
         handle(f, m - 0.12, 1.2, 0.17); handle(f, m + 0.12, 1.2, 0.17);
-      } else { ribbed(f, a, b, 0.08, 1.02, 0.09, GREEN); panes(f, a + 0.03, b - 0.03, 1.12, 2.85, 2, 0.1, LEAF, PANE); }
+      } else { ribbed(f, a, b, 0.08, 1.02, 0.09, GREEN); panes(f, a + 0.03, b - 0.03, 1.12, 2.85, 2, 0.1, LEAF, PANE, 0.07, tinted); }
     }
     for (let i = 0; i <= bays; i++) slab(f, 0.14, 2.95, 0.12, s0 + w * i, 1.47, 0.1, LEAF);
     panel(f, s0, s1, 2.9, 3.06, 0.14, 0.24, 0x14221e);
@@ -245,7 +245,7 @@ export function buildCorner(scene: THREE.Scene, col: Collision) {
     put(H, paint(new THREE.ExtrudeGeometry(face, { depth: 0.3, bevelEnabled: false, curveSegments: 24 }).translate(0, 0, -0.3), YELLOW), e, OUT);
     for (const q of [-1, 1]) slab(H, 0.22, 3.35, OUT - 0.28, e + q * (half - 0.11), 1.68, (OUT - 0.28) / 2, YELLOW);
     slab(H, half * 2 - 0.3, 0.1, OUT - 0.2, e, 3.2, (OUT - 0.2) / 2, 0x9b8628); slab(H, half * 2 - 0.4, 3.1, 0.04, e, 1.6, 0.04, 0xc7ae34);
-    slab(H, half * 2 - 0.3, LAND, OUT, e, LAND / 2, OUT / 2 - 0.02, 0x8d8a84); slab(H, 1.5, 2.2, 0.06, e, LAND + 1.12, 0.08, 0x3a2a24); panes(H, e - 0.62, e + 0.62, LAND + 0.25, LAND + 2.05, 2, 0.12, 0x4a3029, 0x39434a, 0.09); handle(H, e + 0.12, LAND + 1.1, 0.2);
+    slab(H, half * 2 - 0.3, LAND, OUT, e, LAND / 2, OUT / 2 - 0.02, 0x8d8a84); slab(H, 1.5, 2.2, 0.06, e, LAND + 1.12, 0.08, 0x3a2a24); panes(H, e - 0.62, e + 0.62, LAND + 0.25, LAND + 2.05, 2, 0.12, 0x4a3029, 0x39434a, 0.09, wine); handle(H, e + 0.12, LAND + 1.1, 0.2);
     sheet(H, [[e - half, 3.35, OUT], [e + half, 3.35, OUT], [e, 3.35 + (half * (gy - 0.3 - 3.35)) / 2.05, OUT]], YELLOW);
     const peak = 3.35 + (half * (gy - 0.3 - 3.35)) / 2.05;
     for (let y = 3.62; y < peak - 0.15; y += 0.2) { const w = (half * (peak - y)) / (peak - 3.35); panel(H, e - w + 0.03, e + w - 0.03, y - 0.01, y + 0.01, OUT + 0.005, 0.02, SHADE, fine); }
@@ -284,7 +284,9 @@ export function buildCorner(scene: THREE.Scene, col: Collision) {
 
   const add = (g: G[], m: THREE.Material, cast: boolean) => { for (const q of g) if (q.attributes.uv) q.deleteAttribute('uv'); const mesh = new THREE.Mesh(merge(g), m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
   const mat = masonry(2, THREE.DoubleSide);
-  add(solid, mat, true); add([...fine, ...flowers], painted(0.7, 0, THREE.DoubleSide), false); add(glass, shopGlass(true), false);
+  add(solid, mat, true); add([...fine, ...flowers], painted(0.7, 0, THREE.DoubleSide), false); add(glass, shopGlass('shop'), false); add(wine, shopGlass('wine', 0.6), false);
+  // the green pavilion has tinted panes: only a dim reflection, nothing of the inside
+  const film = painted(0.05, 0.85); film.colorNode = T.vertexColor().rgb.mul(0.5); add(tinted, film, false);
   // water below the sills, at the drain pipes and the air conditioner; rust under the bolts of the ledge
   const marks = new Stains();
   for (const [f, s, y, w] of [[H, 3.1, 1.07, 2.4], [H, H.L - 3.1, 1.07, 2.4], [LODGE_WEST, 3.4, 1.1, 1.9], [LODGE_WEST, 8.6, 1.1, 1.9]] as const) marks.add(f, s, y, w, 0.5, 0.012, true);

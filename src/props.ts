@@ -152,7 +152,13 @@ function stops(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
     const s = sign('А', 0.5, 0.5, '#1c57b5', '#ffffff', true);
     s.position.set(X - nx * 1.9 + dir[0] * 3.2, 2.5, Z - nz * 1.9 + dir[1] * 3.2); s.rotation.y = Math.atan2(dir[0], dir[1]);
     scene.add(s);
-    const pole = new THREE.Mesh(cyl(0.035, 0.035, 2.8, 0, 1.4, 0, 0x9a9ea0), mat); pole.position.set(s.position.x, 0, s.position.z); scene.add(pole);
+    // a poster on both sides of the end wall
+    const [bg, fg, accent, ...lines] = [['#1f5f4a', '#f6f1df', '#e9b23c', 'ЛЕТО', 'В ПАРКЕ', 'каждый день'], ['#5a2f1f', '#f8ead2', '#d9793a', 'КОФЕ', 'С СОБОЙ', 'за углом'], ['#23477f', '#ffffff', '#c8332b', 'ЧИТАЙТЕ', 'КНИГИ', 'библиотека рядом']][m.length % 3];
+    for (const k of [1, -1]) lines.forEach((t, i) => {
+      const o = 2 + k * 0.066, h = [0.75, 0.75, 0.4][i], b = sign(t, 1.16, h, i === 2 ? accent : bg, fg);
+      b.userData.board.matt = true; b.position.set(X + Math.cos(yaw) * o, [1.875, 1.125, 0.55][i], Z - Math.sin(yaw) * o); b.rotation.y = yaw + (k * Math.PI) / 2; scene.add(b);
+    });
+    const pole = new THREE.Mesh(cyl(0.035, 0.035, 2.26, 0, 1.13, 0, 0x9a9ea0), mat); pole.position.set(s.position.x, 0, s.position.z); scene.add(pole);
   }
   scene.add(instanced(shelter, mat, m));
 }

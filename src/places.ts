@@ -396,5 +396,5 @@ export function buildPlaces(scene: THREE.Scene, col: Collision) {
   const mat = masonry(2, THREE.DoubleSide);
   const add = (g: THREE.BufferGeometry[], m: THREE.Material, cast: boolean) => { const mesh = new THREE.Mesh(merge(g), m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
   add(solid, mat, true);
-  add(glass, shopGlass(false), false);
+  add(glass, shopGlass('office'), false);
 }

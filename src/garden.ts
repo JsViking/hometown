@@ -210,7 +210,7 @@ export function buildGarden(scene: THREE.Scene, col: Collision) {
   const mat = masonry(2, THREE.DoubleSide);
   const add = (g: THREE.BufferGeometry, m: THREE.Material, cast: boolean) => { const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); return mesh; };
   add(merge(solid), mat, true); add(merge(fine), mat, false).layers.set(LAYER.detail);
-  add(merge(glass), shopGlass(false), false);
+  add(merge(glass), shopGlass('office'), false);
   for (const [hex, list] of clads) {
     add(mergeGeometries(list), tiled(hex, 0.6, 0.5, 0.008, 0.03, 0.4), false);
   }

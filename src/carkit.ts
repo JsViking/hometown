@@ -312,6 +312,9 @@ export function carKit(sh: Shape, cuts: { front: number; rear: number; sill: num
       if (ra > high && rb > high) sheet([[-at(a)[5] + 0.02, ra - 0.056, a], [at(a)[5] - 0.02, ra - 0.056, a], [at(b)[5] - 0.02, rb - 0.056, b], [-at(b)[5] + 0.02, rb - 0.056, b]], [0, -1, 0], o.roof);
     }
     const top = (z: number) => at(z)[4] - 0.27, W = inner(o.foot) * 2 - 0.02;
+    // the wall towards the engine, up to the bonnet: without it the street shows through the empty nose of the car
+    const zw = o.foot + 0.04, half = widthAt(zw, belt(o.foot) - 0.1) - 0.03, up = (x: number) => topAt(x, zw) - 0.012;
+    for (let i = 0; i < 12; i++) { const a = -half + (half * i) / 6, b = -half + (half * (i + 1)) / 6; sheet([[a, 0.45, zw], [b, 0.45, zw], [b, up(b), zw], [a, up(a), zw]], [0, 0, -1], BLACK); }
     block(W, 0.26, 0.5, 0, belt(o.foot) - 0.125, o.foot - 0.27, o.panel);
     // a hood over the instruments, the dials themselves and the wheel are in cockpit.ts; then vents, radio and knobs in the middle
     const dy = eye - 0.195, f = o.foot, face = f - 0.525, low = belt(f);
