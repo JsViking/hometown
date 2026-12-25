@@ -5,16 +5,19 @@ import type { Collision } from './collision';
 import { YARD, buildYard } from './yard';
 import { buildPlaces } from './places';
 import { buildSchool } from './school';
+import { buildGarden } from './garden';
 
 const PANEL = 2.5;
 
 function panelGeo(style: string, yellow: boolean) {
-  const g: THREE.BufferGeometry[] = [], c = style === 'school' ? (yellow ? 0xd9a21c : 0x1f5a40) : style === 'bars' ? 0x2c2f31 : 0x2a8a3e;
+  const g: THREE.BufferGeometry[] = [], c = style === 'school' ? (yellow ? 0xd9a21c : 0x1f5a40) : style === 'bars' ? 0x2c2f31 : 0x1f9440;
   if (style === 'concrete') return merge([box(PANEL, 2.3, 0.14, 0, 1.15, 0, 0xa8a69f), box(PANEL * 0.8, 1.5, 0.2, 0, 1.2, 0, 0x9b9992)]);
   if (style === 'sheet') return merge([box(PANEL, 1.95, 0.03, 0, 1.05, 0, 0x0f6f42), ...Array.from({ length: 10 }, (_, i) => box(0.06, 1.95, 0.05, -PANEL / 2 + (PANEL * (i + 0.5)) / 10, 1.05, 0.02, 0x138350)), box(PANEL, 0.06, 0.08, 0, 2.03, 0, 0x0c5a36), box(0.09, 2.1, 0.09, -PANEL / 2, 1.05, 0, 0x0c5a36)]);
-  g.push(box(0.09, 1.95, 0.09, -PANEL / 2, 0.97, 0, style === 'school' ? 0x1f5a40 : c), box(PANEL, 0.05, 0.04, 0, 1.75, 0, c), box(PANEL, 0.05, 0.04, 0, 0.25, 0, c));
-  for (let i = 1; i < 16; i++) g.push(box(0.025, 1.7, 0.025, -PANEL / 2 + (PANEL * i) / 16, 0.98, 0, c));
-  if (style === 'solid') g.push(box(PANEL, 1.6, 0.02, 0, 1.0, -0.03, 0x1aa08a));
+  // the mesh behind the green bars is seen from both sides
+  const deep = style === 'solid' ? 0.08 : 0.025;
+  g.push(box(0.09, style === 'solid' ? 2.1 : 1.95, 0.09, -PANEL / 2, 0.97, 0, style === 'school' ? 0x1f5a40 : c), box(PANEL, 0.05, deep + 0.015, 0, 1.75, 0, c), box(PANEL, 0.05, deep + 0.015, 0, 0.25, 0, c));
+  for (let i = 1; i < 16; i++) g.push(box(0.025, 1.7, deep, -PANEL / 2 + (PANEL * i) / 16, 0.98, 0, c));
+  if (style === 'solid') g.push(box(PANEL, 1.6, 0.02, 0, 1.0, 0, 0x1aa08a));
   return merge(g);
 }
 
@@ -147,5 +150,5 @@ function stops(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
 
 export function buildProps(scene: THREE.Scene, col: Collision) {
   const mat = painted();
-  fences(scene, col, mat); lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col, mat); stops(scene, col, mat); buildYard(scene, col); buildPlaces(scene, col); buildSchool(scene, col);
+  fences(scene, col, mat); lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col, mat); stops(scene, col, mat); buildYard(scene, col); buildPlaces(scene, col); buildSchool(scene, col); buildGarden(scene, col);
 }

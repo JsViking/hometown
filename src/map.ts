@@ -15,7 +15,7 @@ export const town = data as unknown as TownMap;
   const shop = own('6');
   town.buildings.push({ ...shop, id: shop.id + 1, levels: 14, style: 'slab', holes: [], outer: [[-214.89, 19.37], [-186.94, 43.2], [-197.3, 55.3], [-223.76, 32.72], [-218.98, 27.12], [-220.44, 25.87]] });
   shop.outer = [[-195.9, 50.85], [-169, 73.79], [-193.34, 102.34], [-197.39, 98.87], [-238.19, 64.08], [-225.37, 49.04], [-211.58, 60.8], [-202.85, 50.55], [-197.3, 55.3]];
-  own('2А').style = 'pavilion'; own('2Б').style = 'lodge'; own('10 к2').style = 'nursery'; own('12 к3').style = 'campus';
+  own('2А').style = 'pavilion'; own('2Б').style = 'lodge'; own('10 к2').style = 'nursery'; own('12 к3').style = 'campus'; own('2 к3').style = 'garden';
   for (const b of town.buildings) if (b.style === 'retail' && Math.hypot(b.outer[0][0] + 173, b.outer[0][1] - 116) < 9) b.style = 'kiosk';
   for (const b of town.barriers) if (b.style === 'school' && b.pts[0][0] === -197.55) b.style = 'sheet';
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { town, REGION, PLAY, isCarRoad, isStreet, along, segDist, type P2 } from './map';
+import { town, REGION, PLAY, isCarRoad, isStreet, along, inside, segDist, type P2 } from './map';
 import { T, noiseTexture } from './util';
 import { YARD } from './yard';
 
@@ -102,6 +102,7 @@ function kerbs(img: Uint8ClampedArray) {
   };
   const edge = (ax: number, az: number, bx: number, bz: number, gx: number, gz: number) => {
     // (gx, gz) points towards the asphalt
+    if (YARD.flush.some((p) => inside((ax + bx) / 2, (az + bz) / 2, p))) return;
     const l = Math.hypot(gx, gz) || 1; gx /= l; gz /= l;
     const X = Math.round(((ax + bx) / 2 - gx * 0.7 - REGION.x) * S), Z = Math.round(((az + bz) / 2 - gz * 0.7 - REGION.z) * S);
     const h = img[(Z * N + X) * 4 + 1] > 128 ? 0.045 : 0.13, t = 0.08;

@@ -225,7 +225,6 @@ export function buildPlaces(scene: THREE.Scene, col: Collision) {
 
   // ------------------------------------------------ kindergartens: stairs on the blank ends
   const ends = (b: Building, max: number) => b.outer.map((p, i) => new Face(p, b.outer[(i + 1) % b.outer.length])).filter((f) => f.L > 7 && f.L < max);
-  fireStair(new Face([-30.24, 16.35], [-27.6, 25.37]), 0x6d3a2c, 0x6d2a22);
   for (const f of ends(find('10 к2'), 9)) fireStair(f, 0x3f78ad, 0x8d99a3);
 
   // ------------------------------------------------ boiler houses, substations: a gate towards the nearest drive and a roof edge
