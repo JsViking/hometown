@@ -25,7 +25,7 @@ const S = (s: Partial<Style>): Style => ({
 });
 const STYLES: Record<string, Style> = {
   white: S({ endMax: 20, yard: 'WWWSWWW', street: 'LWWLWWL', accent: 0xcb7a22, base: 0xcfc8b7, plinth: 1.2, plinthColor: 0x57585c }),
-  blue: S({ endMax: 20, base: 0xdadbd7, accent: 0x6c95a9, loggia: 0xc9c6bb, street: 'LAAAL', yard: 'AAASAAA', end: '____', win: [1.45, 1.45], plinth: 1.1, plinthColor: 0x2a2c30 }),
+  blue: S({ endMax: 20, base: 0xdadbd7, accent: 0x6c95a9, loggia: 0xc9c6bb, street: 'ALLALLA', yard: 'AAASAAA', end: '____', win: [1.45, 1.45], plinth: 1.1, plinthColor: 0x2a2c30 }),
   slab: S({ endMax: 20, base: 0xd3d5d3, loggia: 0xe6e5e0, bay: 3.06, street: 'LLLLLLLLLLLL', yard: 'WWWWWLLWWWWW', end: '_W__W', win: [1.9, 1.5], plinth: 1.2, plinthColor: 0x25272a, top: 1.4 }),
   tower: S({ endMax: 20, base: 0xc9ccca, accent: 0xa8adae, loggia: 0xb8b2a6, street: 'LWWL', yard: 'LWWL', end: 'W_LW', top: 1.6 }),
   brickYellow: S({ base: 0xe2d2a4, accent: 0xe0c48e, plinthColor: 0x7e2f27, fh: 3.2, bay: 3, seams: 0, win: [1.3, 1.75], plinth: 0.8, top: 0.5, end: 'W' }),
@@ -224,6 +224,9 @@ function hipRoof(b: Building, y: number, color: number, over = 0.5) {
   return new THREE.Mesh(paint(geo, color), painted(0.8, 0, THREE.DoubleSide));
 }
 
+/** The stepped outer corner of 2 к1, from a photo: walls that start at these points get their own letters. */
+const BLUE_CORNER: [number, number, string][] = [[-24, 163.17, '_S'], [-29.34, 169.32, '__A']];
+
 export function buildBuildings(scene: THREE.Scene, col: Collision) {
   const wallMat = wallMaterial(), glassMat = glassMaterial(), solidMat = painted();
   const roofs: THREE.BufferGeometry[][] = [[], []], lifts: THREE.BufferGeometry[][] = [[], []]; // near the player, far away
@@ -255,8 +258,9 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
       const long = L > 20, white = b.style === 'white';
       // the yard side of 2 к2 looks west; elsewhere it looks towards the block's middle
       const yard = b.num === '2 к2' ? nx < 0 : (-120 - (p[0] + q[0]) / 2) * nx + (-20 - (p[1] + q[1]) / 2) * nz > 0;
-      const pat = L <= st.endMax ? st.end : yard ? st.yard : st.street;
-      let n = Math.max(1, Math.round(L / st.bay));
+      const step = b.num === '2 к1' ? BLUE_CORNER.find(([x, z]) => Math.hypot(p[0] - x, p[1] - z) < 0.5)?.[2] : undefined;
+      const pat = step ?? (L <= st.endMax ? st.end : yard ? st.yard : st.street);
+      let n = step?.length ?? Math.max(1, Math.round(L / st.bay));
       if (long && pat.length > 4) n = Math.max(1, Math.round(n / pat.length)) * pat.length;
       if (L < 1.6) n = 1;
       // the stairwell of 2 к1 is wider than its neighbours
@@ -278,7 +282,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
         const mx = x0 + (dx * w) / 2, mz = z0 + (dz * w) / 2;
         for (let f = 0; f < b.levels; f++) {
           const y = st.plinth + f * st.fh;
-          if (ch === 'L') { put(logs, w.toFixed(2), place(mx, y, mz, yaw)); continue; }
+          if (ch === 'L' && !(blue && f === 0)) { put(logs, w.toFixed(2), place(mx, y, mz, yaw)); continue; }
           if (ch === 'S') {
             if (f === 0) continue;
             if (white) { for (const o of [-0.16, 1.08]) put(wins, '0.6x0.85', place(mx + dx * o + nx * 0.02, y + st.fh * 0.3, mz + dz * o + nz * 0.02, yaw)); continue; }
@@ -309,17 +313,19 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
             col.box(bx + nx * 0.25, bz + nz * 0.25, 1.45, 0.35, yaw + Math.PI / 2, 0.9);
             continue;
           }
-          porchesBlue.push(place(mx, 0, mz, yaw));
+          const lx = step ? 1.65 : 0, X = mx + rx * lx, Z = mz + rz * lx;
+          porchesBlue.push(place(X, 0, Z, yaw));
+          const wall = (x0: number, x1: number) => { const x = (x0 + x1) / 2, d = LOBBY.depth / 2; col.box(X + rx * x + nx * d, Z + rz * x + nz * d, (x1 - x0) / 2, d, yaw, 3); };
+          wall(LOBBY.left - 0.1, LOBBY.left + 0.1); wall(LOBBY.mid - 0.1, LOBBY.right + 0.1);
+          ribs.push(box(w, 1.5, 0.3, 0, H + 0.7, -0.12, 0xd6d7d3).applyMatrix4(place(mx, 0, mz, yaw)));
+          if (step) continue;
           // a bench on that side of the path, facing the drive: the pavement of 2 к1 runs close to the wall, so it stands on the lawn
           const a = 5.6, o = 2.8, bx = mx + rx * a + nx * o, bz = mz + rz * a + nz * o;
           benches.push(place(bx, 0, bz, yaw));
           col.box(bx, bz, 1, 0.3, yaw, 0.9);
-          const wall = (x0: number, x1: number) => { const x = (x0 + x1) / 2, d = LOBBY.depth / 2; col.box(mx + rx * x + nx * d, mz + rz * x + nz * d, (x1 - x0) / 2, d, yaw, 3); };
-          wall(LOBBY.left - 0.1, LOBBY.left + 0.1); wall(LOBBY.mid - 0.1, LOBBY.right + 0.1);
-          // concrete ribs beside the bays next to the stairwell, and its taller top
+          // concrete ribs beside the bays next to the stairwell
           const rib = (L / units) * 1.75;
           for (const o of [-rib, rib]) ribs.push(box(0.26, H - 0.9, 0.24, 0, 0, 0, 0xb9b6ab).translate(o, (H + 0.9) / 2 + 0.1, 0.06).applyMatrix4(place(mx, 0, mz, yaw)));
-          ribs.push(box(w, 1.5, 0.3, 0, H + 0.7, -0.12, 0xd6d7d3).applyMatrix4(place(mx, 0, mz, yaw)));
         }
       }
       // house number plates near the corners

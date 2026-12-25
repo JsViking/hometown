@@ -1,5 +1,7 @@
 interface Seg { ax: number; az: number; bx: number; bz: number; h: number }
 interface Disc { x: number; z: number; r: number }
+/** Something to walk on: from `a` to `b` along its middle, `w` metres to each side, rising from ya to yb. */
+interface Floor { ax: number; az: number; ux: number; uz: number; l: number; w: number; ya: number; yb: number }
 export interface Hit { x: number; z: number; nx: number; nz: number; hit: boolean }
 
 const CELL = 8;
@@ -8,6 +10,7 @@ const CELL = 8;
 export class Collision {
   private segs = new Map<number, Seg[]>();
   private discs = new Map<number, Disc[]>();
+  private floors: Floor[] = [];
   private key(cx: number, cz: number) { return (cx + 512) * 4096 + (cz + 512); }
 
   segment(ax: number, az: number, bx: number, bz: number, h: number) {
@@ -31,6 +34,20 @@ export class Collision {
   disc(x: number, z: number, r: number) {
     const k = this.key(Math.floor(x / CELL), Math.floor(z / CELL));
     (this.discs.get(k) ?? this.discs.set(k, []).get(k)!).push({ x, z, r });
+  }
+
+  floor(a: readonly [number, number], b: readonly [number, number], w: number, ya: number, yb = ya) {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    this.floors.push({ ax: a[0], az: a[1], ux: (b[0] - a[0]) / l, uz: (b[1] - a[1]) / l, l, w, ya, yb });
+  }
+  /** Height of the ground, a stair or a ramp at this point. */
+  height(x: number, z: number) {
+    let y = 0;
+    for (const f of this.floors) {
+      const dx = x - f.ax, dz = z - f.az, t = dx * f.ux + dz * f.uz;
+      if (t >= 0 && t <= f.l && Math.abs(dx * f.uz - dz * f.ux) <= f.w) y = Math.max(y, f.ya + ((f.yb - f.ya) * t) / f.l);
+    }
+    return y;
   }
 
   /** Pushes a circle out of everything it overlaps. `y` is the height of its feet. */

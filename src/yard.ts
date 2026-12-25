@@ -64,6 +64,9 @@ const BLUE_DOORS = [10.9, 32.8, 54.7, 76.6, 98.5, 120.5];
 /** Yard side of the short wing of 2 к1, metres from the wall: lawn up to the kerb of the drive at 9.4. */
 const BLUE_WING = strip([-30.9, 151.91], [20.31, 93], true);
 const WING_DOORS = [13, 39, 65.1];
+/** Entrance in the stepped outer corner of 2 к1, metres from its wall, and the asphalt in front of it down to the drive. */
+const CORNER = strip([-29.34, 169.32], [-24, 163.17], false);
+const CORNER_LOT: P2[] = [[-26.3, 173.3], [-21.9, 168.3], [-19, 169], [-13.8, 173.2], [-12.8, 176.8], [-17.8, 183.8], [-19, 193.1], [-29, 188.6], [-31.5, 177]];
 /**
  * Drive from entrance 1 of 2 к2 to 2 к1, metres from the school fence: parking 1–5, drive to the kerb at 10,
  * pavement 10–12, a strip of lawn with trees, the green kindergarten fence at 14.2.
@@ -97,7 +100,7 @@ for (const r of town.roads) {
 }
 const NEAR_ASPHALT: P2[][] = [
   BLUE_YARD.quad(-4, 124, 6.2, 13), BLUE_YARD.quad(22, 82, 12.9, 17.9), BLUE_YARD.quad(84, 104, 12.9, 17.9), BLUE_YARD.quad(22, 45, 17, 27.2), BLUE_YARD.quad(-12, 27.5, 22, 31), BLUE_YARD.quad(1.5, 7.5, 12.8, 16.2),
-  BLUE_BACK.quad(18, 50, 14, 29), BLUE_BACK.quad(138, 157, 1.5, 9),
+  CORNER_LOT, BLUE_BACK.quad(18, 50, 14, 29), BLUE_BACK.quad(138, 157, 1.5, 9),
   EAST.quad(4, 124, -5.2, 0), EAST.quad(16, 24, 0, 8.2), EAST.quad(50, 74, 0, 8.2), EAST.quad(78, 86, 0, 8.2),
   FOUR.quad(24, 92, 0, 5.2), FOUR.quad(66, 82, -8.4, 0),
   COURT.quad(6, 52, -7.6, 0.5), COURT.quad(31, 45, 0, 6.6), COURT.quad(20.5, 26.5, 0, 4.4),
@@ -113,13 +116,13 @@ export const YARD = {
   lawns: MAGNIT_GROUND.lawns,
   /** Asphalt pavement along the kerb and the paths to the entrances, behind a kerb. */
   walks: [HOUSE.quad(55.6, 57.6, BAY, FENCE + 0.6), ...GARDEN_GROUND.walks, NORTH_WALK, LANE_WALK, HOUSE.quad(-6.2, 129, 8.4, KERB + 0.1), ...ENTRANCES.map((e) => HOUSE.quad(e.s - 3.1, e.s + 3.1, 1, KERB)),
-    BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.6, s + 4.3, 1, 6.2)), ...WING_DOORS.map((s) => BLUE_WING.quad(s - 2.6, s + 4.3, 1, 8.7)), BLUE_BACK.quad(0, 134, 0.6, 2.2), ...FORECOURTS.walks, ...MAGNIT_GROUND.walks, ...SCHOOL_GROUND.walks],
+    BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.6, s + 4.3, 1, 6.2)), ...WING_DOORS.map((s) => BLUE_WING.quad(s - 2.6, s + 4.3, 1, 8.7)), BLUE_BACK.quad(0, 134, 0.6, 2.2), CORNER.quad(-1.4, 7.9, 0.3, 5), ...FORECOURTS.walks, ...MAGNIT_GROUND.walks, ...SCHOOL_GROUND.walks],
   /** No kerbs here: paths and drives go through on the level. */
   flush: [HOUSE.quad(55.7, 57.5, BAY, FENCE + 1), ...GARDEN_GROUND.flush, ...MAGNIT_GROUND.flush],
   /** Kept free of random trees; the lawn and the islands are planted by hand. */
-  noTrees: [...GARDEN_GROUND.noTrees, BLUE_WING.quad(0, 78, 0, 9.4), LANE.quad(3, 172, 0.3, 14.4), HOUSE.quad(-14, 136, 0, FENCE + 0.8), SOUTH.quad(6, 66, 0, 10), SAND, BLUE_YARD.quad(-5, 125, 0, 18.6), BLUE_BACK.quad(-2, 160, 0, 15.4), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, ...FORECOURTS.walks, ...MAGNIT_GROUND.asphalt, ...MAGNIT_GROUND.walks, ...MAGNIT_GROUND.noTrees, ...SCHOOL_GROUND.noTrees],
+  noTrees: [...GARDEN_GROUND.noTrees, BLUE_WING.quad(0, 78, 0, 9.4), CORNER.quad(-4, 9, 0, 6), LANE.quad(3, 172, 0.3, 14.4), HOUSE.quad(-14, 136, 0, FENCE + 0.8), SOUTH.quad(6, 66, 0, 10), SAND, BLUE_YARD.quad(-5, 125, 0, 18.6), BLUE_BACK.quad(-2, 160, 0, 15.4), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, ...FORECOURTS.walks, ...MAGNIT_GROUND.asphalt, ...MAGNIT_GROUND.walks, ...MAGNIT_GROUND.noTrees, ...SCHOOL_GROUND.noTrees],
   /** Porches, their paths and benches: no bushes here. */
-  porch: (x: number, z: number) => ENTRANCES.some((e) => HOUSE.has(x, z, e.s - 6, e.s + 4.5, -1, 11)) || BLUE_DOORS.some((s) => BLUE_YARD.has(x, z, s - 8.5, s + 8.5, -1, 7)) || WING_DOORS.some((s) => BLUE_WING.has(x, z, s - 8.5, s + 5.5, -1, 10)),
+  porch: (x: number, z: number) => CORNER.has(x, z, -4, 9, -1, 7) || ENTRANCES.some((e) => HOUSE.has(x, z, e.s - 6, e.s + 4.5, -1, 11)) || BLUE_DOORS.some((s) => BLUE_YARD.has(x, z, s - 8.5, s + 8.5, -1, 7)) || WING_DOORS.some((s) => BLUE_WING.has(x, z, s - 8.5, s + 5.5, -1, 10)),
   /** Places where cars and lamps are set by hand. */
   own: (x: number, z: number) => HOUSE.has(x, z, -13, 136, 3, 25) || SOUTH.has(x, z, 6, 66, 1, 10) || WING_DOORS.some((s) => BLUE_WING.has(x, z, s - 5.5, s + 7, 0, 12)) || nearOwn(x, z) || [...FORECOURTS.asphalt, ...FORECOURTS.walks, ...MAGNIT_GROUND.asphalt, ...MAGNIT_GROUND.walks].some((p) => inside(x, z, p)),
 };
@@ -144,7 +147,8 @@ export function yardCars() {
   };
   kerbside(BLUE_YARD, 2, 120, 7.3, BLUE_DOORS);
   bays(BLUE_YARD, 22.5, 81.5, 15.4); bays(BLUE_YARD, 84.5, 103.5, 15.4); bays(BLUE_YARD, 8, 21, 28.4);
-  kerbside(BLUE_BACK, 4, 130, 9.4); bays(BLUE_BACK, 20, 47, 18.7, 1); bays(BLUE_BACK, 139.5, 155.5, 4.6, 1);
+  kerbside(BLUE_BACK, 4, 130, 9.4); bays(BLUE_BACK, 20, 47, 18.7, 1); bays(BLUE_BACK, 139.5, 150, 4.6, 1);
+  for (const p of [[-19.3, 181.4], [-20.6, 184.3], [-21.9, 187.2]] as P2[]) put(p, 1.05 + Math.PI, true);
   kerbside(EAST, 8, 122, -4.1, [], 0.3); bays(EAST, 50.5, 73.5, 5.7); bays(EAST, 78.4, 85.6, 5.7); bays(EAST, 16.4, 23.6, 5.7);
   kerbside(FOUR, 28, 90, 4.1); bays(FOUR, 66.5, 81.5, -5.8, 1);
   bays(COURT, 31.5, 44.5, 4); kerbside(COURT, 11, 50, -6.5, [], 0.3);

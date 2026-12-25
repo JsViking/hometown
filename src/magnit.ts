@@ -5,7 +5,7 @@ import { box, cyl, merge, painted, sign } from './util';
 import { Face } from './places';
 import type { Collision } from './collision';
 
-/** Along Псковская street, `s` from the western end; the open entrance is cut out of its other end in map.ts. */
+/** Along Псковская street, `s` from the western end; the corner with the open passage is cut off in map.ts. */
 const STREET = new Face([-193.34, 102.34], [-238.19, 64.08]);
 /** Towards the car park, `s` from the corner with the street. */
 const FRONT = new Face([-169, 73.79], [-193.34, 102.34]);
@@ -20,7 +20,7 @@ const SHRUBS = Array.from({ length: 26 }, (_, i): [number, number, number, numbe
 export const MAGNIT_GROUND = {
   asphalt: [FRONT.quad(0.5, 39, -0.6, 4), [[-168, 74.6], [-192.6, 103.2], [-196, 115], [-191.5, 117], [-158.2, 79.5]], [[-224.5, 36], [-204, 51.5], [-211.9, 60.3], [-226, 48.4]]] as P2[][],
   /** The pavement along the windows, the ways to it from the street, and the yard between the kiosk and 2А. */
-  walks: [STREET.quad(-1, 62.5, 2.6, 4.9), STREET.quad(-1, 8.4, 0.4, 9.5), STREET.quad(50.5, 62, 0.4, 4), STREET.quad(47, 49.4, 4.5, 10),
+  walks: [STREET.quad(-1, 62.5, 2.6, 4.9), FRONT.quad(-4, 1.4, 0, 3), STREET.quad(-1, 8.4, 0.4, 9.5), STREET.quad(50.5, 62, 0.4, 4), STREET.quad(47, 49.4, 4.5, 10),
     [[-160.6, 99.6], [-154.6, 105.6], [-158, 109.5], [-162.3, 112], [-165.8, 116.3], [-164.4, 117.6], [-168.7, 122.6], [-175.5, 130.4], [-182, 124.8], [-174.6, 117.6], [-172.95, 119.3], [-169.9, 115.9], [-168, 108]],
     [[-183.6, 113], [-181.9, 111.2], [-175.2, 117.4], [-177, 119.2]]] as P2[][],
   flush: [STREET.quad(59.5, 65, 1.9, 5.5), FRONT.quad(-3, 1.8, -0.5, 4)] as P2[][],
@@ -55,11 +55,12 @@ export function buildMagnit(scene: THREE.Scene, col: Collision) {
   };
   const door = (f: Face, s: number, y: number, w: number, h: number, c: number, o: number) => { slab(f, w, h, 0.07, s, y + h / 2, o, c); slab(f, 0.05, 0.35, 0.05, s + w * 0.34, y + 1.05, o + 0.06, 0xc4c8ca, fine); };
   /** Steps down from `top`, starting `o` metres from the wall; returns where they end. */
-  const steps = (f: Face, s: number, w: number, top: number, o: number, c: number, edge?: (i: number, n: number) => boolean) => {
+  const steps = (f: Face, s: number, w: number, top: number, o: number, c: number, edge?: (i: number, n: number) => boolean, risers = false) => {
     const n = Math.round(top / 0.17), run = 0.32;
     for (let i = 1; i < n; i++) {
       const h = top - (i * top) / n, at = o + run * (i - 0.5);
       slab(f, w, h, run, s, h / 2, at, c);
+      if (risers) slab(f, w - 0.01, top / n - 0.03, 0.02, s, h - top / n / 2, at + run / 2 + 0.003, YELLOW, fine);
       if (edge?.(i, n)) slab(f, w, 0.02, run, s, h + 0.005, at, YELLOW, fine);
     }
     return o + run * (n - 1);
@@ -95,7 +96,7 @@ export function buildMagnit(scene: THREE.Scene, col: Collision) {
   band(STREET, 0, L, [[48.7, 51.1], [53.7, 57.1]]); band(WEST, 0, WEST.L); white(WEST, 0, WEST.L);
   const holes: [number, number][] = [[1.5, 7], [11.8, 13.2], ...windows.map((s): [number, number] => [s - W / 2, s + W / 2]), NICHE].sort((a, b) => a[0] - b[0]) as [number, number][];
   let from = 0;
-  for (const [a, b] of [...holes, [L, L]]) { if (a - from > 0.05) white(STREET, from, a, 0.16, from !== NICHE[1]); from = b; }
+  for (const [a, b] of [...holes, [L + 0.05, L + 0.05]]) { if (a - from > 0.05) white(STREET, from, a); from = b; }
   for (const s of windows) { window(STREET, s, 1.35, BAND, W, 0.05, 0xe9eae8, 2, 0.38); panel(STREET, s - W / 2, s + W / 2, PLINTH, 1.32, 0.05, 0.1, WHITE); panel(STREET, s - W / 2, s + W / 2, 0, PLINTH, 0.04, 0.1, DARK); slab(STREET, W, 0.05, 0.25, s, 1.32, 0.12, 0xc3c7c9, fine); }
   cage(10.2, 1.7); cage(20.4, 1.4); cage(31.6, 2.4);
   // staff door on small steps
@@ -108,17 +109,28 @@ export function buildMagnit(scene: THREE.Scene, col: Collision) {
   wall(STREET, 1.6, 7, 0, 2.3, 0.25);
   text(STREET, 'Псковская ул., 6', 2.2, 0.42, '#14408c', '#ffffff', 33.6, 3, 0.3);
 
-  // ---- the open entrance in the corner, up five wide steps
-  const [n0, n1] = NICHE, nm = (n0 + n1) / 2, nw = n1 - n0, back = -2.52;
-  panel(STREET, n0, n1, 0, FLOOR, -1.15, 2.9, STONE); panel(STREET, n0, n1, BAND, H, -1.3, 2.6, WHITE); panel(STREET, n0, n1, H, H + 0.04, -1.3, 2.6, 0x4a4a4c);
-  panel(STREET, n0, n1, FLOOR, BAND, back, 0.1, 0xc9ccce);
+  // ---- the open passage through the corner: up from the car park, past the shop's door, and down to the street or onto the ramp
+  const [n0, n1] = NICHE, nm = (n0 + n1) / 2, nw = n1 - n0, DEEP = 3.3, back = -DEEP + 0.06, PORCH = 1.5, e0 = 1.5, e1 = 3.2, em = (e0 + e1) / 2, NEAR = 0.3;
+  const line = (f: Face, s0: number, o0: number, s1: number, o1: number, h = 2) => { const a = f.at(s0, o0), b = f.at(s1, o1); col.segment(a[0], a[1], b[0], b[1], h); };
+  panel(STREET, n0, n1, 0, FLOOR, (PORCH - DEEP) / 2, PORCH + DEEP, STONE); panel(FRONT, e0, DEEP, 0, FLOOR, (NEAR - L + n1) / 2, NEAR + L - n1, STONE);
+  panel(STREET, n0, L - 0.05, BAND, H, -DEEP / 2 - 0.02, DEEP, WHITE); panel(STREET, n0, L, H, H + 0.04, -DEEP / 2, DEEP, 0x4a4a4c);
+  panel(STREET, n0, L - 0.02, FLOOR, BAND, back, 0.1, WHITE); for (const y of [1.45, 2.15, 2.85]) panel(STREET, n0, L - 0.02, y - 0.012, y + 0.012, back + 0.055, 0.01, SEAM, fine);
   window(STREET, nm + 0.4, FLOOR + 0.05, 3.2, 2.2, back + 0.08, 0xdfe2e4, 2, 0.88); slab(STREET, 0.05, 0.5, 0.06, nm + 0.52, 1.95, back + 0.18, STEEL, fine); slab(STREET, 0.05, 0.5, 0.06, nm + 0.28, 1.95, back + 0.18, STEEL, fine);
-  slab(STREET, 0.08, 2.2, 1.5, n0 + 0.06, FLOOR + 1.2, -1.3, 0xc4161c); slab(STREET, 0.08, 1.9, 0.95, n1 - 0.06, FLOOR + 1, -1.5, 0x4b5156);
+  // the pier left standing on the corner
+  panel(STREET, n1, L - 0.03, 0, BAND, -e0 / 2, e0, WHITE); wall(FRONT, -0.1, e0, n1 - L, 0.1, H);
+  // the way into «Магнит» at the far end, in a red surround
+  const far = n0 - L;
+  white(FRONT, 0.05, DEEP - 0.05, far - 0.05); panel(FRONT, 1.55, DEEP - 0.08, FLOOR, 3.3, far + 0.1, 0.06, RED);
+  window(FRONT, 2.65, FLOOR + 0.04, 2.95, 0.95, far + 0.14, 0x4b5156, 1); slab(FRONT, 0.04, 0.4, 0.05, 2.3, 1.95, far + 0.22, STEEL, fine);
+  for (const [s, y] of [[1.87, 2.35], [1.87, 1.95]]) slab(FRONT, 0.22, 0.3, 0.01, s, y, far + 0.137, 0xf2f2ee, fine);
+  for (const s of [nm - 0.9, nm + 0.9]) slab(STREET, 0.9, 0.04, 0.14, s, BAND - 0.02, -1.6, 0xf6f6f2, fine);
   text(STREET, 'АПТЕКА', 3.2, 0.9, REDS, '#0c8a45', 55.4, 4.15, 0.46); text(STREET, 'Кухня', 2.2, 0.85, REDS, '#ffffff', 49.9, 4.15, 0.46);
-  const foot = steps(STREET, nm, nw + 0.2, FLOOR, 0.3, STONE, (i, n) => i === 1 || i === n - 1);
-  slab(STREET, nw, 0.02, 0.3, nm, FLOOR + 0.005, 0.15, YELLOW, fine);
-  for (const s of [n0 - 0.05, n1 + 0.05]) rail(STREET, s, 0.35, foot + 0.05, FLOOR, 0);
-  wall(STREET, n0 - 0.1, n1 + 0.1, 0, foot, 0.85);
+  const foot = steps(STREET, nm, nw + 0.2, FLOOR, PORCH, STONE, (i, n) => i === 1 || i === n - 1);
+  slab(STREET, nw, 0.02, 0.3, nm, FLOOR + 0.005, PORCH - 0.15, YELLOW, fine);
+  for (const s of [n0 - 0.05, n1 + 0.05]) { rail(STREET, s, PORCH + 0.05, foot + 0.05, FLOOR, 0); line(STREET, s, PORCH, s, foot); }
+  rail(STREET, n1 + 0.05, 0.35, PORCH, FLOOR, FLOOR); line(STREET, n1 + 0.05, 0, n1 + 0.05, PORCH);
+  line(STREET, n0, foot, n1, foot, 0.15);
+  col.floor(STREET.at(nm, -DEEP), STREET.at(nm, PORCH), nw / 2, FLOOR); col.floor(STREET.at(nm, foot), STREET.at(nm, PORCH), nw / 2, 0, FLOOR);
   bin(STREET, n0 - 0.5, 2.2); bin(STREET, n1 + 0.6, 1.7);
   // green crosses on the corner
   for (const [y, k] of [[4.25, 1], [3.55, 0.7]]) for (const [h, d] of [[0.75, 0.25], [0.25, 0.75]]) slab(STREET, 0.12, h * k, d * k, L - 0.35, y, 0.9, 0x0c8a45);
@@ -134,18 +146,23 @@ export function buildMagnit(scene: THREE.Scene, col: Collision) {
     for (let i = 0; i <= 11; i++) { const t = i / 11; slab(STREET, 0.045, 0.97, 0.045, r0 + run * t, FLOOR * t + 0.48, o, STEEL, fine); }
   }
   for (const h of [0.3, 0.6, 0.95]) slab(STREET, n0 - r1, 0.045, 0.045, (n0 + r1) / 2, FLOOR + h, out, STEEL, fine);
-  wall(STREET, r0, n0, 0, 1.85, 1.8);
+  line(STREET, r0, out + 0.05, n0, out + 0.05); line(STREET, r0, 0.3, r1, 0.3); line(STREET, r0, 0.3, r0, out, 0.15);
+  col.floor(STREET.at(r0, mid), STREET.at(r1, mid), 0.8, 0, FLOOR); col.floor(STREET.at(r1, 0.9), STREET.at(n0, 0.9), 0.9, FLOOR);
 
   // ---- «Магнит» towards the car park
-  const M = 7.2, e0 = 1.8, e1 = 4;
-  band(FRONT, -0.45, M, [[1, 6.5]]); white(FRONT, -0.28, e0, 0.16, false); white(FRONT, e1, M);
-  panel(FRONT, e0, e1, 0, BAND, 0.02, 0.05, 0x4b5156); window(FRONT, 2.9, FLOOR, 3.15, 2, 0.06, 0xc9ccce, 2, 0.88);
+  const M = 7.2;
+  band(FRONT, -0.45, M, [[1, 6.5]]); white(FRONT, -0.28, e0); white(FRONT, e1, M);
   // the round-cornered logo with its letter, then the name
   for (const [w, h, s, y] of [[0.62, 0.1, 1.55, 4.5], [0.62, 0.1, 1.55, 3.7], [0.1, 0.62, 1.15, 4.1], [0.1, 0.62, 1.95, 4.1]]) slab(FRONT, w, h, 0.08, s, y, 0.49, 0xf4f4f4);
   for (const [a, b] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) put(FRONT, box(0.17, 0.1, 0.08, 0, 0, 0, 0xf4f4f4).rotateZ(-a * b * Math.PI / 4).translate(0, 4.1 + b * 0.35, 0), 1.55 + a * 0.35, 0.49);
   text(FRONT, 'М', 0.62, 0.62, REDS, '#ffffff', 1.55, 4.09, 0.47); text(FRONT, 'МАГНИТ', 4, 1.15, REDS, '#ffffff', 4.45, 4.06, 0.47);
-  slab(FRONT, 2.5, FLOOR, 0.9, 3.1, FLOOR / 2, 0.45, STONE);
-  { const end = steps(FRONT, 3.1, 2.5, FLOOR, 0.9, STONE, () => true); for (const s of [1.85, 4.35]) rail(FRONT, s, 0.85, end, FLOOR, 0); wall(FRONT, 1.8, 4.4, 0, end, 0.9); }
+  {
+    const end = steps(FRONT, em, 2.4, FLOOR, NEAR, STONE, undefined, true);
+    slab(FRONT, 2.4, FLOOR, 0.02, em, FLOOR / 2, NEAR - 0.01, STONE); slab(FRONT, 2.39, 0.14, 0.02, em, FLOOR - 0.085, NEAR + 0.003, YELLOW, fine);
+    for (const s of [e0 - 0.1, e1 + 0.1]) { rail(FRONT, s, NEAR, end, FLOOR, 0); line(FRONT, s, 0, s, end); }
+    line(FRONT, e0, end, e1, end, 0.15); slab(FRONT, 1.8, 0.012, 0.5, em, 0.01, end + 0.4, 0x6d7072, fine);
+    col.floor(FRONT.at(em, n1 - L), FRONT.at(em, NEAR), 1, FLOOR); col.floor(FRONT.at(em, end), FRONT.at(em, NEAR), 1, 0, FLOOR);
+  }
   for (const s of [4.9, 5.7]) slab(FRONT, 0.045, 0.8, 0.045, s, 0.4, 1, STEEL, fine);
   slab(FRONT, 0.84, 0.045, 0.045, 5.3, 0.8, 1, STEEL, fine);
 
