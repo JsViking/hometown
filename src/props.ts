@@ -3,7 +3,8 @@ import { town, inside, inPlay, inCore, along, isCarRoad, isStreet, lineDist, seg
 import { box, cyl, merge, paint, painted, instanced, place, sign } from './util';
 import type { Collision } from './collision';
 import { YARD, buildYard } from './yard';
-import { CAR, HORSE, carousel, equipment, goal, hoop, sandbox, seesaw, slideTower, springer, swings, workout, yardBench } from './play';
+import { moving } from './life';
+import { CAR, HORSE, equipment, goal, hoop, sandbox, seesaw, slideTower, springer, swings, workout, yardBench } from './play';
 import { buildPlaces } from './places';
 import { buildMagnit } from './magnit';
 import { buildSchool } from './school';
@@ -97,7 +98,7 @@ function rails(scene: THREE.Scene, mat: THREE.Material) {
 }
 
 function playgrounds(scene: THREE.Scene, col: Collision) {
-  const kits: Record<string, THREE.BufferGeometry> = { tower: slideTower(0x2f6fb0, 1.45, 0x3a9a55), swing: swings(0x2f6fb0, 0xc9372c, 0xe5b020), sand: sandbox(), round: carousel(), seesaw: seesaw(), horse: springer(HORSE), car: springer(CAR, true), bench: yardBench(), hoop: hoop(), goal: goal(), bars: workout() };
+  const kits: Record<string, THREE.BufferGeometry> = { tower: slideTower(0x2f6fb0, 1.45, 0x3a9a55), swing: swings(0x2f6fb0, 0xc9372c), sand: sandbox(), seesaw: seesaw(), horse: springer(HORSE), car: springer(CAR, true), bench: yardBench(), hoop: hoop(), goal: goal(), bars: workout() };
   const sets = new Map<string, THREE.Matrix4[]>(Object.keys(kits).map((k) => [k, []]));
   /** What stands on a playground, best first: place along and across it, turn, half sizes. Things that do not fit inside its outline are left out. */
   const plan: [string, number, number, number, number, number, number?][] = [['tower', 0, -0.8, 0, 0.8, 0.8, 2.6], ['swing', -5, 1.5, 0, 1.9, 0.8], ['sand', 4.5, -1, 0, 1.5, 1.5], ['round', 4.2, 3.4, 0, 1, 1], ['seesaw', -4.6, -2.4, 0.3, 1.4, 0.3], ['bench', 1, -4.3, 0, 1.9, 0.4], ['horse', -1.9, 3.6, 0.5, 0.25, 0.5], ['car', -2.2, -3.6, -0.6, 0.25, 0.5], ['bench', 8.4, 0.5, -Math.PI / 2, 1.9, 0.4], ['bench', -8.6, 0, Math.PI / 2, 1.9, 0.4]];
@@ -106,7 +107,7 @@ function playgrounds(scene: THREE.Scene, col: Collision) {
     if (!inPlay(x, z, 60) || a.sport === 'yard') continue;
     const e = a.pts.map((p, i) => [p, a.pts[(i + 1) % a.pts.length]] as const).sort((m, n) => Math.hypot(n[1][0] - n[0][0], n[1][1] - n[0][1]) - Math.hypot(m[1][0] - m[0][0], m[1][1] - m[0][1]))[0];
     const yaw = Math.atan2(-(e[1][1] - e[0][1]), e[1][0] - e[0][0]), c = Math.cos(yaw), s = Math.sin(yaw), world = (u: number, v: number): P2 => [x + u * c + v * s, z - u * s + v * c];
-    const at = (kind: string, u: number, v: number, turn = 0, hx = 1.6, hz = 0.5) => { const [X, Z] = world(u, v); sets.get(kind)!.push(place(X, 0.02, Z, yaw + turn)); col.box(X, Z, hx, hz, yaw + turn, 2.5); };
+    const at = (kind: string, u: number, v: number, turn = 0, hx = 1.6, hz = 0.5) => { const [X, Z] = world(u, v); const m = place(X, 0.02, Z, yaw + turn); sets.get(kind)?.push(m); if (kind === 'swing' || kind === 'round' || kind === 'seesaw') moving(kind, m, 0xe5b020); col.box(X, Z, hx, hz, yaw + turn, 2.5); };
     if (a.kind === 'playground') for (const [kind, u, v, turn, hx, hz, front] of plan) {
       const cs = Math.cos(turn), sn = Math.sin(turn), fits = [[-hx, -hz], [hx, -hz], [-hx, front ?? hz], [hx, front ?? hz]].every(([p, q]) => { const w = world(u + p * cs + q * sn, v - p * sn + q * cs); return inside(w[0], w[1], a.pts); });
       if (fits) at(kind, u, v, turn, hx, hz);

@@ -11,6 +11,9 @@ import { Collision } from './collision';
 import { buildGround, KERB } from './ground';
 import { SEAT } from './carkit';
 import { LAMPS } from './cockpit';
+import { aim, BEAM, headlight, lampLight } from './beam';
+import { Life } from './life';
+import { Spray } from './spray';
 import { FALL, LEAN, MIRROR, SEATED, SHELTER, Weather, overcast, rainfall, reflections } from './weather';
 import { buildBuildings } from './buildings';
 import { buildProps } from './props';
@@ -66,7 +69,7 @@ async function boot() {
   scene.environment = skyMap.texture;
   scene.environmentIntensity = 0.26;
   const haze = new THREE.HemisphereLight(0xfff6ea, 0xb39f7e, 0.5); // what the grid of light.ts leaves out
-  scene.add(haze, bounceLight());
+  scene.add(haze, bounceLight(lampLight()));
   sky.showSunDisc.value = 1; sky.renderOrder = 4; scene.add(sky); // drawn only where nothing else is
   const sun = new THREE.DirectionalLight(0xffeed6, 5.2);
   sun.castShadow = true;
@@ -186,8 +189,9 @@ async function boot() {
   buildMarkings(scene, onAsphalt, ground.level);
   buildWear(scene, [...cars.list.slice(1), ...yardCars()], // the free places have their stains as well
     ground.kerbs, onAsphalt, ground.level);
-  const player = new Player(), drops = rainfall(ground, KERB);
+  const player = new Player(), drops = rainfall(ground, KERB, headlight);
   scene.add(...drops);
+  const life = new Life(scene, col, ground), spray = new Spray(scene, ground.water, ground.level);
   const weather = new Weather({ sun, haze, scene, renderer, fog: FOG, skylight: SKYLIGHT, bounce: FILL.bounce, edge: EDGE, cloudy: (k) => cars.gloss(1 + k * 1.2), meshes: drops, sky() {
     const { x, y, z } = sky.position;
     sky.showSunDisc.value = 0; sky.position.set(0, 0, 0); skyScene.add(sky);
@@ -210,7 +214,7 @@ async function boot() {
       c.steer = 0; driving = null; look.yaw = c.yaw + Math.PI; look.pitch = 0;
     } else {
       const c = cars.nearest(player.x, player.z, 2.6);
-      if (!c) return hud.toast('Рядом нет машины');
+      if (!c) { const toy = life.near(player.x, player.z); return toy ? toy.push() : hud.toast('Рядом нет машины'); }
       driving = c; look.yaw = c.yaw + Math.PI; look.pitch = 0.16; idle = 9;
     }
   };
@@ -307,7 +311,8 @@ async function boot() {
     camera.position.copy(eye); camera.lookAt(target);
   };
 
-  let lights = false, wasRaining = false;
+  /** The car whose lamps were last in use: they stay on when the driver gets out. */
+  let lights = false, wasRaining = false, lit = cars.list[0];
   let wiped = 0, last = performance.now(), acc = 0, frames = 0, fpsAt = last, fps = 0;
   const frame = (dt: number) => {
     acc = Math.min(acc + dt, 0.1);
@@ -325,9 +330,13 @@ async function boot() {
     cars.sit(c && first === 2 ? c : null);
     if (c) {
       cars.cockpit.update({ kmh: Math.abs(cars.speed(c)) * 3.6, rpm: c.rpm, gear: c.gear, lights, handbrake: keys.has('Space') });
-      LAMPS.car.value.set(c.x, c.z, Math.sin(c.yaw), Math.cos(c.yaw));
+      lit = c; LAMPS.car.value.set(c.x, c.z, Math.sin(c.yaw), Math.cos(c.yaw));
     }
     LAMPS.head.value = lights ? 1 : 0; LAMPS.brake.value = c ? c.brake : 0; LAMPS.reverse.value = c && c.gear < 0 ? 1 : 0;
+    const at = c ?? player, pace = c ? Math.abs(cars.speed(c)) : 0;
+    if (lights) aim(c ?? lit, cars.list, col);
+    const wings = life.update(dt, camera.position, { x: at.x, z: at.z, far: c ? (pace > 0.8 ? 5 + pace * 0.45 : 0) : keys.has('ShiftLeft') || keys.has('ShiftRight') ? 5.5 : 3 }), wet = spray.update(dt, c);
+    if (playing) { sound.wings(wings * (c ? 0.5 : 1)); sound.splash(wet); sound.birdsong(dt, (1 - FALL.value) * (c ? 0.35 : 1)); }
     LEAN.value.set(0.1 - (c?.vx ?? 0) * 0.07, 0, 0.05 - (c?.vz ?? 0) * 0.07);
     draw();
   };
@@ -362,7 +371,7 @@ async function boot() {
   const refreshHud = () => {
     const at = driving ?? player;
     hud.update({ x: at.x, z: at.z, yaw: driving ? driving.yaw : look.yaw + Math.PI, look: look.yaw + Math.PI, kmh: driving ? Math.abs(cars.speed(driving)) * 3.6 : null,
-      hint: driving ? (Math.abs(cars.speed(driving)) < 3 ? 'E — выйти' : '') : cars.nearest(player.x, player.z, 2.6) ? 'E — сесть в машину' : '', fps, gpu: isGPU });
+      hint: driving ? (Math.abs(cars.speed(driving)) < 3 ? 'E — выйти' : '') : cars.nearest(player.x, player.z, 2.6) ? 'E — сесть в машину' : life.near(player.x, player.z)?.text ?? '', fps, gpu: isGPU });
   };
   // finish compiling before showing the start button, so the first steps do not stutter
   counting = true; compile(); report();
@@ -384,7 +393,7 @@ async function boot() {
   hud.ready(start, isGPU);
   if (import.meta.env.DEV) {
     const { attachDev } = await import('./dev');
-    attachDev({ weather, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
+    attachDev({ weather, life, spray, BEAM, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
       get driving() { return driving; }, get fps() { return fps; }, get res() { return res; }, set dist(v: number) { dist = v; },
       renderFrom(p: [number, number, number], t: [number, number, number]) { camera.position.set(...p); camera.lookAt(...t); draw(); } });
   }

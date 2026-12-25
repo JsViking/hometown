@@ -63,6 +63,32 @@ export class Sound {
     o.connect(og).connect(this.cabin); o.start(t); o.stop(t + 0.22);
   }
 
+  /** Noise that swells and dies: wings beating, water against the wheel arches. */
+  private burst(volume: number, type: BiquadFilterType, f: number, long: number, beat = 0) {
+    const c = this.ctx!, t = c.currentTime, s = c.createBufferSource(), g = this.gain(0);
+    s.buffer = this.noise; s.connect(this.filter(type, f, 0.6)).connect(g).connect(this.cabin);
+    if (beat) for (let i = 0; i < long * beat; i++) { const u = i / beat; g.gain.setValueAtTime(volume * (1 - u / long), t + u); g.gain.linearRampToValueAtTime(0, t + u + 0.6 / beat); }
+    else { g.gain.linearRampToValueAtTime(volume, t + 0.04); g.gain.exponentialRampToValueAtTime(0.001, t + long); }
+    s.start(t, Math.random()); s.stop(t + long + 0.1);
+  }
+  private splashed = 0; private sing = 4;
+  wings(k: number) { if (this.ctx && k > 0.02) this.burst(0.3 * k, 'bandpass', 1500, 1.1, 13); }
+  splash(k: number) { const t = this.ctx?.currentTime ?? 0; if (!this.ctx || k < 0.08 || t - this.splashed < 0.12) return; this.splashed = t; this.burst(Math.min(0.42, k * 0.42), 'lowpass', 1300 + k * 1500, 0.5); }
+  /** Sparrows in the bushes, heard on foot in dry weather. */
+  birdsong(dt: number, k: number) {
+    if (!this.ctx || (this.sing -= dt) > 0) return;
+    this.sing = 1.2 + Math.random() * 5;
+    if (k < 0.05) return;
+    const c = this.ctx, side = c.createStereoPanner(), n = 1 + Math.floor(Math.random() * 5), f = 3000 + Math.random() * 1500, v = (0.008 + Math.random() * 0.018) * k;
+    side.pan.value = Math.random() * 1.6 - 0.8; side.connect(this.cabin);
+    for (let i = 0; i < n; i++) {
+      const t = c.currentTime + 0.05 + i * (0.13 + Math.random() * 0.06), o = c.createOscillator(), g = this.gain(0);
+      o.frequency.setValueAtTime(f * 1.15, t); o.frequency.linearRampToValueAtTime(f * (0.8 + Math.random() * 0.5), t + 0.07);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.015); g.gain.linearRampToValueAtTime(0, t + 0.085);
+      o.connect(g).connect(side); o.start(t); o.stop(t + 0.1);
+    }
+  }
+
   update(car: Car | null, speed: number, grass: boolean, inside: boolean, horn: boolean, rain = 0) {
     const c = this.ctx;
     if (!c) return;

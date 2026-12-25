@@ -150,11 +150,17 @@ export function playTowers() {
   for (let i = 0; i < 5; i++) { const t = (i + 0.7) / 5.4; g.push(plank(0.74, 0.035, 0.14, WOOD[i % 3]).translate(2.6, D * t, -1.42 + 0.77 * t)); }
   return merge(g);
 }
-/** Two seats on chains under a round beam; the second is a cradle for small children. */
-export function swings(frame = DARK, beam = frame, seat = RED) {
-  const H = 2.3, g: G[] = [rod([-1.85, H, 0], [1.85, H, 0], 0.045, beam, 10)];
+export const SWING_HIGH = 2.3;
+/** The frame of the swings; the seats hang on it in life.ts. */
+export function swings(frame = DARK, beam = frame) {
+  const H = SWING_HIGH, g: G[] = [rod([-1.85, H, 0], [1.85, H, 0], 0.045, beam, 10)];
   for (const x of [-1.7, 1.7]) { for (const s of [-1, 1]) g.push(rod([x, 0, s * 0.72], [x, H, 0], 0.036, frame), cyl(0.1, 0.1, 0.03, x, 0.015, s * 0.72, 0x8d8b86, 10)); g.push(rod([x, 0.7, -0.5], [x, 0.7, 0.5], 0.022, frame, 6), ball(0.055, x, H, 0, beam)); }
-  for (const x of [-0.8, 0.8]) {
+  return merge(g);
+}
+/** A seat on its chains: a plain one on the left, a cradle for small children on the right. */
+export function swingSeat(cradle: boolean, seat = RED) {
+  const H = SWING_HIGH, g: G[] = [];
+  for (const x of [cradle ? 0.8 : -0.8]) {
     for (const o of [-0.23, 0.23]) { g.push(...chain([x + o, H - 0.04, 0], [x + o, x > 0 ? 0.78 : 0.54, 0]), paint(new THREE.TorusGeometry(0.058, 0.014, 5, 10).rotateY(Math.PI / 2).translate(x + o, H - 0.005, 0), STEEL)); }
     g.push(plank(0.5, 0.045, 0.2, seat).translate(x, 0.52, 0));
     if (x > 0) {
@@ -260,15 +266,19 @@ export function carousel() {
   g.push(paint(new THREE.TorusGeometry(0.87, 0.02, 6, 32).rotateX(Math.PI / 2).translate(0, 0.87, 0), STEEL), cyl(0.03, 0.03, 0.62, 0, 0.55, 0, STEEL, 8), paint(new THREE.TorusGeometry(0.2, 0.018, 6, 18).rotateX(Math.PI / 2).translate(0, 0.86, 0), RED), rod([-0.2, 0.86, 0], [0.2, 0.86, 0], 0.012, STEEL, 5), rod([0, 0.86, -0.2], [0, 0.86, 0.2], 0.012, STEEL, 5));
   return merge(g);
 }
-/** A seesaw along x, one end down on its tyre. */
+/** The stand of a seesaw along x and its two tyres. */
 export function seesaw() {
-  const g: G[] = [], tilt = 0.19;
+  const g: G[] = [];
   for (const s of [-1, 1]) g.push(rod([s * 0.25, 0, 0.2], [0, 0.56, 0.12], 0.028, BLUE), rod([s * 0.25, 0, -0.2], [0, 0.56, -0.12], 0.028, BLUE));
   g.push(rod([0, 0.56, -0.17], [0, 0.56, 0.17], 0.032, DARK, 10));
-  const beam: G[] = [plank(2.7, 0.07, 0.13, YEL)];
-  for (const s of [-1, 1]) beam.push(plank(0.34, 0.035, 0.26, RED).translate(s * 1.16, 0.055, 0), tube([[s * 0.86, 0.03, -0.05], [s * 0.86, 0.24, -0.06], [s * 0.86, 0.29, -0.17], [s * 0.86, 0.29, 0.17], [s * 0.86, 0.24, 0.06], [s * 0.86, 0.03, 0.05]], 0.014, STEEL, 24, 6));
-  for (const b of beam) g.push(b.rotateZ(tilt).translate(0, 0.61, 0));
   for (const s of [-1, 1]) g.push(paint(new THREE.TorusGeometry(0.2, 0.075, 7, 16, Math.PI).translate(s * 1.2, 0, 0), 0x232527));
+  return merge(g);
+}
+/** Its level beam with seats and handles. */
+export function seesawBeam() {
+  const g: G[] = [], beam: G[] = [plank(2.7, 0.07, 0.13, YEL)];
+  for (const s of [-1, 1]) beam.push(plank(0.34, 0.035, 0.26, RED).translate(s * 1.16, 0.055, 0), tube([[s * 0.86, 0.03, -0.05], [s * 0.86, 0.24, -0.06], [s * 0.86, 0.29, -0.17], [s * 0.86, 0.29, 0.17], [s * 0.86, 0.24, 0.06], [s * 0.86, 0.03, 0.05]], 0.014, STEEL, 24, 6));
+  for (const b of beam) g.push(b.translate(0, 0.61, 0));
   return merge(g);
 }
 /** Pull-up bars of three heights, a wall ladder and parallel bars. */

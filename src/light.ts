@@ -36,10 +36,10 @@ export function skyShare(p = T.positionWorld, n = T.normalWorld) {
 }
 /** The same for leaves and grass, worked out once per vertex and without a direction. */
 export const skyOverhead = (p: any) => T.varying(T.mix(T.float(1), T.texture3D(sky, p.sub(T.vec3(X0, LOW, Z0)).div(T.vec3(STEP, RISE, STEP)).add(0.5).div(T.vec3(NX, NY, NZ))).level(0).w.mul(2).min(1), FILL.sky));
-/** Sunlight sent back by the ground and the walls around. */
-export function bounceLight() {
+/** Sunlight sent back by the ground and the walls around; `more` is light from elsewhere. */
+export function bounceLight(more: any) {
   const l = new THREE.AmbientLight();
-  (l as any).colorNode = T.texture3D(glow, spot(T.positionWorld, T.normalWorld)).level(0).rgb.mul(FILL.bounce);
+  (l as any).colorNode = T.texture3D(glow, spot(T.positionWorld, T.normalWorld)).level(0).rgb.mul(FILL.bounce).add(more);
   return l;
 }
 

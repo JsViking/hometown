@@ -8,6 +8,7 @@ import { FORECOURTS } from './places';
 import { MAGNIT_GROUND } from './magnit';
 import { SCHOOL_GROUND } from './school';
 import { GROUND_10 } from './house10';
+import { moving } from './life';
 import { equipment, monkeyBars, playTowers, springer, swings, yardBench } from './play';
 import { GARDEN_GATES, GARDEN_GROUND } from './garden';
 
@@ -297,6 +298,7 @@ export function buildYard(scene: THREE.Scene, col: Collision) {
   const kit: THREE.BufferGeometry[] = [];
   for (const [g, u, v, turn, hx, hz] of things) {
     const x = cx + u * k + v * q, z = cz - u * q + v * k;
+    if (u === 5.6) moving('swing', place(x, 0.02, z, face + turn));
     kit.push(g.rotateY(face + turn).translate(x, 0.02, z));
     col.box(x, z, hx, hz, face + turn, 2);
   }

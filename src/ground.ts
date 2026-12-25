@@ -1,4 +1,4 @@
-import { soaked } from './weather';
+import { soaked, WET } from './weather';
 import * as THREE from 'three/webgpu';
 import { town, REGION, PLAY, isCarRoad, isStreet, along, inside, segDist, type P2 } from './map';
 import { AMOUNT, nearby, asphaltAt, surfaceAt, groundNormal, onBox, layer } from './textures';
@@ -29,6 +29,7 @@ export interface Ground {
   sample(x: number, z: number, channel: 0 | 1 | 2): number;
   /** Height of the surface over the land: 0 on lawns and pavements, less on the road and where a path comes down to it. */
   level(x: number, z: number): number;
+  water(x: number, z: number): number;
 }
 
 /** Paints roads, paths and yards into one mask, then builds the ground plane, kerbs and markings from it. */
@@ -127,7 +128,18 @@ export function buildGround(scene: THREE.Scene): Ground {
   }
 
   return {
-    mask, kerbs: lines, level: road.level, road: (p) => texture(road.map, spotOf(p)).level(0).r,
+    mask, kerbs: lines, level: road.level,
+    /** How deep the water stands here in the rain, 0..1: the same hollows as in the picture. */
+    water(x, z) {
+      if (img[(Math.min(N - 1, Math.max(0, Math.floor((z - REGION.z) * S))) * N + Math.min(N - 1, Math.max(0, Math.floor((x - REGION.x) * S)))) * 4] < 128) return 0;
+      const d = noiseTexture().image.data as Uint8Array, at = (k: number, ch: number) => {
+        const u = x * k * 512 - 0.5, v = z * k * 512 - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, q = (p: number, r: number) => d[((r & 511) * 512 + (p & 511)) * 4 + ch] / 255;
+        return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b;
+      };
+      const edge = [[0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]].some(([p, r]) => road.level(x + p, z + r) > -0.07) ? 0.09 : 0;
+      const deep = (at(0.05, 3) * 0.62 + at(0.07, 1) * 0.38 + 0.025 + edge - 0.95 + 0.35 * WET.value) / 0.06;
+      return Math.max(0, Math.min(1, deep)) * Math.min(1, WET.value * 3);
+    }, road: (p) => texture(road.map, spotOf(p)).level(0).r,
     sample(x, z, ch) {
       const i = Math.floor((x - REGION.x) * S), j = Math.floor((z - REGION.z) * S);
       return i < 0 || j < 0 || i >= N || j >= N ? 0 : img[(j * N + i) * 4 + ch];

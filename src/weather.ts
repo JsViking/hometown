@@ -100,7 +100,7 @@ export const SEATED = T.uniform(0);
 /** How far the falling drops lean, from the wind and from driving. */
 export const LEAN = T.uniform(new THREE.Vector3(0.1, 0, 0.05));
 /** Falling streaks around the camera and small splashes on the ground. */
-export function rainfall(ground: { road(p: any): any }, kerb: number) {
+export function rainfall(ground: { road(p: any): any }, kerb: number, lamps: (p: any) => any) {
   const { hash, instanceIndex, positionGeometry: g, cameraPosition: cam, vec2, vec3, float, mod, floor, fract, time, smoothstep, sin, varying, abs, mix } = T;
   const seed = (k: number) => hash(instanceIndex.add(k));
   const make = (count: number, position: any, opacity: any, still: boolean) => {
@@ -115,7 +115,7 @@ export function rainfall(ground: { road(p: any): any }, kerb: number) {
   const at = mod(home.sub(cam), SIZE).sub(SIZE.mul(0.5)).add(cam), to = at.sub(cam), far = to.length();
   const right = dir.cross(to.div(far.max(0.01))).normalize(), wide = far.mul(0.0011).max(0.0032);
   const alpha = varying(smoothstep(13, 6, far).mul(smoothstep(SHELTER, SHELTER.add(0.7), to.xz.length())).mul(T.step(seed(777), FALL)).mul(0.3));
-  const streaks = make(9000, at.add(right.mul(g.x.mul(wide))).add(dir.mul(g.y.mul(0.42))), alpha.mul(abs(T.uv().y.sub(0.5)).mul(2).oneMinus()), true);
+  const streaks = make(9000, at.add(right.mul(g.x.mul(wide))).add(dir.mul(g.y.mul(0.42))), alpha.mul(varying(lamps(at)).mul(2.2).add(1)).mul(abs(T.uv().y.sub(0.5)).mul(2).oneMinus()), true);
 
   const WIDE = 24, clock = time.mul(2.6).add(seed(5).mul(31)), t = fract(clock), turn = instanceIndex.add(floor(clock).toUint().mod(211).mul(4001));
   const spot = mod(vec2(hash(turn), hash(turn.add(900001))).mul(WIDE).sub(cam.xz), WIDE).sub(WIDE / 2).add(cam.xz), away = spot.sub(cam.xz), l = away.length().max(0.01), side = vec2(away.y, away.x.negate()).div(l);
