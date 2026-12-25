@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Shape } from './carbody';
-import { BLACK, CHROME, GAP, RED, TINTED, carKit, disc, lettering, mirror, numberPlate, rect, round, type Face, type P2 } from './carkit';
+import { BLACK, CHROME, GAP, RED, TINTED, carKit, disc, lettering, mirror, numberPlate, pipe, rect, round, type Face, type P2 } from './carkit';
 import { AMBER, bar, corners, filler, fittings } from './models';
 import { box, cyl, paint } from './util';
 
@@ -40,9 +40,9 @@ export function caravanGeo() {
     if (s > 0) { const flap = disc(-1.2, 0.925, 0.078); k.gap(side, [...flap, flap[0]], 0.003); }
     // headlamp: large reflector, amber wedge on the wing
     const lamp: P2[] = round([[0.55, 0.63], [0.76, 0.645], [0.95, 0.72], [1.04, 0.79], [1.0, 0.87], [0.8, 0.868], [0.56, 0.825]], 0.03);
-    on(1, m(lamp), 0x59636b, 0.005); on(1, m(round([[0.565, 0.645], [0.76, 0.66], [0.85, 0.695], [0.85, 0.858], [0.79, 0.855], [0.575, 0.815]], 0.03)), 0x9fb2bf, 0.008);
-    on(1, m(disc(0.715, 0.762, 0.078)), CHROME, 0.012); on(1, m(disc(0.715, 0.762, 0.066)), 0xe6edf1, 0.015); on(1, m(disc(0.715, 0.762, 0.024)), 0xf8fbfc, 0.018); on(1, m(disc(0.632, 0.69, 0.034)), 0xe6edf1, 0.013);
-    on(1, m([[0.87, 0.705], [0.95, 0.738], [1.022, 0.795], [0.985, 0.856], [0.87, 0.858]]), AMBER, 0.011); for (const x of [0.89, 0.915, 0.94]) on(1, m([[x, 0.73], [x + 0.004, 0.73], [x + 0.004, 0.85], [x, 0.85]]), 0xb56a14, 0.014);
+    k.socket(1, m(lamp), 0x59636b); k.inside(1, m(round([[0.565, 0.645], [0.76, 0.66], [0.85, 0.695], [0.85, 0.858], [0.79, 0.855], [0.575, 0.815]], 0.03)), 0x9fb2bf, 0.003);
+    k.bowl(1, s * 0.72, 0.768, 0.068); k.bowl(1, s * 0.622, 0.692, 0.028);
+    k.inside(1, m([[0.87, 0.705], [0.95, 0.738], [1.022, 0.795], [0.985, 0.856], [0.87, 0.858]]), AMBER, 0.005); for (const x of [0.89, 0.915, 0.94]) k.inside(1, m([[x, 0.73], [x + 0.004, 0.73], [x + 0.004, 0.85], [x, 0.85]]), 0xb56a14, 0.008);
     cover(1, m(lamp), 0.026);
     // two of the four grille openings with honeycomb; the painted cross between them is the body itself
     const cells = (p: P2[], y0: number, y1: number, x1: (y: number) => number) => {
@@ -85,6 +85,6 @@ export function caravanGeo() {
   put('rear', [[-0.02, 1.165], [0.02, 1.165], [-0.4, 1.215], [-0.4, 1.2]], BLACK, 0.02); put('rear', disc(0, 1.155, 0.028), BLACK, 0.02); put('rear', rect(0, 1.592, 0.4, 0.016), RED, 0.016);
   wipers(1.27, 0.7);
   k.cabin({ foot: 1.22, front: -0.12, rear: -1.0, back: -2.05, cloth: 0x6d6a64, panel: 0x4a4946, roof: 0x77746c }); filler(k, 1.34, 0.48);
-  trim.push(cyl(0.028, 0.028, 0.12, 0, 0, 0, 0x8b8f92).rotateX(Math.PI / 2).translate(-0.6, 0.3, -H + 0.05), cyl(0.004, 0.003, 0.75, -0.86, 1.42, 1.3, GAP, 5));
+  trim.push(pipe(0.028, 0.12).translate(-0.6, 0.3, -H + 0.05), cyl(0.004, 0.003, 0.75, -0.86, 1.42, 1.3, GAP, 5));
   return k.done();
 }

@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Shape } from './carbody';
-import { BLACK, CHROME, GAP, RED, TINTED, carKit, disc, lettering, mirror, numberPlate, rect, round, type Face, type P2 } from './carkit';
+import { BLACK, CHROME, GAP, RED, TINTED, carKit, disc, lettering, mirror, numberPlate, pipe, rect, round, type Face, type P2 } from './carkit';
 import { AMBER, bar, corners, filler, fittings } from './models';
 import { box, cyl, paint } from './util';
 
@@ -44,8 +44,8 @@ export function carnivalGeo() {
     if (s > 0) { const p: P2[] = round(rect(-1.98, 0.86, 0.17, 0.16), 0.03); k.gap(side, [...p, p[0]], 0.003); }
     // narrow headlamp running on from the grille: three square lenses over a broken line of light
     const lamp: P2[] = round([[0.56, 0.79], [0.94, 0.8], [1.2, 0.87], [1.17, 0.925], [0.94, 0.918], [0.56, 0.898]], 0.018);
-    on(1, m(lamp), 0x15181b, 0.006); for (const x of [0.63, 0.73, 0.83]) { on(1, m(round(rect(x, 0.862, 0.075, 0.046), 0.01)), 0x59636b, 0.01); on(1, m(round(rect(x, 0.862, 0.06, 0.033), 0.008)), 0x9fb2bf, 0.013); on(1, m(round(rect(x, 0.862, 0.03, 0.017), 0.004)), 0xf8fbfc, 0.016); }
-    on(1, m([[0.58, 0.802], [0.88, 0.808], [0.9, 0.88], [1.14, 0.904], [1.14, 0.916], [0.887, 0.893], [0.868, 0.82], [0.58, 0.815]]), 0xe6edf1, 0.013); on(1, m([[0.93, 0.822], [1.1, 0.865], [1.12, 0.888], [0.94, 0.866]]), AMBER, 0.011); cover(1, m(lamp), 0.026);
+    k.socket(1, m(lamp), 0x15181b); for (const x of [0.63, 0.73, 0.83]) { k.inside(1, m(round(rect(x, 0.862, 0.075, 0.046), 0.01)), 0x59636b, 0.006); k.inside(1, m(round(rect(x, 0.862, 0.06, 0.033), 0.008)), 0x9fb2bf, 0.016); k.inside(1, m(round(rect(x, 0.862, 0.03, 0.017), 0.004)), 0xf8fbfc, 0.024); }
+    k.inside(1, m([[0.58, 0.802], [0.88, 0.808], [0.9, 0.88], [1.14, 0.904], [1.14, 0.916], [0.887, 0.893], [0.868, 0.82], [0.58, 0.815]]), 0xe6edf1, 0.03); k.inside(1, m([[0.93, 0.822], [1.1, 0.865], [1.12, 0.888], [0.94, 0.866]]), AMBER, 0.006); cover(1, m(lamp), 0.026);
     // side openings of the bumper
     on(1, m(round([[0.72, 0.44], [1.02, 0.46], [1.04, 0.66], [0.98, 0.7], [0.86, 0.6]], 0.02)), BLACK, 0.008); on(1, m([[0.76, 0.455], [1.0, 0.472], [1.0, 0.484], [0.765, 0.467]]), CHROME, 0.014); on(1, m(round(rect(0.92, 0.545, 0.12, 0.034), 0.01)), 0xe6edf1, 0.014);
     // tail lamps bent downwards at the ends of the bar of light
@@ -80,6 +80,6 @@ export function carnivalGeo() {
   lay([new RoundedBoxGeometry(0.045, 0.05, 0.16, 2, 0.02).translate(0, at(-1.8)[4] + 0.045, -1.8)]);
   rails(0.68, [-1.95, -1.82, -1.1, -0.2, 0.3, 0.42], SATIN, 0.015, 0.04);
   k.cabin({ foot: 1.36, front: 0.0, rear: -0.95, back: -2.25, cloth: 0x3a3634, panel: 0x26282b, roof: 0x77746c }); filler(k, 1.34, 0.5);
-  trim.push(cyl(0.028, 0.028, 0.12, 0, 0, 0, 0x8b8f92).rotateX(Math.PI / 2).translate(-0.6, 0.3, -H + 0.05));
+  trim.push(pipe(0.028, 0.12).translate(-0.6, 0.3, -H + 0.05));
   return k.done();
 }

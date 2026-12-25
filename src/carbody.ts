@@ -9,7 +9,7 @@ export function section(sh: Shape, s: Station) {
   return [...half, ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y] as [number, number])].map(([x, y]) => [x, y, s[0]]);
 }
 /** The right half of the outline alone, from the sill up. */
-export function profile(sh: Shape, s: Station) {
+export function profile(sh: Shape, s: Station, cut = true) {
   const [z, low, hw, belt, roof, rw] = s, h = belt - low;
   let arch = 0;
   for (const a of sh.axles) {
@@ -18,8 +18,26 @@ export function profile(sh: Shape, s: Station) {
   }
   const bx = hw * 0.955, ex = rw, ey = roof - 0.05, mix = (t: number): [number, number] => [bx + (ex - bx) * t, belt + (ey - belt) * t];
   const half: [number, number][] = [[hw * 0.86, low], [hw * 0.975, low + 0.05], [hw * 0.995, low + h * 0.36], [hw, low + h * 0.7], [bx, belt], mix(0.08), mix(0.9), [ex, ey], [rw * 0.93, roof - 0.014], [rw * 0.55, roof + 0.012], [0, roof + 0.025]];
-  for (let i = 0; i < 4; i++) half[i][1] = Math.max(half[i][1], arch);
+  if (cut) for (let i = 0; i < 4; i++) half[i][1] = Math.max(half[i][1], arch);
   return half;
+}
+/** How far from each corner of the outline its rounding begins: sill, side, waist, shoulder under the windows, edge of the roof and the roof itself. */
+const SOFT: [number, number][] = [[1, 0.035], [2, 0.12], [3, 0.14], [4, 0.032], [7, 0.032], [8, 0.05], [9, 0.16]];
+/** The same outline with rounded corners, `n` points in each: x and y in turn, from the sill up. */
+export function softProfile(sh: Shape, s: Station, n: number) {
+  let arch = 0;
+  for (const a of sh.axles) { const R = sh.wheel + ARCH, d = Math.abs(s[0] - a); if (d <= R) arch = Math.max(arch, sh.wheel + Math.sqrt(Math.max(0, R * R - d * d))); }
+  const p = profile(sh, s, false), out = new Float64Array((2 + SOFT.length * n) * 2);
+  let k = 0;
+  const add = (x: number, y: number) => { out[k++] = x; out[k++] = y; };
+  add(p[0][0], p[0][1]);
+  SOFT.forEach(([i, r], c) => {
+    const [x, y] = p[i], a = p[c ? SOFT[c - 1][0] : 0], b = p[c + 1 < SOFT.length ? SOFT[c + 1][0] : 10], la = Math.hypot(a[0] - x, a[1] - y) || 1, lb = Math.hypot(b[0] - x, b[1] - y) || 1, ta = Math.min(0.46, r / la), tb = Math.min(0.46, r / lb);
+    for (let j = 0; j < n; j++) { const t = j / (n - 1), u = (1 - t) ** 2 * ta, v = t * t * tb; add(x + (a[0] - x) * u + (b[0] - x) * v, y + (a[1] - y) * u + (b[1] - y) * v); }
+  });
+  add(p[10][0], p[10][1]);
+  for (let i = 0; i < 1 + 3 * n; i++) out[i * 2 + 1] = Math.max(out[i * 2 + 1], arch);
+  return out;
 }
 export const ARCH = 0.055;
 /** Height of the roof. */

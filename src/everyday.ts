@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Shape } from './carbody';
-import { BLACK, CHROME, GAP, RED, carKit, disc, mirror, numberPlate, rect, round, type Face, type P2 } from './carkit';
+import { BLACK, CHROME, GAP, RED, carKit, disc, mirror, numberPlate, pipe, rect, round, type Face, type P2 } from './carkit';
 import { AMBER, bar, corners, filler, fittings } from './models';
 import { box, cyl, paint } from './util';
 
@@ -58,9 +58,8 @@ function build(sh: Shape, o: Look) {
     for (const d of o.doors) k.gap(side, d);
     fittings(k, s, side, o.mirror, o.handles, o.painted);
     if (s < 0) { const z = sh.axles[0] - 0.28, y = o.belt(z) - 0.17; k.gap(side, [[z, y], [z, y + 0.13], [z + 0.14, y + 0.13], [z + 0.14, y], [z, y]], 0.003); }
-    on(1, m(round(o.lamp, 0.02)), 0x2b3136, 0.005);
-    for (const [x, y, r] of o.bulbs) { on(1, m(disc(x, y, r)), CHROME, 0.009); on(1, m(disc(x, y, r * 0.82)), 0x9fb2bf, 0.012); on(1, m(disc(x, y, r * 0.5)), 0xe6edf1, 0.015); on(1, m(disc(x, y, r * 0.2)), 0xf8fbfc, 0.018); }
-    on(1, m(o.turn), AMBER, 0.01); cover(1, m(round(o.lamp, 0.02)), 0.024);
+    k.socket(1, m(round(o.lamp, 0.02)), 0x2b3136);
+    o.bulbs.forEach(([x, y, r], i) => k.bowl(1, s * x, y, r * 0.94, i > 0)); k.inside(1, m(o.turn), AMBER, 0.005); cover(1, m(round(o.lamp, 0.02)), 0.024);
     on(-1, m(round(o.tail, 0.02)), RED, 0.012); on(-1, m(o.white), 0xf0d8d4, 0.016); if (o.amber) on(-1, m(o.amber), AMBER, 0.016);
     if (o.fog) { on(1, m(round(rect(o.fog[0], o.fog[1], 0.19, 0.1), 0.03)), GAP, 0.03); on(1, m(disc(o.fog[0], o.fog[1], 0.036)), CHROME, 0.034); on(1, m(disc(o.fog[0], o.fog[1], 0.028)), 0xe6edf1, 0.037); }
     const [r] = sh.axles, top = Math.min(...o.tail.map(([x]) => x)) - 0.02;
@@ -84,7 +83,7 @@ function build(sh: Shape, o: Look) {
   put('rear', round(bar(-0.3, 0.3, o.rearPlate - 0.075, o.rearPlate + 0.075), 0.02), 0x121315, 0.005, 0.045); stick(numberPlate(o.plate), -1, 0, o.rearPlate, 0.016);
   wipers(o.seats.foot + 0.04, o.screen[2] - 0.08);
   k.cabin({ ...o.seats, cloth: 0x3b3e42, panel: 0x26282b, roof: 0x5f5e5a }); filler(k, sh.hw * 1.3, sh.wheel + 0.12);
-  trim.push(cyl(0.022, 0.022, 0.12, 0, 0, 0, 0x8b8f92).rotateX(Math.PI / 2).translate(-0.5, sh.stations[1][1] - 0.02, -H + 0.05));
+  trim.push(pipe(0.022, 0.12).translate(-0.5, sh.stations[1][1] - 0.02, -H + 0.05));
   return k;
 }
 

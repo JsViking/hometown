@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Shape } from './carbody';
-import { BLACK, CHROME, COVER, GAP, RED, carKit, disc, lettering, mirror, numberPlate, rect, round, type Face, type P2 } from './carkit';
+import { BLACK, CHROME, COVER, GAP, RED, carKit, disc, lettering, mirror, numberPlate, pipe, rect, round, type Face, type P2 } from './carkit';
 import { box, cyl, paint } from './util';
 
 const H = 2.315;
@@ -17,8 +17,8 @@ export const XTRAIL: Shape = {
 };
 
 export function xtrailGeo() {
-  const { at, widthAt, endAt, decal, body, glass, trim, put, plain, gap: line, wrap, band, strake, lips, crest, cabin, wipers, reflects, done } = carKit(XTRAIL, { front: 0.41, rear: 0.55, sill: 0.36 });
-  const SATIN = 0x9ba1a5, both = (p: P2[]) => [p, mirror(p)], on = (dir: number, p: P2[], c: number, lift: number) => trim.push(paint(wrap(dir, p, lift), c)), cover = (dir: number, p: P2[], lift: number) => glass.push(paint(wrap(dir, p, lift), COVER));
+  const { at, widthAt, endAt, decal, body, glass, trim, put, plain, gap: line, wrap, band, strake, lips, crest, cabin, wipers, reflects, socket, inside, bowl, lens, FINE, done } = carKit(XTRAIL, { front: 0.41, rear: 0.55, sill: 0.36 });
+  const SATIN = 0x9ba1a5, both = (p: P2[]) => [p, mirror(p)], on = (dir: number, p: P2[], c: number, lift: number) => { trim.push(paint(wrap(dir, p, lift), c)); if (dir < 0 && c === RED && lift === 0.012) lens(p); }, cover = (dir: number, p: P2[], lift: number) => glass.push(paint(wrap(dir, p, lift), COVER));
   const stick = (g: THREE.BufferGeometry[], dir: number, x: number, y: number, lift: number) => g.forEach((q) => trim.push((dir < 0 ? q.rotateY(Math.PI) : q).translate(x, y, endAt(x, y, dir) + dir * lift)));
 
   // ---- screens
@@ -43,7 +43,7 @@ export function xtrailGeo() {
     gap([[0.84, 0.6], [-0.26, 0.61]]); gap([[-0.28, 0.61], [-0.84, 0.62]]);
     // handles, mirror and side repeater
     for (const [z, y] of [[-0.12, 0.965], [-0.9, 0.985]]) { const x = widthAt(z, y); put(side, round(rect(z, y, 0.2, 0.05), 0.02), GAP, 0.004); trim.push(paint(new THREE.CapsuleGeometry(0.014, 0.15, 3, 8).rotateX(Math.PI / 2).translate(s * (x + 0.024), y, z), CHROME)); }
-    const cap = new RoundedBoxGeometry(0.23, 0.155, 0.12, 4, 0.045).translate(s * 1.0, 1.19, 0.62);
+    const cap = new RoundedBoxGeometry(0.23, 0.155, 0.12, FINE ? 8 : 4, 0.045).translate(s * 1.0, 1.19, 0.62);
     reflects(s * 1.0, 1.19, 0.552, 0.185, 0.115);
     body.push(plain(cap)); trim.push(box(0.185, 0.115, 0.008, s * 1.0, 1.19, 0.559, 0x9fb2bf), box(0.11, 0.02, 0.02, s * 1.045, 1.19, 0.677, 0xd98420), box(0.12, 0.05, 0.06, s * 0.88, 1.13, 0.64, BLACK));
     // roof rail on three feet
@@ -53,15 +53,13 @@ export function xtrailGeo() {
     for (const z of [-1.7, -0.75, 0.05]) trim.push(box(0.045, 0.06, 0.2, s * 0.6, at(z)[4] + 0.015, z, CHROME));
 
     // ---- lamps: a deep housing with two bowls under a clear cover that wraps onto the wing
-    const lamp: P2[] = [[0.47, 0.85], [0.6, 0.825], [0.76, 0.82], [0.9, 0.86], [1.02, 0.95], [1.08, 1.02], [0.93, 1.03], [0.74, 1.025], [0.49, 0.99]], ring = (x: number, y: number, r: number, c: number, l: number) => on(1, m(disc(x, y, r)), c, l);
-    on(1, m(round(lamp, 0.02)), 0x4b5359, 0.004); cover(1, m(round(lamp, 0.02)), 0.026);
-    on(1, m(round([[0.49, 0.862], [0.6, 0.838], [0.76, 0.833], [0.86, 0.86], [0.86, 0.885], [0.5, 0.885]], 0.01)), 0xb7c1c8, 0.007);
-    ring(0.755, 0.925, 0.077, CHROME, 0.009); ring(0.755, 0.925, 0.064, 0x2b3136, 0.012); ring(0.755, 0.925, 0.05, 0xe3eaef, 0.015); ring(0.755, 0.925, 0.018, 0xf8fbfc, 0.018);
-    ring(0.585, 0.92, 0.062, CHROME, 0.009); ring(0.585, 0.92, 0.05, 0x9fb2bf, 0.012); ring(0.585, 0.92, 0.018, 0xf8fbfc, 0.015);
-    on(1, m(round([[0.875, 0.89], [0.96, 0.935], [1.0, 0.99], [0.88, 0.985]], 0.01)), 0xd98420, 0.009);
+    const lamp: P2[] = [[0.47, 0.85], [0.6, 0.825], [0.76, 0.82], [0.9, 0.86], [1.02, 0.95], [1.08, 1.02], [0.93, 1.03], [0.74, 1.025], [0.49, 0.99]];
+    socket(1, m(round(lamp, 0.02)), 0x4b5359); cover(1, m(round(lamp, 0.02)), 0.026);
+    inside(1, m(round([[0.49, 0.862], [0.6, 0.838], [0.76, 0.833], [0.86, 0.86], [0.86, 0.885], [0.5, 0.885]], 0.01)), 0xb7c1c8, 0.003);
+    bowl(1, s * 0.755, 0.925, 0.074, true); bowl(1, s * 0.585, 0.92, 0.06);
+    inside(1, m(round([[0.875, 0.89], [0.96, 0.935], [1.0, 0.99], [0.88, 0.985]], 0.01)), 0xd98420, 0.005);
     // fog lamp deep in a black corner of the bumper
-    on(1, m(round([[0.55, 0.46], [0.78, 0.45], [0.86, 0.56], [0.8, 0.68], [0.68, 0.67]], 0.03)), BLACK, 0.01);
-    ring(0.71, 0.555, 0.058, 0x33383d, 0.014); ring(0.71, 0.555, 0.045, CHROME, 0.017); ring(0.71, 0.555, 0.036, 0x9fb2bf, 0.02); ring(0.71, 0.555, 0.014, 0xf8fbfc, 0.023);
+    socket(1, m(round([[0.55, 0.46], [0.78, 0.45], [0.86, 0.56], [0.8, 0.68], [0.68, 0.67]], 0.03)), BLACK); bowl(1, s * 0.71, 0.555, 0.05, true);
     // seam between bumper and wing, side marker, moulding along the doors
     on(1, m([[0.47, 0.8], [0.85, 0.795], [1.12, 0.9], [1.12, 0.906], [0.85, 0.803], [0.47, 0.808]]), GAP, 0.005);
     put(side, round(rect(1.0, 0.93, 0.075, 0.03), 0.012), 0xd98420, 0.008, 0.04);
@@ -74,7 +72,7 @@ export function xtrailGeo() {
     for (const y of [1.21, 1.26, 1.31, 1.36, 1.41, 1.46]) on(-1, m([[0.625, y], [0.87 - (y - 1.2) * 0.42, y], [0.87 - (y - 1.2) * 0.42, y + 0.005], [0.625, y + 0.005]]), 0x7a0a0e, 0.016);
     on(-1, m(disc(0.7, 0.5, 0.055)), BLACK, 0.034); on(-1, m(disc(0.7, 0.5, 0.043)), RED, 0.038);
     line('rear', m([[0.615, 0.72], [0.63, 1.0], [0.615, 1.1]]), 0.004);
-    trim.push(cyl(0.028, 0.028, 0.12, 0, 0, 0, 0x8b8f92).rotateX(Math.PI / 2).translate(-0.5, 0.29, -H + 0.09));
+    trim.push(pipe(0.028, 0.12).translate(-0.5, 0.29, -H + 0.09));
   }
 
   // ---- nose: grille of three openings between two bright slanted bars

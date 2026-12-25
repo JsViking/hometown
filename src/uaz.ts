@@ -2,8 +2,8 @@
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Shape } from './carbody';
-import { BLACK, CHROME, COVER, GAP, RED, carKit, disc, lettering, mirror, numberPlate, rect, round, type Face, type P2 } from './carkit';
-import { AMBER, bar, corners, filler } from './models';
+import { BLACK, CHROME, COVER, GAP, RED, carKit, disc, lettering, mirror, numberPlate, pipe, rect, round, type Face, type P2 } from './carkit';
+import { AMBER, bar, corners, filler, pod } from './models';
 import { box, cyl, paint } from './util';
 
 export const UAZ: Shape = {
@@ -43,7 +43,7 @@ export function uazGeo() {
     { const x = s * 1.13, w = k.widthAt(1.7, 1.42) * s; for (const y of [1.36, 1.64]) trim.push(cyl(0.008, 0.008, Math.abs(x - w) + 0.02, 0, 0, 0, STEEL, 6).rotateZ(Math.PI / 2).translate((x + w) / 2, y, 1.7)); trim.push(cyl(0.008, 0.008, 0.29, x, 1.5, 1.7, STEEL, 6), paint(new RoundedBoxGeometry(0.17, 0.25, 0.045, 2, 0.02).translate(x, 1.5, 1.685), BLACK), box(0.15, 0.225, 0.006, x, 1.5, 1.66, 0x9fb2bf)); k.reflects(x, 1.5, 1.655, 0.15, 0.225); }
     // round headlamp in a painted ring, a lamp for the indicator above it
     const x = s * 0.665, y = 0.9, z = k.endAt(x, y, 1) + 0.03;
-    dial(x, y, z, 0.142, 0.122, 0.09); dial(x, y, z + 0.004, 0.112, 0.11, 0.02, CHROME); dial(x, y, z + 0.007, 0.1, 0.1, 0.01, 0x9fb2bf); dial(x, y, z + 0.01, 0.05, 0.05, 0.01, 0xe6edf1); dial(x, y, z + 0.013, 0.022, 0.022, 0.01, 0xf8fbfc);
+    pod(k, x, y, z, 0.142, 0.122, 0.108, 0.09); k.dish(1, [x, y, z], 0, y, 0.1);
     for (const q of [-0.066, -0.033, 0, 0.033, 0.066]) trim.push(box(0.0025, 2 * Math.sqrt(0.096 ** 2 - q * q), 0.003, x + q, y, z + 0.013, 0xb7c1c8));
     glass.push(paint(new THREE.SphereGeometry(0.21, 20, 6, 0, Math.PI * 2, 0, 0.53).rotateX(Math.PI / 2).translate(x, y, z - 0.166), COVER));
     { const a = s * 0.7, b = 1.12, c = k.endAt(a, b, 1); dial(a, b, c + 0.022, 0.055, 0.05, 0.05, BLACK); dial(a, b, c + 0.03, 0.043, 0.036, 0.02, AMBER); }
@@ -56,7 +56,7 @@ export function uazGeo() {
     k.gap('rear', m([[0.69, 0.66], [0.695, 1.3], [0.66, 1.83], [0, 1.83]]), 0.005, GAP, 0.005); k.gap('rear', m([[0, 0.66], [0.69, 0.66]]), 0.005, GAP, 0.005);
     for (const y of [0.78, 1.18, 1.68]) trim.push(cyl(0.013, 0.013, 0.09, s * 0.7, y, k.endAt(s * 0.7, y, -1) - 0.01, STEEL, 8));
     // roof gutter, mud flaps, step under the door, short bumpers at the back
-    lay([k.crest([[s * 0.775, 1.72], [s * 0.8, 1.45], [s * 0.803, 0.4], [s * 0.803, -1.3], [s * 0.79, -1.98]], 0.012, 0.014)]);
+    lay([k.crest([[s * 0.8, 1.45], [s * 0.803, 0.4], [s * 0.803, -1.3], [s * 0.79, -1.98]], 0.012, 0.014)]);
     trim.push(box(0.2, 0.24, 0.012, s * 0.84, 0.42, -1.1 - 0.44, BLACK), box(0.2, 0.2, 0.012, s * 0.84, 0.42, 1.2 - 0.44, BLACK), box(0.16, 0.025, 0.4, s * 0.93, 0.43, 0.42, STEEL), box(0.3, 0.1, 0.05, s * 0.74, 0.56, -H - 0.035, STEEL), box(0.05, 0.06, 0.12, s * 0.66, 0.56, -H + 0.03, BLACK), box(0.05, 0.08, 0.14, s * 0.5, 0.56, H + 0.01, BLACK));
     trim.push(cyl(0.05, 0.05, 0.62, s * 0.62, 0.43, -0.05, GAP, 12));
   }
@@ -75,6 +75,6 @@ export function uazGeo() {
   for (const x of [0.42, -0.42]) trim.push(box(0.08, 0.12, H * 2 - 0.3, x, 0.5, 0, GAP));
   wipers(2.02, 0.66);
   k.cabin({ foot: 1.96, front: 0.92, rear: -0.55, back: -2.0, cloth: 0x4a4038, panel: 0x6f756c, roof: 0xb5b2a6 }); filler(k, 1.2, 0.74);
-  trim.push(cyl(0.024, 0.024, 0.2, 0, 0, 0, 0x8b8f92).rotateX(Math.PI / 2).translate(-0.62, 0.42, -H + 0.05), cyl(0.004, 0.002, 0.6, 0, 0, 0, GAP, 5).rotateX(-0.35).translate(0.72, at(1.55)[4] + 0.2, 1.5));
+  trim.push(pipe(0.024, 0.2).translate(-0.62, 0.42, -H + 0.05), cyl(0.004, 0.002, 0.6, 0, 0, 0, GAP, 5).rotateX(-0.35).translate(0.72, at(1.55)[4] + 0.2, 1.5));
   return k.done();
 }

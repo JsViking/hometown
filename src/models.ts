@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Shape } from './carbody';
-import { BLACK, CHROME, COVER, GAP, RED, carKit, disc, lettering, mirror, numberPlate, rect, round, type Face, type P2 } from './carkit';
+import { BLACK, CHROME, COVER, GAP, RED, carKit, disc, lettering, mirror, numberPlate, pipe, rect, round, type Face, type P2 } from './carkit';
 import { box, cyl, paint } from './util';
 
 export const AMBER = 0xd98420;
@@ -12,15 +12,21 @@ export const bar = (x0: number, x1: number, y0: number, y1: number): P2[] => [[x
 /** Mirrors and handles, alike on all of them. */
 export function fittings(k: Kit, s: number, side: Face, mirrorAt: P2, handles: P2[], painted: boolean) {
   const [mz, my] = mirrorAt, w = k.widthAt(mz, my - 0.06), x = s * (w + 0.12);
-  const cap = new RoundedBoxGeometry(0.2, 0.13, 0.1, 2, 0.035).translate(x, my, mz);
+  const cap = new RoundedBoxGeometry(0.2, 0.13, 0.1, k.FINE ? 7 : 2, 0.042).translate(x, my, mz);
   if (painted) k.body.push(k.plain(cap)); else k.trim.push(paint(cap, BLACK));
   k.reflects(x, my, mz - 0.059, 0.16, 0.095);
   k.trim.push(box(0.16, 0.095, 0.008, x, my, mz - 0.052, 0x9fb2bf), box(0.1, 0.04, 0.05, s * (w + 0.02), my - 0.05, mz + 0.01, BLACK));
   for (const [z, y] of handles) {
     k.put(side, round(rect(z, y, 0.19, 0.05), 0.02), GAP, 0.004);
-    const bar = new THREE.CapsuleGeometry(0.013, 0.13, 2, 6).rotateX(Math.PI / 2).translate(s * (k.widthAt(z, y) + 0.02), y, z);
+    const bar = new THREE.CapsuleGeometry(0.013, 0.13, k.FINE ? 5 : 2, k.FINE ? 12 : 6).rotateX(Math.PI / 2).translate(s * (k.widthAt(z, y) + 0.02), y, z);
     if (painted) k.body.push(k.plain(bar)); else k.trim.push(paint(bar, BLACK));
   }
+}
+/** A ring standing out of the nose round a headlamp, open in the middle; painted when no colour is given. */
+export function pod(k: Kit, x: number, y: number, z: number, r0: number, r1: number, hole: number, d: number, c?: number) {
+  k.open('front', disc(x, y, hole * 0.98));
+  const g = new THREE.LatheGeometry([[r0, -d], [r1 + 0.004, -0.012], [r1, -0.003], [r1 - 0.004, 0], [hole + 0.003, 0], [hole, -0.004], [hole, -0.03]].map(([a, b]) => new THREE.Vector2(a, b)), k.FINE ? 48 : 28).rotateX(Math.PI / 2).translate(x, y, z);
+  if (c === undefined) k.body.push(k.plain(g)); else k.trim.push(paint(g, c));
 }
 export const filler = (k: Kit, w: number, y: number) => k.trim.push(box(w, 0.44, k.H * 2 - 0.5, 0, y, 0, GAP));
 
@@ -57,10 +63,10 @@ export function sorentoGeo() {
     if (s > 0) { const flap = disc(-1.69, 0.93, 0.08); k.gap(side, [...flap, flap[0]], 0.003); }
     // headlamp swept back onto the wing: dark bowl, two lenses, long amber corner, clear cover
     const lamp: P2[] = round([[0.485, 0.755], [0.74, 0.765], [0.94, 0.835], [1.17, 0.95], [1.04, 0.968], [0.76, 0.93], [0.5, 0.865]], 0.02);
-    on(1, m(lamp), 0x202428, 0.005);
-    for (const [x, y, r] of [[0.605, 0.82, 0.04], [0.745, 0.848, 0.052]]) { on(1, m(disc(x, y, r * 1.12)), 0x59636b, 0.008); on(1, m(disc(x, y, r)), CHROME, 0.011); on(1, m(disc(x, y, r * 0.8)), 0x9fb2bf, 0.014); on(1, m(disc(x, y, r * 0.48)), 0xe6edf1, 0.017); on(1, m(disc(x, y, r * 0.2)), 0xf8fbfc, 0.02); }
-    on(1, m([[0.825, 0.825], [0.93, 0.858], [1.1, 0.944], [1.03, 0.952], [0.83, 0.92]]), AMBER, 0.01);
-    for (const x of [0.86, 0.9, 0.94, 0.98]) on(1, m([[x, 0.845 + (x - 0.86) * 0.45], [x + 0.004, 0.845 + (x - 0.86) * 0.45], [x + 0.004, 0.915 + (x - 0.86) * 0.17], [x, 0.915 + (x - 0.86) * 0.17]]), 0xb56a14, 0.013);
+    k.socket(1, m(lamp), 0x202428);
+    for (const [x, y, r] of [[0.605, 0.82, 0.04], [0.745, 0.848, 0.052]]) k.bowl(1, s * x, y, r, r > 0.05);
+    k.inside(1, m([[0.825, 0.825], [0.93, 0.858], [1.1, 0.944], [1.03, 0.952], [0.83, 0.92]]), AMBER, 0.005);
+    for (const x of [0.86, 0.9, 0.94, 0.98]) k.inside(1, m([[x, 0.845 + (x - 0.86) * 0.45], [x + 0.004, 0.845 + (x - 0.86) * 0.45], [x + 0.004, 0.915 + (x - 0.86) * 0.17], [x, 0.915 + (x - 0.86) * 0.17]]), 0xb56a14, 0.008);
     cover(1, m(lamp), 0.026);
     // deep black pocket with the fog lamp
     on(1, m(round([[0.58, 0.47], [0.95, 0.455], [0.97, 0.58], [0.86, 0.635], [0.7, 0.605]], 0.03)), BLACK, 0.016); on(1, m(round([[0.625, 0.485], [0.925, 0.475], [0.935, 0.565], [0.85, 0.605], [0.72, 0.58]], 0.03)), GAP, 0.02);
@@ -107,7 +113,7 @@ export function sorentoGeo() {
   lay([new RoundedBoxGeometry(1.14, 0.03, 0.17, 2, 0.013).translate(0, spoiler, -1.9)]); trim.push(box(0.34, 0.016, 0.01, 0, spoiler, -1.986, RED));
   rails(0.62, [-1.8, -1.68, -1.1, -0.4, 0.15, 0.28], CHROME, 0.018, 0.055); wipers(1.14, 0.66);
   k.cabin({ foot: 1.08, front: -0.36, rear: -1.25, back: -2.0, cloth: 0x34373a, panel: 0x26282b, roof: 0x5f5e5a }); filler(k, 1.26, 0.5);
-  trim.push(cyl(0.03, 0.03, 0.12, 0, 0, 0, 0x8b8f92).rotateX(Math.PI / 2).translate(-0.55, 0.33, -H + 0.05), cyl(0.004, 0.002, 0.3, 0, 0, 0, GAP, 5).rotateX(-0.9).translate(0, at(-1.65)[4] + 0.11, -1.75));
+  trim.push(pipe(0.03, 0.12).translate(-0.55, 0.33, -H + 0.05), cyl(0.004, 0.002, 0.3, 0, 0, 0, GAP, 5).rotateX(-0.9).translate(0, at(-1.65)[4] + 0.11, -1.75));
   return k.done();
 }
 
@@ -121,8 +127,6 @@ export const JAZZ: Shape = {
 };
 export function jazzGeo() {
   const k = carKit(JAZZ, { front: 0.47, rear: 0.53, sill: 0 }, 1.3), { put, glass, decal, trim, at, H } = k, { on, stick, lay, wipers } = corners(k), STRIPE = 0xc0281e;
-  /** Round part facing forwards. */
-  const dial = (x: number, y: number, z: number, r0: number, r1: number, d: number, c: number) => trim.push(cyl(r1, r0, d, 0, 0, 0, c, 28).rotateX(Math.PI / 2).translate(x, y, z - d / 2));
   put('front', round([[-0.63, 0.968], [0.63, 0.968], [0.55, 1.35], [-0.55, 1.35]], 0.04), GAP, 0.004, 0.04);
   glass.push(decal('front', round([[-0.6, 1.005], [0.6, 1.005], [0.525, 1.33], [-0.525, 1.33]], 0.04), 0.014, 0.04));
   put('rear', round([[-0.655, 0.94], [0.655, 0.94], [0.58, 1.335], [-0.58, 1.335]], 0.05), GAP, 0.004);
@@ -145,7 +149,7 @@ export function jazzGeo() {
     if (s > 0) k.gap(side, [[-1.0, 0.7], [-1.0, 0.83], [-0.88, 0.83], [-0.88, 0.7], [-1.0, 0.7]], 0.003);
     // round headlamp standing out in a black pod
     const x = s * 0.575, y = 0.64;
-    dial(x, y, lampZ, 0.142, 0.118, 0.16, BLACK); dial(x, y, lampZ + 0.004, 0.107, 0.107, 0.01, CHROME); dial(x, y, lampZ + 0.007, 0.098, 0.098, 0.01, 0x59636b); dial(x, y, lampZ + 0.0085, 0.085, 0.085, 0.01, 0x9fb2bf); dial(x, y, lampZ + 0.01, 0.045, 0.045, 0.01, 0xe6edf1); dial(x, y, lampZ + 0.013, 0.02, 0.02, 0.01, 0xf8fbfc);
+    pod(k, x, y, lampZ, 0.142, 0.118, 0.106, 0.16, BLACK); k.dish(1, [x, y, lampZ], 0, y, 0.098);
     for (const q of [-0.06, -0.03, 0, 0.03, 0.06]) trim.push(box(0.0025, 2 * Math.sqrt(0.09 ** 2 - q * q), 0.003, x + q, y, lampZ + 0.012, 0xb7c1c8));
     glass.push(paint(new THREE.SphereGeometry(0.2, 20, 6, 0, Math.PI * 2, 0, 0.55).rotateX(Math.PI / 2).translate(x, y, lampZ - 0.162), COVER));
     on(1, m(round(rect(0.5, 0.43, 0.17, 0.06), 0.01)), GAP, 0.052); on(1, m(round(rect(0.5, 0.43, 0.155, 0.046), 0.008)), AMBER, 0.056);
@@ -186,13 +190,13 @@ export function jazzGeo() {
   trim.push(paint(k.crest([[-0.6, 0.81], [0.6, 0.81]], 0.055, 0.007), BLACK)); for (let i = 0; i < 24; i++) { const x = -0.575 + i * 0.05; trim.push(paint(k.crest([[x, 0.768], [x, 0.852]], 0.006, 0.011), GAP)); }
   wipers(0.79, 0.5);
   k.cabin({ foot: 0.78, front: -0.3, rear: -0.98, back: -1.42, cloth: 0x5a5048, panel: 0x2b2a29, roof: 0x66625a }); filler(k, 1.0, 0.42);
-  trim.push(cyl(0.022, 0.022, 0.12, 0, 0, 0, 0x8b8f92).rotateX(Math.PI / 2).translate(-0.4, 0.22, -H + 0.03), cyl(0.003, 0.003, 0.5, 0, 0, 0, CHROME, 5).rotateX(-0.75).translate(0.58, at(0.1)[4] + 0.12, 0.02));
+  trim.push(pipe(0.022, 0.12).translate(-0.4, 0.22, -H + 0.03), cyl(0.003, 0.003, 0.5, 0, 0, 0, CHROME, 5).rotateX(-0.75).translate(0.58, at(0.1)[4] + 0.12, 0.02));
   return k.done();
 }
 
 /** Tools for parts that go round the corners of a car. */
 export function corners(k: Kit) {
-  const on = (dir: number, p: P2[], c: number, lift: number) => k.trim.push(paint(k.wrap(dir, p, lift), c));
+  const on = (dir: number, p: P2[], c: number, lift: number) => { k.trim.push(paint(k.wrap(dir, p, lift), c)); if (dir < 0 && c === RED && lift <= 0.0135) k.lens(p); };
   return {
     on, cover: (dir: number, p: P2[], lift: number) => k.glass.push(paint(k.wrap(dir, p, lift), COVER)),
     stick: (g: THREE.BufferGeometry[], dir: number, x: number, y: number, lift: number) => g.forEach((q) => k.trim.push((dir < 0 ? q.rotateY(Math.PI) : q).translate(x, y, k.endAt(x, y, dir) + dir * lift))),
@@ -200,7 +204,7 @@ export function corners(k: Kit) {
     lay: (gs: THREE.BufferGeometry[], c?: number) => gs.forEach((g) => (c === undefined ? k.body.push(k.plain(g)) : k.trim.push(paint(g, c)))),
     /** Wiper arms and blades at the foot of the windscreen. */
     wipers: k.wipers,
-    rails: (x: number, zs: number[], c: number, r: number, up: number) => { for (const s of [1, -1]) k.trim.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(zs.map((z, i) => new THREE.Vector3(s * x, k.topAt(x, z) + (i && i < zs.length - 1 ? up : -0.005), z))), 28, r, 7), c)); },
+    rails: (x: number, zs: number[], c: number, r: number, up: number) => { for (const s of [1, -1]) k.trim.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(zs.map((z, i) => new THREE.Vector3(s * x, k.topAt(x, z) + (i && i < zs.length - 1 ? up : -0.005), z))), k.FINE ? 60 : 28, r, k.FINE ? 14 : 7), c)); },
   };
 }
 /** The last side window of an estate: top edge along the roof, slanted end, `kink` moves its foot forward. */
@@ -233,9 +237,9 @@ export function passatGeo() {
     if (s < 0) k.gap(side, [[-1.68, 0.74], [-1.68, 0.88], [-1.52, 0.88], [-1.52, 0.74], [-1.68, 0.74]], 0.003);
     // headlamp: bowl and reflector under a clear cover, amber corner on the wing
     const lamp: P2[] = [[0.42, 0.6], [0.72, 0.602], [0.86, 0.62], [0.95, 0.645], [0.96, 0.715], [0.84, 0.735], [0.6, 0.735], [0.43, 0.725]];
-    on(1, m(round(lamp, 0.02)), 0x59636b, 0.004); on(1, m(round([[0.435, 0.612], [0.78, 0.616], [0.78, 0.724], [0.445, 0.714]], 0.02)), 0x9fb2bf, 0.007);
-    on(1, m(disc(0.665, 0.662, 0.058)), CHROME, 0.011); on(1, m(disc(0.665, 0.662, 0.046)), 0xe6edf1, 0.014); on(1, m(disc(0.665, 0.662, 0.017)), 0xf8fbfc, 0.017); on(1, m(disc(0.525, 0.66, 0.045)), 0xe6edf1, 0.011); on(1, m(disc(0.525, 0.66, 0.015)), 0xf8fbfc, 0.014);
-    on(1, m([[0.795, 0.625], [0.86, 0.632], [0.94, 0.655], [0.948, 0.708], [0.84, 0.725], [0.795, 0.725]]), AMBER, 0.009); cover(1, m(round(lamp, 0.02)), 0.024);
+    k.socket(1, m(round(lamp, 0.02)), 0x59636b); k.inside(1, m(round([[0.435, 0.612], [0.78, 0.616], [0.78, 0.724], [0.445, 0.714]], 0.02)), 0x9fb2bf, 0.003);
+    k.bowl(1, s * 0.665, 0.664, 0.052, true); k.bowl(1, s * 0.525, 0.662, 0.044);
+    k.inside(1, m([[0.795, 0.625], [0.86, 0.632], [0.94, 0.655], [0.948, 0.708], [0.84, 0.725], [0.795, 0.725]]), AMBER, 0.005); cover(1, m(round(lamp, 0.02)), 0.024);
     on(1, m([[0.41, 0.572], [0.95, 0.585], [1.0, 0.72], [1.006, 0.72], [0.956, 0.579], [0.41, 0.565]]), GAP, 0.005);
     // tall tail lamp round the corner
     const tail: P2[] = [[0.565, 0.655], [1.0, 0.655], [0.965, 0.875], [0.585, 0.885]];
@@ -268,7 +272,7 @@ export function passatGeo() {
   put('rear', rect(0, 1.35, 0.3, 0.014), RED, 0.014);
   rails(0.545, [-1.78, -1.7, -1.1, -0.45, 0.02, 0.1], BLACK, 0.014, 0.05); wipers(1.0, 0.6);
   k.cabin({ foot: 1.04, front: -0.33, rear: -1.18, back: -1.98, cloth: 0x3b3e42, panel: 0x26282b, roof: 0x5f5e5a }); filler(k, 1.14, 0.44);
-  trim.push(cyl(0.02, 0.02, 0.14, 0, 0, 0, 0x8b8f92).rotateX(Math.PI / 2).translate(0.5, 0.235, -H + 0.05), cyl(0.02, 0.02, 0.14, 0, 0, 0, 0x8b8f92).rotateX(Math.PI / 2).translate(0.55, 0.235, -H + 0.05), cyl(0.004, 0.002, 0.42, 0, 0, 0, GAP, 5).rotateX(-0.9).translate(0, at(-1.65)[4] + 0.15, -1.8));
+  trim.push(pipe(0.02, 0.14).translate(0.5, 0.235, -H + 0.05), pipe(0.02, 0.14).translate(0.55, 0.235, -H + 0.05), cyl(0.004, 0.002, 0.42, 0, 0, 0, GAP, 5).rotateX(-0.9).translate(0, at(-1.65)[4] + 0.15, -1.8));
   return k.done();
 }
 
@@ -299,11 +303,10 @@ export function e34Geo() {
     put(side, round(rect(1.03, 0.63, 0.075, 0.028), 0.008), AMBER, 0.01, 0.045);
     if (s < 0) k.gap(side, [[-1.68, 0.62], [-1.68, 0.75], [-1.54, 0.75], [-1.54, 0.62], [-1.68, 0.62]], 0.003);
     // two round headlamps in the dark band, amber corner on the wing
-    on(1, m(round([[0.17, 0.588], [0.83, 0.588], [0.83, 0.745], [0.17, 0.745]], 0.012)), BLACK, 0.004);
+    k.socket(1, m(round([[0.17, 0.588], [0.83, 0.588], [0.83, 0.745], [0.17, 0.745]], 0.012)), BLACK);
     on(1, m(round([[0.84, 0.635], [1.0, 0.635], [0.985, 0.73], [0.84, 0.747]], 0.012)), AMBER, 0.012); for (const y of [0.66, 0.685, 0.71]) on(1, m([[0.845, y], [0.97, y], [0.97, y + 0.004], [0.845, y + 0.004]]), 0xb56a14, 0.015);
     for (const [x, r] of [[0.47, 0.062], [0.68, 0.071]]) {
-      on(1, m(disc(x, 0.666, r * 1.08)), 0x2b3136, 0.008); on(1, m(disc(x, 0.666, r)), CHROME, 0.012); on(1, m(disc(x, 0.666, r * 0.86)), 0x9fb2bf, 0.015); on(1, m(disc(x, 0.666, r * 0.5)), 0xe6edf1, 0.018); on(1, m(disc(x, 0.666, r * 0.2)), 0xf8fbfc, 0.021);
-      cover(1, m(disc(x, 0.666, r)), 0.032);
+      k.bowl(1, s * x, 0.666, r * 0.94, x > 0.6); k.seal(1, m(disc(x, 0.666, r * 1.02)), CHROME, 0.004, 0.012); cover(1, m(disc(x, 0.666, r)), k.FINE ? 0.004 : 0.032);
     }
     for (const y of [0.612, 0.639, 0.666, 0.693, 0.72]) on(1, m(bar(0.185, 0.395, y - 0.004, y + 0.004)), 0x4a4f53, 0.012);
     // kidney: bright rim, dark inside, upright bars
@@ -316,7 +319,7 @@ export function e34Geo() {
     k.gap('rear', m([[0.557, 0.62], [0.557, 0.9], [0.7, 0.965]]), 0.004, GAP, 0.005);
     // bonnet: seam near the wings and the two creases running to the kidneys
     trim.push(paint(k.crest([[s * 0.755, 1.02], [s * 0.765, 1.6], [s * 0.755, 2.05], [s * 0.745, 2.24]], 0.0035), GAP), paint(k.crest([[s * 0.4, 1.02], [s * 0.3, 1.6], [s * 0.185, 2.22]], 0.004, 0.003), 0x0e2516), box(0.028, 0.012, 0.022, s * 0.3, k.topAt(0.3, 1.2) + 0.008, 1.2, BLACK));
-    trim.push(cyl(0.024, 0.024, 0.14, 0, 0, 0, 0x8b8f92).rotateX(Math.PI / 2).translate(0.48 + s * 0.032, 0.27, -H + 0.04));
+    trim.push(pipe(0.024, 0.14).translate(0.48 + s * 0.032, 0.27, -H + 0.04));
   }
   // bumpers stand proud of the body: painted, with a thick black strip and a dark lip
   lay(k.band(1, 0.3, 0.565, 0.035, 1.93)); lay(k.band(1, 0.465, 0.545, 0.05, 1.95), BLACK); lay(k.band(1, 0.24, 0.315, 0.03, 1.94), BLACK);

@@ -405,6 +405,7 @@ async function boot() {
   hud.weather(rainy, (rain) => weather.set(rain, true));
   hud.hour(EVENING, setHour);
   hud.ready(start, isGPU);
+  cars.refine();
   if (import.meta.env.DEV) {
     const { attachDev } = await import('./dev');
     attachDev({ weather, life, spray, BEAM, AIR, WET, MIST, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
