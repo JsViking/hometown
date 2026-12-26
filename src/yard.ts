@@ -60,6 +60,22 @@ const strip = (a: P2, b: P2, left: boolean) => {
 const BLUE_YARD = strip([-130.1, 65.7], [-30.9, 151.9], true);
 /** Outer side of 2 к1, metres from the wall: lawn, cars along the kerb from 8.3, drive to 14.7. */
 const BLUE_BACK = strip([-141.6, 78.8], [-38.8, 168.2], false);
+/** Yard side of 12 к2 from its southern corner, metres from the wall. The drive comes closer to the house in the south; `kerb12` is its edge. */
+const TWELVE = strip([-61.28, -200.16], [-88.26, -290.3], true);
+/** The doors: four stairwells, each shifted by PORCH_SHIFT. */
+const DOORS_12 = [0, 1, 2, 3].map((i) => (i * 7 + 3.5) * (94.09 / 28) - 2.4);
+const kerb12 = (s: number) => (s < 60 ? 7.94 + (s + 8.7) * 0.0198 : 9.3 + (s - 60) * 0.043);
+/** A pavement along the kerb with a paved way to every door. */
+const WALKS_12: P2[][] = [
+  [...[1, 20, 40, 60, 76, 92].map((s) => TWELVE.at(s, kerb12(s) + 0.1)), ...[92, 76, 60, 40, 20, 1].map((s) => TWELVE.at(s, kerb12(s) - 1.9))],
+  ...DOORS_12.map((s) => TWELVE.quad(s - 3.1, s + 3.1, 1, kerb12(s) - 1)),
+];
+/** In front of 12 к2: ways to the doors with porches and benches, kept free of bushes, and a wider place kept free of trees, whose crowns would hide the doors. */
+export const front12 = {
+  door: (x: number, z: number) => DOORS_12.some((s) => TWELVE.has(x, z, s - 4.6, s + 6, -1, 11)),
+  open: (x: number, z: number) => { const [s, o] = TWELVE.of(x, z); return o > -1 && o < 13 && s > -2 && s < 96 && (o > kerb12(s) - 3.2 || DOORS_12.some((d) => Math.abs(d - s) < 7.5)); },
+  walk: (x: number, z: number) => WALKS_12.some((p) => inside(x, z, p)),
+};
 /** Drive behind 2 к2, metres from its middle, away from the house. */
 const EAST = strip([8.51, -51.42], [49.41, 86.44], true);
 /** Drive between house 4 and 2 к1, metres from its middle towards house 4. */
@@ -134,7 +150,7 @@ export const YARD = {
   lawns: [...GATE_GROUND.lawns, ...MAGNIT_GROUND.lawns],
   /** Asphalt pavement along the kerb and the paths to the entrances, behind a kerb. */
   walks: [...GATE_GROUND.walks, HOUSE.quad(55.6, 57.6, BAY, FENCE + 0.6), ...GARDEN_GROUND.walks, NORTH_WALK, LANE_WALK, ...PASS_WALKS, HOUSE.quad(-6.2, 129, 8.4, KERB + 0.1), ...ENTRANCES.map((e) => HOUSE.quad(e.s - 3.1, e.s + 3.1, 1, KERB)),
-    BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.6, s + 4.3, 1, 6.2)), ...WING_DOORS.map((s) => BLUE_WING.quad(s - 2.6, s + 4.3, 1, 8.7)), ...SIDE_DOORS.map((d) => BLUE_YARD.quad(d.s - 0.9, d.s + 0.9, 1, 4)), BLUE_BACK.quad(0, 134, 0.6, 2.2), CORNER.quad(-1.4, 7.9, 0.3, 5), ...FORECOURTS.walks, ...CORNER_WALKS, ...MAGNIT_GROUND.walks, ...SCHOOL_GROUND.walks, ...GROUND_10.walks, ...SHOP_GROUND.walks],
+    BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.6, s + 4.3, 1, 6.2)), ...WING_DOORS.map((s) => BLUE_WING.quad(s - 2.6, s + 4.3, 1, 8.7)), ...SIDE_DOORS.map((d) => BLUE_YARD.quad(d.s - 0.9, d.s + 0.9, 1, 4)), BLUE_BACK.quad(0, 134, 0.6, 2.2), CORNER.quad(-1.4, 7.9, 0.3, 5), ...FORECOURTS.walks, ...CORNER_WALKS, ...WALKS_12, ...MAGNIT_GROUND.walks, ...SCHOOL_GROUND.walks, ...GROUND_10.walks, ...SHOP_GROUND.walks],
   /** No kerbs here: paths and drives go through on the level. */
   flush: [HOUSE.quad(55.7, 57.5, BAY, FENCE + 1), ...GARDEN_GROUND.flush, ...MAGNIT_GROUND.flush],
   /** Kept free of random trees; the lawn and the islands are planted by hand. */

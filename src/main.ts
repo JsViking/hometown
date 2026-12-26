@@ -203,7 +203,7 @@ async function boot() {
     ground.kerbs, onAsphalt, ground.level);
   const player = new Player(), drops = rainfall(ground, KERB, headlight);
   scene.add(...drops);
-  const cat = new Cat(scene, col, stairs.at, [1.72, 0.48, 1.25], -0.5); pupils(EVENING ? 0.8 : 0.35);
+  const cat = new Cat(scene, stairs.at, [-3.798, 0.4475, 4.26], Math.PI / 2 - 0.3, 0.104); pupils(EVENING ? 0.8 : 0.35);
   const life = new Life(scene, col, ground), spray = new Spray(scene, ground.water, ground.level);
   const weather = new Weather({ sun, haze, scene, renderer, fog: FOG, skylight: SKYLIGHT, bounce: FILL.bounce, edge: EDGE, cloudy: (k) => cars.gloss(1 + k * 1.2), meshes: drops, sky() {
     const { x, y, z } = sky.position;

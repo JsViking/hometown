@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { town, inside, inPlay, inCore, along, isCarRoad, isStreet, lineDist, segDist, centroid, type P2 } from './map';
 import { box, cyl, merge, paint, painted, instanced, place, sign } from './util';
 import type { Collision } from './collision';
-import { YARD, buildYard } from './yard';
+import { YARD, buildYard, front12 } from './yard';
 import { moving } from './life';
 import { CAR, HORSE, equipment, goal, hoop, sandbox, seesaw, slideTower, springer, swings, workout, yardBench } from './play';
 import { buildPlaces } from './places';
@@ -79,7 +79,7 @@ function lamps(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
     const big = isStreet(r) && r.width >= 7, row: Post[] = []; rows.push(row);
     along(r.pts, big ? 32 : 38, 9, (x, z, dx, dz) => {
       const o = r.width / 2 + 0.8, X = x - dz * o, Z = z + dx * o;
-      if (!here(X, Z, 40) || YARD.own(X, Z) || town.areas.some((a) => a.kind === 'parking' && inside(X, Z, a.pts)) || spots.some((s) => Math.hypot(s[0] - X, s[1] - Z) < 22)) return;
+      if (!here(X, Z, 40) || YARD.own(X, Z) || front12.door(X, Z) || town.areas.some((a) => a.kind === 'parking' && inside(X, Z, a.pts)) || spots.some((s) => Math.hypot(s[0] - X, s[1] - Z) < 22)) return;
       if (town.roads.some((q) => lineDist(X, Z, q.pts) < q.width / 2 + 0.35)) return;
       if (town.buildings.some((b) => lineDist(X, Z, [...b.outer, b.outer[0]]) < 1.5)) return;
       spots.push([X, Z]);

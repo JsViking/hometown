@@ -10,7 +10,7 @@ import { EVENING, SUN } from './hour';
 import { SHOP_GROUND } from './frontshops';
 import { byGasHouse } from './gashouse';
 import { HEDGE_7, TREE_7, onTerrace } from './house7';
-import { YARD, yardTrees } from './yard';
+import { YARD, yardTrees, front12 } from './yard';
 import { FORECOURTS } from './places';
 import { SCHOOL_HEDGE } from './school';
 import { litter } from './litter';
@@ -154,7 +154,7 @@ export class Foliage {
     let r = rng(99);
     const woods = town.areas.filter((a) => a.kind === 'wood' && !a.north);
     const add = (s: number, x: number, z: number, k: number, own = false) => {
-      if (!own && ((s !== 5 && (byGasHouse(x, z) || openHere(x, z))) || FORECOURTS.clear.some((p) => inside(x, z, p)))) { r(); r(); r(); return; }
+      if (!own && ((s !== 5 && (byGasHouse(x, z) || openHere(x, z) || front12.open(x, z))) || FORECOURTS.clear.some((p) => inside(x, z, p)))) { r(); r(); r(); return; }
       this.lists[s].push({ s, x, z, h: HEIGHT[s] * k, d: 0, m: place(x, 0, z, r() * 6.3, k * (0.9 + r() * 0.2), k, k * (0.9 + r() * 0.2)) });
       if (s !== 5 && inPlay(x, z, 60)) col.disc(x, z, 0.24 * k);
     };
@@ -186,7 +186,7 @@ export class Foliage {
         for (let t = 1.5; t < L - 1; t += 1.5 + r() * 1.3) {
           if (r() < 0.38) continue;
           const o = 2.7 + r() * 1.5, X = p[0] + dx * t + dz * o, Z = p[1] + dz * t - dx * o;
-          if (SHOP_GROUND.clear(X, Z)) { r(); r(); r(); r(); continue; } // the same draws, so the other bushes stay where they are
+          if (SHOP_GROUND.clear(X, Z) || front12.door(X, Z)) { r(); r(); r(); r(); continue; } // the same draws, so the other bushes stay where they are
           if (!YARD.porch(X, Z) && !busy(ways, X, Z) && ground.sample(X, Z, 0) < 30 && ground.sample(X, Z, 1) < 30) if (onTerrace(X, Z, 1)) { r(); r(); r(); r(); } else add(5, X, Z, 0.8 + r() * 0.6);
         }
       });
@@ -197,7 +197,9 @@ export class Foliage {
     for (let x = REGION.x + 4; x < REGION.x + N - 4; x += step) for (let z = REGION.z + 4; z < REGION.z + N - 4; z += step) {
       const X = x + (r() - 0.5) * step * 0.9, Z = z + (r() - 0.5) * step * 0.9, wood = town.areas.some((a) => a.kind === 'wood' && inside(X, Z, a.pts));
       if (Z > oz + 2 && X < ox + on - 2) continue;
-      if (r() > (wood ? 0.62 : inPlay(X, Z) ? 0.36 : 0.2) || busy(now.all, X, Z) || ground.sample(X, Z, 1) >= 60 || ground.sample(X, Z, 0) >= 60) continue;
+      if (r() > (wood ? 0.62 : inPlay(X, Z) ? 0.36 : 0.2) || busy(now.all, X, Z)) continue;
+      if (front12.walk(X, Z)) { r(); r(); r(); r(); r(); continue; } // as below, without planting
+      if (ground.sample(X, Z, 1) >= 60 || ground.sample(X, Z, 0) >= 60) continue;
       add(pick(), X, Z, 0.75 + r() * 0.5);
     }
     bushes(now.ways, (x, z) => inPlay(x, z, 20) && !inCore(x, z, 20));
@@ -231,7 +233,7 @@ export class Foliage {
       this.lists[p.s].push(p);
       if (isLow(p.s) || c > 0.86 || c < 0.68 || !inPlay(p.x, p.z)) continue;
       const a = t * 6.28, d = 1.6 + t * 1.6, X = p.x + Math.cos(a) * d, Z = p.z + Math.sin(a) * d, k = 1.35 + chance(p.x, p.z, 3) * 0.5;
-      if ([[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].some(([x, z]) => [0, 1, 2].some((i) => ground.sample(X + x, Z + z, i as 0) > 40)) || YARD.porch(X, Z) || SHOP_GROUND.clear(X, Z) || FORECOURTS.clear.some((q) => inside(X, Z, q)) || !room(X, Z, 2.2)) continue;
+      if ([[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].some(([x, z]) => [0, 1, 2].some((i) => ground.sample(X + x, Z + z, i as 0) > 40)) || YARD.porch(X, Z) || front12.door(X, Z) || SHOP_GROUND.clear(X, Z) || FORECOURTS.clear.some((q) => inside(X, Z, q)) || !room(X, Z, 2.2)) continue;
       shrubs.push({ s: t < 0.45 ? LILAC : t < 0.6 ? NINEBARK : BUSH, x: X, z: Z, h: 1.7 * k, d: 0, m: place(X, 0, Z, a, k * 0.9, k, k * 0.9) });
     }
     for (const p of shrubs) this.lists[p.s].push(p);
