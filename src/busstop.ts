@@ -50,7 +50,7 @@ export const stopPads = (): P2[][] => stopsHere().map((s) => { const c = Math.co
 const END = 2.15, BACK = -0.8, BRONZE = 0xb3a493, STEEL = 0x9b9a97, BLACK = 0x17191d, NAVY = 0x14181f, WHITE = 0xe9ebec;
 
 /** A plate with round corners, standing, facing ±z, its middle at the origin. */
-function plate(w: number, h: number, d: number, r: number, bevel = 0) {
+export function plate(w: number, h: number, d: number, r: number, bevel = 0) {
   const a = w / 2 - bevel, b = h / 2 - bevel, s = new THREE.Shape();
   s.moveTo(-a + r, -b); s.lineTo(a - r, -b); s.absarc(a - r, -b + r, r, -Math.PI / 2, 0, false); s.lineTo(a, b - r); s.absarc(a - r, b - r, r, 0, Math.PI / 2, false);
   s.lineTo(-a + r, b); s.absarc(-a + r, b - r, r, Math.PI / 2, Math.PI, false); s.lineTo(-a, -b + r); s.absarc(-a + r, -b + r, r, Math.PI, Math.PI * 1.5, false);
@@ -110,11 +110,11 @@ function panes() {
 }
 
 // ---- pictures: posters, names, the map and the timetable, on one sheet
-type Pen = CanvasRenderingContext2D;
-interface Cell { x: number; y: number; w: number; h: number }
-class Sheet {
-  readonly W = 2048; readonly H = 2660; private x = 4; private y = 4; private row = 0; readonly canvas = document.createElement('canvas'); private g: Pen;
-  constructor() { this.canvas.width = this.W; this.canvas.height = this.H; this.g = this.canvas.getContext('2d')!; }
+export type Pen = CanvasRenderingContext2D;
+export interface Cell { x: number; y: number; w: number; h: number }
+export class Sheet {
+  private x = 4; private y = 4; private row = 0; readonly canvas = document.createElement('canvas'); private g: Pen;
+  constructor(readonly W = 2048, readonly H = 2660) { this.canvas.width = this.W; this.canvas.height = this.H; this.g = this.canvas.getContext('2d')!; }
   /** `draw` works in pixels from the corner of a cell of w × h. */
   add(w: number, h: number, draw: (g: Pen) => void): Cell {
     if (this.x + w + 4 > this.W) { this.x = 4; this.y += this.row + 8; this.row = 0; }
@@ -123,8 +123,8 @@ class Sheet {
     this.x += w + 8; this.row = Math.max(this.row, h); return c;
   }
 }
-const fit = (g: Pen, text: string, x: number, y: number, size: number, width: number, weight = 400) => { do g.font = `${weight} ${size}px Arial, sans-serif`; while (g.measureText(text).width > width && --size > 6); g.fillText(text, x, y); };
-const pill = (g: Pen, x: number, y: number, w: number, h: number, r: number, c: string | CanvasGradient) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+export const fit = (g: Pen, text: string, x: number, y: number, size: number, width: number, weight = 400) => { do g.font = `${weight} ${size}px Arial, sans-serif`; while (g.measureText(text).width > width && --size > 6); g.fillText(text, x, y); };
+export const pill = (g: Pen, x: number, y: number, w: number, h: number, r: number, c: string | CanvasGradient) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
 
 /** The poster of the photo: an oven on violet. */
 function ovenPoster(g: Pen, w: number, h: number) {

@@ -8,7 +8,8 @@ import type { Collision } from './collision';
 import { RECESS } from './places';
 import { walls10, LOBBY_DEPTH, OFFICE_10 } from './house10';
 import { walls7, boxLoggia, roundBalcony, taken7, foot7, DEEP_7, ROUND_FROM } from './house7';
-import { SIDE_DOORS } from './yard';
+import { SIDE_DOORS, entranceAt } from './yard';
+import { buildEntrances } from './entrance';
 import { shopAt } from './frontshops';
 import { flatGlass } from './rooms';
 import { Balconies } from './balcony';
@@ -229,33 +230,6 @@ function porchPosts() {
 }
 /** How far the entrances of 2 к2 stand to the right of their stairwells. */
 export const PORCH_SHIFT = 2.4;
-/** Entrance of 2 к2, from a photo: a wide canopy on one post, a lattice before the side door, a concrete platform with steps and a steel ramp. */
-function porchWhite() {
-  const DARK = 0x353b3b, SAND = 0xd6a35c, CONCRETE = 0x8f9294, LATTICE = 0x6a7267, WHITE = 0xe9eae8, F = 0.48, TOP = 2.95, g: THREE.BufferGeometry[] = [];
-  const plate = (w: number, h: number, y: number, c: number) => {
-    const s = new THREE.Shape(([[-2.5, 0], [2.5, 0], [w, 2.3], [w, 3], [-w, 3], [-w, 2.3]] as const).map(([x, z]) => new THREE.Vector2(x, z)));
-    return paint(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, y + h, 0), c);
-  };
-  g.push(plate(3.1, 0.34, TOP + 0.06, 0x7f868b), plate(3.02, 0.06, TOP, WHITE), plate(3.14, 0.04, TOP + 0.4, 0x666c70));
-  // the wall under it with two steel doors
-  g.push(box(4.7, TOP, 0.1, 0, TOP / 2, 0.05, SAND), box(1.8, 2.3, 0.08, 0.8, F + 1.15, 0.13, DARK), box(1.62, 0.26, 0.04, 0.8, F + 2.1, 0.17, 0x6d7a80), box(1.8, 0.05, 0.1, 0.8, F + 1.93, 0.14, 0x262b2b), box(0.03, 1.9, 0.1, 0.62, F + 0.96, 0.14, 0x1f2323),
-    box(0.17, 0.42, 0.04, 0.14, F + 1.25, 0.19, 0xb9bec1), box(0.11, 0.1, 0.03, 0.14, F + 1.35, 0.215, 0x2d5fa0), box(0.04, 0.3, 0.07, 0.75, F + 1.05, 0.21, 0xc9ccce),
-    box(1.15, 1.9, 0.08, -1.25, F + 0.95, 0.13, DARK), box(0.05, 0.22, 0.07, -1.0, F + 1, 0.2, 0xc9ccce), box(0.95, 0.07, 0.12, 0.7, TOP - 0.06, 0.9, 0xf2f2ee));
-  // platform, two steps, a sloping steel sheet over their right end
-  g.push(box(5.9, F - 0.03, 2.5, 0, (F - 0.03) / 2, 1.25, CONCRETE), box(5.7, 0.04, 2.4, 0, F - 0.015, 1.22, 0x7c6f60));
-  for (const [h, z] of [[0.32, 2.66], [0.16, 2.98]]) g.push(box(2.9, h, 0.32, 0.85, h / 2, z, 0xa0a3a3));
-  const run = 1.5, a = Math.atan2(F - 0.02, run), l = Math.hypot(run, F);
-  g.push(box(1.15, 0.04, l, 0, 0, 0, 0x8a7a6b).rotateX(a).translate(1.85, F / 2 + 0.03, 2.4 + run / 2));
-  for (const x of [1.29, 2.41]) g.push(box(0.05, 0.1, l, 0, 0, 0, 0xa2a7a9).rotateX(a).translate(x, F / 2 + 0.05, 2.4 + run / 2));
-  // post, handrail, lattice
-  g.push(box(0.18, TOP - F, 0.24, -0.42, (TOP + F) / 2, 2.1, WHITE));
-  g.push(box(0.05, 0.9, 0.05, -0.42, F + 0.45, 2.42, 0x7c8184), box(0.05, 0.9, 0.05, -0.42, 0.45, 3.1, 0x7c8184), box(0.05, 0.05, 0.84, 0, 0, 0, 0x7c8184).rotateX(Math.atan2(F, 0.68)).translate(-0.42, 0.9 + F / 2, 2.76));
-  const xs = [-1.82, -1.52, -1.24, -0.96, -0.68];
-  for (const x of xs) g.push(box(0.05, TOP - F, 0.05, x, (TOP + F) / 2, 2.1, LATTICE));
-  [[0.3, 1.05, 1.75, 2.4], [0.55, 0.8, 1.5, 2.1], [0.2, 1.2, 1.9, 2.4], [0.7, 1.0, 1.65, 2.15]].forEach((ys, i) => ys.forEach((y) => g.push(box(xs[i + 1] - xs[i], 0.05, 0.04, (xs[i] + xs[i + 1]) / 2, F + y, 2.1, LATTICE))));
-  return merge(g);
-}
-
 /** Entrance of 2 к1, from photos: a deep flat-roofed lobby. On the left an open recess with a side door, on the right a glazed steel front. */
 const LOBBY = { left: -4.05, mid: -2.2, right: 2.3, depth: 3.4 };
 function porchLobby(D = LOBBY.depth) {
@@ -376,7 +350,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
   const winCache = new Map<string, ReturnType<typeof windowGeo>>();
   const attrs = { position: [] as number[], normal: [] as number[], face: [] as number[], grid: [] as number[], base: [] as number[], accent: [] as number[], plinthC: [] as number[] };
   const farAttrs = structuredClone(attrs);
-  const porch = porchWhite(), porchBlue = porchLobby(), porches: THREE.Matrix4[] = [], porchTen = porchLobby(LOBBY_DEPTH), porchesBlue: THREE.Matrix4[] = [], porchesTen: THREE.Matrix4[] = [], benches: THREE.Matrix4[] = [], benchesWhite: THREE.Matrix4[] = [];
+  const porchBlue = porchLobby(), porches: THREE.Matrix4[] = [], porchTen = porchLobby(LOBBY_DEPTH), porchesBlue: THREE.Matrix4[] = [], porchesTen: THREE.Matrix4[] = [], benches: THREE.Matrix4[] = [], benchesWhite: THREE.Matrix4[] = [];
   const C = new THREE.Color(), ribs: THREE.BufferGeometry[] = [];
 
   for (const b of town.buildings) {
@@ -494,7 +468,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
             for (const o of [-1, 1]) put(wins, '0.75x0.9', place(mx + dx * o * w * 0.17 + nx * 0.02, y + st.fh * 0.5, mz + dz * o * w * 0.17 + nz * 0.02, yaw));
             continue;
           }
-          if (white && f === 0 && yard && pat[(k + n - 1) % pat.length] === 'S') continue; // the entrance is here
+          if (white && f === 0 && yard && entranceAt(mx, mz)) continue; // the entrance is here
           if (office && f === 0) continue;
           if (blue && f === 0 && (ten?.side === 'street' ? pat[k + 1] === 'S' : k > 0 && pat[(k - 1) % pat.length] === 'S')) continue; // the lobby stands here
           const ww = ch === 'D' ? 2.4 : ch === 'N' ? (blue ? 0.7 : 1.3) : Math.min(st.win[0], w - 0.7);
@@ -524,11 +498,11 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
             // platform, steps and ramp to walk on; their edges stop those who come from the side, their feet stop cars
             const at = (x: number, z: number): P2 => [X + rx * x + nx * z, Z + rz * x + nz * z], F = 0.48;
             const edge = (x0: number, z0: number, x1: number, z1: number, h = F - 0.01) => { const a = at(x0, z0), b = at(x1, z1); col.segment(a[0], a[1], b[0], b[1], h); };
-            col.floor(at(0, 0), at(0, 2.5), 2.95, F); col.floor(at(0.35, 3.14), at(0.35, 2.5), 0.93, 0, F); col.floor(at(1.85, 3.9), at(1.85, 2.4), 0.58, 0, F);
-            edge(-2.95, 0, -2.95, 2.5); edge(-2.95, 2.5, -0.6, 2.5); edge(2.43, 2.5, 2.95, 2.5); edge(2.95, 2.5, 2.95, 0); edge(2.43, 2.5, 2.43, 3.6, 0.3);
-            edge(-0.42, 2.42, -0.42, 3.1, 1.4); edge(-0.6, 3.14, 1.28, 3.14, 0.15); edge(1.28, 3.9, 2.43, 3.9, 0.15);
-            // the lattice and the post, the bench on the left of the path with a litter bin at its far end
-            col.box(X - rx * 1.1 + nx * 2.1, Z - rz * 1.1 + nz * 2.1, 0.78, 0.12, yaw, 3);
+            col.floor(at(0.1, 0), at(0.1, 2.5), 3.05, F); col.floor(at(1.08, 3.14), at(1.08, 2.5), 2.02, 0, F); col.floor(at(2.45, 3.92), at(2.45, 2.42), 0.56, 0, F);
+            edge(-2.95, 0, -2.95, 2.5); edge(-2.95, 2.5, -0.95, 2.5); edge(3.15, 2.5, 3.15, 0); edge(3.05, 2.5, 3.05, 3.6, 0.3);
+            edge(-0.6, 1.85, -0.6, 3.3, 1.4); edge(-0.95, 3.14, 1.9, 3.14, 0.15); edge(1.9, 3.92, 3.0, 3.92, 0.15);
+            // the cross wall and the lattice, the bench on the left of the path with a litter bin at its far end
+            for (const [x, z, hx, hz] of [[-0.73, 0.68, 0.11, 0.68], [-1.53, 1.3, 0.66, 0.05]]) { const p = at(x, z); col.box(p[0], p[1], hx, hz, yaw, 3); }
             const bx = X - rx * 3.9 + nx * 4.6, bz = Z - rz * 3.9 + nz * 4.6;
             benchesWhite.push(place(bx, 0, bz, yaw + Math.PI / 2 - 0.12));
             col.box(bx + nx * 0.25, bz + nz * 0.25, 1.45, 0.35, yaw + Math.PI / 2, 0.9);
@@ -629,8 +603,6 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
     scene.add(m);
   }
   if (ribs.length) { const m = new THREE.Mesh(merge(ribs), stoneMat); m.castShadow = m.receiveShadow = true; scene.add(m); }
-  // the platforms and steps of 2 к2 are concrete, what stands on them is painted
-  const porchMat = painted(), stone = onBox(layer('concrete'), 1.4), low = T.step(T.positionGeometry.y, 0.49);
-  porchMat.colorNode = T.mix(T.vec3(1), stone.ratio, low); porchMat.normalNode = stone.normal(low);
-  scene.add(instanced(porch, porchMat, porches), instanced(porchBlue.solid, stoneMat, porchesBlue), instanced(porchBlue.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesBlue, false), instanced(porchTen.solid, stoneMat, porchesTen), instanced(porchTen.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesTen, false), instanced(yardBench(), benchMat, benches), instanced(slatBench(), benchMat, benchesWhite));
+  buildEntrances(scene, porches, porches.map((m) => entranceAt(m.elements[12], m.elements[14])));
+  scene.add(instanced(porchBlue.solid, stoneMat, porchesBlue), instanced(porchBlue.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesBlue, false), instanced(porchTen.solid, stoneMat, porchesTen), instanced(porchTen.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesTen, false), instanced(yardBench(), benchMat, benches), instanced(slatBench(), benchMat, benchesWhite));
 }

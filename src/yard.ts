@@ -29,6 +29,8 @@ const SOUTH = new Strip([10, 86], [-0.64, 0.768], [-0.768, -0.64]);
 
 const STEP = 23.24;
 const ENTRANCES = ['574–621', '622–669', '670–717', '718–765', '766–813', '814–860'].map((flats, i) => ({ ref: i + 1, flats, s: i * STEP + 2.4 })); // 2.4 is PORCH_SHIFT of buildings.ts
+/** The entrance of 2 к2 whose door is near this point. */
+export const entranceAt = (x: number, z: number) => ENTRANCES.find((e) => { const [s, o] = HOUSE.of(x, z); return Math.abs(s - e.s) < 4 && Math.abs(o) < 3; });
 
 const PLAYGROUND: P2[] = [[-40.7, 103.6], [-26.2, 98.2], [-19.9, 104.8], [-29.8, 115]];
 const SAND: P2[] = [[25.8, -66.1], [31.2, -67.5], [33, -60.7], [36, -61.5], [37.8, -54.7], [35.8, -54.2], [38.7, -43.4], [31.3, -41.4], [28.9, -50.4], [23.6, -49], [20.5, -60.5], [26.9, -62.2]];
@@ -231,15 +233,6 @@ const flat = (pts: P2[], hole: P2[] | null, y: number, mat: THREE.Material) => {
 
 export function buildYard(scene: THREE.Scene, col: Collision) {
   const mat = painted(), kitMat = equipment();
-
-  for (const e of ENTRANCES) {
-    const p = HOUSE.at(e.s + 2.02, 0.12), yaw = Math.atan2(HOUSE.n[0], HOUSE.n[1]);
-    for (const [text, y] of [[`Подъезд ${e.ref}`, 2.22], [`кв. ${e.flats}`, 2.07]] as const) {
-      const plate = sign(text, 0.56, 0.15, '#eef0ee', '#1d2a44');
-      plate.position.set(p[0], y, p[1]); plate.rotation.y = yaw;
-      scene.add(plate);
-    }
-  }
 
   // rubbish shelters
   for (const [strip, s, o, roof, len] of [[HOUSE, 16, 19.4, GREY, 5], [HOUSE, 113.8, 19.4, GREY, 5], [SOUTH, 12.6, 5.9, 0xe2c21c, 8], [BLUE_YARD, 4.4, 14.6, 0xe2c21c, 5], [COURT, 23.5, 2.8, 0xe2c21c, 5]] as const) {
