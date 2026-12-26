@@ -1,4 +1,5 @@
 // The shops seen through their windows. Each room is three painted pictures one behind another (the far wall, the counters, whatever stands by the glass) in a box with a floor and a lit ceiling; the shader finds where the line of sight meets them.
+import { mirrors } from './around';
 import * as THREE from 'three/webgpu';
 import { rng } from './map';
 import { EVENING } from './hour';
@@ -228,7 +229,7 @@ function hallGlass() {
   stand(1, middle, thick); stand(2, close, null);
   m.colorNode = vec3(0.035, 0.042, 0.048);
   m.emissiveNode = c.mul(vec3(1, 0.95, 0.86)).mul(EVENING ? 1 : 0.78).mul(OVERCAST.mul(0.15).oneMinus()).mul(d.z.mul(0.6).add(0.4));
-  return m;
+  return mirrors(m, 2.4);
 }
 
 /** A room behind a wall: `s0` to `s1` along it, the height of its floor, how high and deep it is, where the middle row and the things by the glass stand; `top` is the height of a counter seen from above. */

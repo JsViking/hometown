@@ -46,6 +46,9 @@ function pads() {
   return list;
 }
 
+/** Height of the land at a place of the plan, for shaders. */
+export let landAt: (xz: any) => any = () => T.float(0);
+
 /** Works out the heights and makes every material drawn in `scene` follow them. Call before anything is compiled. */
 export function buildRelief(scene: THREE.Scene) {
   const all = pads(), BANK = 10.5;
@@ -75,14 +78,14 @@ export function buildRelief(scene: THREE.Scene) {
 
   const tex = new THREE.DataTexture(Uint16Array.from(grid, (y) => THREE.DataUtils.toHalfFloat(y)), N, N, THREE.RedFormat, THREE.HalfFloatType);
   tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+  landAt = (xz) => T.texture(tex, xz.sub(T.vec2(REGION.x, REGION.z)).div(CELL).add(0.5).div(N)).level(0).r;
   scene.userData.relief = true;
   const proto = THREE.NodeMaterial.prototype as any, plain = proto.setupPosition;
   proto.setupPosition = function (builder: any) {
     const out = plain.call(this, builder), { object } = builder;
     // full-screen passes and the sky stay where they are
     if (builder.scene?.userData.relief && !object.isQuadMesh && !object.userData.still) {
-      const w = T.modelWorldMatrix.mul(T.positionLocal).xz;
-      T.positionLocal.addAssign(T.vec3(0, T.texture(tex, w.sub(T.vec2(REGION.x, REGION.z)).div(CELL).add(0.5).div(N)).level(0).r, 0));
+      T.positionLocal.addAssign(T.vec3(0, landAt(T.modelWorldMatrix.mul(T.positionLocal).xz), 0));
     }
     return out;
   };

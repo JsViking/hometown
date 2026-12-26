@@ -1,5 +1,6 @@
 // Bus stops as they stand along the streets now, after photos of «Посёлок Севводстрой»: a glass shelter under a bronze-edged roof,
 // a light box with a poster, a post with the coming buses, the blue sign, bins, and beige slabs from the kerb to the lawn.
+import { mirrors } from './around';
 import * as THREE from 'three/webgpu';
 import { town, inPlay, isStreet, segDist, type P2 } from './map';
 import { T, box, cyl, merge, paint, painted, instanced, place } from './util';
@@ -192,7 +193,7 @@ function busSign(g: Pen, w: number, h: number) {
 export function buildBusStops(scene: THREE.Scene, col: Collision) {
   const all = stopsHere(), at = all.map((s) => place(s.x, 0, s.z, s.yaw)), { metal, plain } = shelter();
   scene.add(instanced(metal, painted(0.36, 0.75), at), instanced(plain, painted(0.55), at));
-  const clear = instanced(panes(), new THREE.MeshPhysicalNodeMaterial({ color: 0xc3d6d8, transparent: true, opacity: 0.09, roughness: 0.04, depthWrite: false }), at, false);
+  const clear = instanced(panes(), mirrors(new THREE.MeshPhysicalNodeMaterial({ color: 0xc3d6d8, transparent: true, opacity: 0.09, roughness: 0.04, depthWrite: false }), 2.2), at, false);
   clear.receiveShadow = false; scene.add(clear);
 
   const sheet = new Sheet(), posters = [ovenPoster, parkPoster, bookPoster].map((draw) => sheet.add(560, 860, (g) => draw(g, 560, 860))), sign = sheet.add(190, 264, (g) => busSign(g, 190, 264));

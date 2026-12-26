@@ -16,7 +16,7 @@ import { aim, BEAM, headlight, lampGlints, lampLight, place } from './beam';
 import { Life } from './life';
 import { Spray } from './spray';
 import { FALL, LEAN, MIRROR, MIST, WET, SEATED, SHELTER, Weather, overcast, rainfall, reflections } from './weather';
-import { buildBuildings } from './buildings';
+import { baseColor, buildBuildings, heightOf } from './buildings';
 import { Cat, pupils } from './cat';
 import { buildProps } from './props';
 import { buildHorizon } from './horizon';
@@ -33,6 +33,7 @@ import { LAYER, View } from './view';
 import { Steady, type Ride } from './temporal';
 import { FILM, develop, sharpen } from './film';
 import { THROUGH } from './leaflight';
+import { AROUND, chart, openSky } from './around';
 import { PLAY } from './map';
 import { buildMarkings } from './markings';
 import { buildWear, WEAR } from './wear';
@@ -73,7 +74,7 @@ async function boot() {
   sky.showSunDisc.value = 0; skyScene.add(sky);
   sky.material.colorNode = overcast(sky.material.colorNode);
   const skyMap = pmrem.fromScene(skyScene, 0, 1, 5000);
-  scene.environment = skyMap.texture;
+  scene.environment = skyMap.texture; openSky(skyMap.texture, SKYLIGHT.up, SUN_DIR);
   scene.environmentIntensity = EVENING ? 0.42 : 0.26;
   const haze = new THREE.HemisphereLight(EVENING ? 0xe9e4f2 : 0xfff6ea, EVENING ? 0xb08a62 : 0xb39f7e, EVENING ? 1.05 : 0.5); // what the grid of light.ts leaves out
   scene.add(haze, bounceLight(lampLight()));
@@ -203,6 +204,7 @@ async function boot() {
   hud.progress('Сажаю деревья…'); await tick();
   const foliage = new Foliage(scene, ground, col);
   spreadLight(ground, foliage.lists.filter((_, i) => !isLow(i)).flat(), sun.color.clone().multiplyScalar(sun.intensity));
+  chart(ground, foliage.lists.filter((_, i) => !isLow(i)).flat(), heightOf, baseColor);
   buildBumps(scene);
   hud.progress('Расставляю машины…'); await tick();
   const under = surface(ground), sound = new Sound();
@@ -454,7 +456,7 @@ async function boot() {
   void import('./ownmodels').then((m) => m.loadOwnModels(cars));
   if (import.meta.env.DEV) {
     const { attachDev } = await import('./dev');
-    attachDev({ FILM, THROUGH, get steady() { return steady; }, cat, stairs, weather, life, spray, BEAM, AIR, WET, MIST, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
+    attachDev({ FILM, THROUGH, AROUND, chart: () => { const t = performance.now(); chart(ground, foliage.lists.filter((_, i) => !isLow(i)).flat(), heightOf, baseColor); return performance.now() - t; }, get steady() { return steady; }, cat, stairs, weather, life, spray, BEAM, AIR, WET, MIST, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
       get driving() { return driving; }, get fps() { return fps; }, get res() { return res; }, set dist(v: number) { dist = v; },
       renderFrom(p: [number, number, number], t: [number, number, number]) { camera.position.set(...p); camera.lookAt(...t); draw(); } });
   }

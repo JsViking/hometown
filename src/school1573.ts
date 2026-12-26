@@ -1,4 +1,5 @@
 // School 1573 (Псковская, 11), after street panoramas (used as reference only): blue-green frames, the forecourt with its stair and flags, the clock, the hall with its slits, the truss on the gym, an open corner with round windows.
+import { mirrors } from './around';
 import * as THREE from 'three/webgpu';
 import { classrooms } from './buildings';
 import type { Collision } from './collision';
@@ -142,5 +143,5 @@ export function buildSchool1573(scene: THREE.Scene, col: Collision) {
   }
 
   const add = (g: G[], m: THREE.Material, cast = true) => { const mesh = new THREE.Mesh(merge(g), m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
-  add(solid, masonry(2, THREE.DoubleSide)); add(fine, painted(0.5, 0.05, THREE.DoubleSide)); add(glass, new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.07, metalness: 0.65 }), false); add(lobby, shopGlass('office', 0.9), false);
+  add(solid, masonry(2, THREE.DoubleSide)); add(fine, painted(0.5, 0.05, THREE.DoubleSide)); add(glass, mirrors(new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.07, metalness: 0.65 }), 2.2), false); add(lobby, shopGlass('office', 0.9), false);
 }

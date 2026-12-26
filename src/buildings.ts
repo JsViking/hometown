@@ -1,3 +1,4 @@
+import { mirrors } from './around';
 import { LAYER } from './view';
 import * as THREE from 'three/webgpu';
 import { town, inPlay, centroid, rng, type Building, type P2 } from './map';
@@ -670,6 +671,6 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
   const at = porches.find((m) => entranceAt(m.elements[12], m.elements[14])?.ref === 4)!, away = (x: number) => { const v = new THREE.Vector3(x, 0, 0).applyMatrix4(at); return [v.x, v.z] as const; };
   const stairs = new Stairwell(scene, at, leaves, 4, town.buildings.find((b) => b.num === '2 к2')!.levels, col.segment(...away(DOORWAY.x0), ...away(DOORWAY.x1), 3), col.segment(...Stairwell.leafLine(at), 0));
   col.room = stairs;
-  scene.add(instanced(porchBlue.solid, stoneMat, porchesBlue), instanced(porchBlue.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesBlue, false), instanced(porchTen.solid, stoneMat, porchesTen), instanced(porchTen.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesTen, false), instanced(yardBench(), benchMat, benches), instanced(slatBench(), benchMat, benchesWhite));
+  scene.add(instanced(porchBlue.solid, stoneMat, porchesBlue), instanced(porchBlue.glass, mirrors(new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), 2.2), porchesBlue, false), instanced(porchTen.solid, stoneMat, porchesTen), instanced(porchTen.glass, mirrors(new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), 2.2), porchesTen, false), instanced(yardBench(), benchMat, benches), instanced(slatBench(), benchMat, benchesWhite));
   return stairs;
 }

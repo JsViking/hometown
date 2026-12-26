@@ -1,3 +1,4 @@
+import { mirrors } from './around';
 import { CARS_7 } from './house7';
 import { YARD, yardCars, own121, own122, CARS_121, CARS_122 } from './yard';
 import { BAKERY } from './places';
@@ -218,11 +219,10 @@ export class Cars {
     trimMat.emissiveNode = T.vertexColor().rgb.mul(0.5).add(0.006).mul(indoors).add(lampGlow()); blackMat.emissiveNode = T.vec3(0.035, 0.036, 0.038).mul(indoors); paintMat.emissiveNode = T.vec3(0.05).mul(indoors); greenMat.emissiveNode = T.vec3(0.01, 0.03, 0.025).mul(indoors);
     // the sky map has no ground, so surfaces that look down would glow: shade them by hand
     for (const m of [paintMat, blackMat, greenMat, trimMat]) m.aoNode = T.smoothstep(-0.75, 0.1, T.normalWorld.y).mul(0.8).add(0.2);
-    // at a flat angle a bonnet mirrors the trees and houses along the street, not the bright rim of the sky
-    // and a side seen from above mirrors the asphalt: only what looks up over the roofs catches the sky, so the light breaks along the shoulder line
+    // the dull colour under the lacquer still knows only the sky map: a side seen from above must not catch it. The lacquer and the glass mirror what really stands around
     const sky = T.smoothstep(-0.12, 0.42, T.reflectVector.y).mul(0.92).add(0.08);
-    for (const m of [paintMat, blackMat, greenMat]) { m.clearcoatNode = T.float(1).sub(edge.mul(0.55)).mul(sky); m.specularIntensityNode = m === blackMat ? T.float(0) : sky; }
-    for (const m of [glassMat, clearMat]) m.aoNode = sky;
+    for (const m of [paintMat, blackMat, greenMat]) { mirrors(m, m === greenMat ? 0.95 : 2.3, true); m.specularIntensityNode = m === blackMat ? T.float(0) : sky; }
+    mirrors(glassMat, 1.7); mirrors(clearMat, 1.7);
     const r = rng(21);
     for (const c of this.list) c.color.setHex(c === this.list[0] ? 0x0b0c0e : c.type === 3 ? 0xeeeeec : (LIVERY[c.type] ?? COLORS)[(r() * (LIVERY[c.type] ?? COLORS).length) | 0]);
     const add = (g: THREE.BufferGeometry, m: THREE.Material, n: number, cast: boolean) => {
@@ -260,7 +260,7 @@ export class Cars {
     this.adopt = (name, m) => {
       const t = SHAPES.findIndex((s) => s.name === name), sh = SHAPES[t], n = count[t]; if (t < 0 || !n) return;
       for (const p of new Set(this.parts.map((l) => l[t]))) for (const o of [p.body, p.glass, p.trim]) { scene.remove(o); o.geometry.dispose(); o.dispose(); }
-      const more = m.pictures.map(({ geometry, material }) => { material.envMap = scene.environment; material.envMapIntensity = 0.35; material.aoNode = T.smoothstep(-0.75, 0.1, T.normalWorld.y).mul(0.8).add(0.2); material.emissiveNode = T.materialColor.rgb.mul(0.4).mul(indoors); if (material.userData.lacquer) { const q = material as THREE.MeshPhysicalNodeMaterial; q.clearcoatNode = paintMat.clearcoatNode; q.specularIntensityNode = paintMat.specularIntensityNode; q.envMapIntensity = 0.42; } const o = add(geometry, material, n, !material.transparent); if (m.tints && /paint|bump/i.test(material.name)) { o.userData.tinted = true; o.setColorAt(0, new THREE.Color()); } return o; });
+      const more = m.pictures.map(({ geometry, material }) => { material.envMap = scene.environment; material.envMapIntensity = 0.35; material.aoNode = T.smoothstep(-0.75, 0.1, T.normalWorld.y).mul(0.8).add(0.2); material.emissiveNode = T.materialColor.rgb.mul(0.4).mul(indoors); if (material.userData.lacquer) { const q = material as THREE.MeshPhysicalNodeMaterial; mirrors(q, 2.3, true); q.specularIntensityNode = paintMat.specularIntensityNode; q.envMapIntensity = 0.42; } const o = add(geometry, material, n, !material.transparent); if (m.tints && /paint|bump/i.test(material.name)) { o.userData.tinted = true; o.setColorAt(0, new THREE.Color()); } return o; });
       const none = () => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)).setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(9), 3)).setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
       m.lods.forEach((g, lod) => { this.parts[lod][t] = { ...meshes(t, { body: g.body ?? none(), glass: g.glass ?? none(), trim: m.live && lod < 2 ? weld(merge([g.trim.toNonIndexed(), finish(m.live.extras.clone())])) : g.trim }, true), more: lod < 2 ? more : [] }; });
       if (m.tints) { const r = rng(33); for (const c of this.list) if (c.type === t) c.color.setHex(m.tints[(r() * m.tints.length) | 0]); }

@@ -1,4 +1,5 @@
 // School 12 к3, set out by hand from street panoramas and aerial photos (used as reference only): a square block around a courtyard, open to the south through an arcade.
+import { mirrors } from './around';
 import { plantFlowers, type Plant } from './flowers';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -295,7 +296,7 @@ export function buildSchool(scene: THREE.Scene, col: Collision) {
   scene.add(instanced(panelGeo(FH, ...WIN), mat, panels, true, tints), instanced(panelGeo(TOP, ...SMALL), mat, tops, true, topTints));
   const FR = 0xf2f2ef, [ww, wh] = WIN;
   const frame = merge([box(ww, 0.08, 0.08, 0, wh / 2 - 0.04, 0.08, FR), box(ww, 0.08, 0.08, 0, -wh / 2 + 0.04, 0.08, FR), box(0.07, wh, 0.08, -ww / 2 + 0.035, 0, 0.08, FR), box(0.07, wh, 0.08, ww / 2 - 0.035, 0, 0.08, FR), box(ww, 0.06, 0.08, 0, wh * 0.2, 0.08, FR), box(0.06, wh, 0.08, -ww / 6, 0, 0.08, FR), box(0.06, wh, 0.08, ww / 6, 0, 0.08, FR), box(ww + 0.05, 0.03, 0.2, 0, -wh / 2, 0.14, 0x9da1a3)]);
-  const { hash, instanceIndex, mix, step, vec3, float, positionGeometry, abs } = T, pane = new THREE.MeshStandardNodeMaterial({ roughness: 0.06 });
+  const { hash, instanceIndex, mix, step, vec3, float, positionGeometry, abs } = T, pane = mirrors(new THREE.MeshStandardNodeMaterial({ roughness: 0.06 }), 2.2);
   // classroom windows: plain, white blinds or the turquoise curtains seen from the street
   const h1 = hash(instanceIndex), drawn = step(0.5, h1).mul(step(0.14, abs(positionGeometry.x).mul(0.4).add(hash(instanceIndex.add(77)).mul(0.3))));
   pane.colorNode = mix(vec3(0.17, 0.21, 0.25), mix(vec3(0.6, 0.6, 0.56), vec3(0.16, 0.45, 0.46), step(0.8, h1)), drawn.mul(0.8));

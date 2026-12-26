@@ -1,5 +1,6 @@
 // What is behind the panes. No rooms are built: the shader follows the line of sight through the glass into a box and colours the wall, floor or shelf it meets.
 import * as THREE from 'three/webgpu';
+import { mirrors } from './around';
 import { EVENING } from './hour';
 import { T, noiseTexture } from './util';
 import { OVERCAST } from './weather';
@@ -48,7 +49,7 @@ export function flatGlass(low: number, loggia = false, side: THREE.Side = THREE.
   m.colorNode = mix(vec3(0.3, 0.36, 0.42).mul(h(17).mul(0.4).add(0.7)), shade, cover.mul(0.85));
   m.metalnessNode = mix(float(0.26), float(0.05), cover);
   m.emissiveNode = mix(inside, shade.mul(warm).mul(glow).mul(0.55), cover).mul(clear);
-  return m;
+  return mirrors(m, 2.4);
 }
 
 /** Large panes built in place, their colour from the vertices; a pale one has blinds drawn behind it. Bottles on shelves stand only in the wine shop, an office has just walls; the other shops are in halls.ts. */
@@ -78,5 +79,5 @@ export function shopGlass(kind: 'wine' | 'office', ground = 0.15) {
   const blind = smoothstep(0.2, 0.3, c.g), slats = step(0.2, fract(g.y.mul(18))).mul(0.25).add(0.75);
   m.colorNode = mix(c, vec3(0.66, 0.64, 0.58).mul(slats), blind); m.metalnessNode = mix(float(0.5), float(0.12), blind);
   m.emissiveNode = inside.mul(blind.oneMinus()).mul(d.z.mul(0.75).add(0.25)).mul(upright);
-  return m;
+  return mirrors(m, 2.4);
 }

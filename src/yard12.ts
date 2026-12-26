@@ -1,4 +1,5 @@
 // The yard of 12 к1 under its balconies: two service doors with their stairs, the ground floor, low fences and benches; after street panoramas (used as reference only).
+import { mirrors } from './around';
 import * as THREE from 'three/webgpu';
 import type { Collision } from './collision';
 import type { P2 } from './map';
@@ -187,7 +188,7 @@ export function buildYard12(scene: THREE.Scene, col: Collision) {
   plantFlowers(scene, flowers);
 
   const add = (g: G[], m: THREE.Material, cast = true) => { const mesh = new THREE.Mesh(merge(g.map((q) => (q.index ? q.toNonIndexed() : q))), m); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); };
-  const pane = new THREE.MeshStandardNodeMaterial({ color: 0x54646b, roughness: 0.07, metalness: 0.6 }), bulb = new THREE.MeshStandardNodeMaterial({ color: 0xd9d8cc, roughness: 0.3 });
+  const pane = mirrors(new THREE.MeshStandardNodeMaterial({ color: 0x54646b, roughness: 0.07, metalness: 0.6 }), 2.2), bulb = new THREE.MeshStandardNodeMaterial({ color: 0xd9d8cc, roughness: 0.3 });
   // in the evening the atelier is still at work, and somebody sits in one or two of the rooms
   const open = pane.clone(), warm = T.vec3(0.95, 0.66, 0.36);
   if (EVENING) open.emissiveNode = warm.mul(T.smoothstep(TOP + 0.4, TOP + 2.2, T.positionGeometry.y).mul(0.6).add(0.4));
