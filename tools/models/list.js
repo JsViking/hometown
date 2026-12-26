@@ -8,6 +8,8 @@ const PLATES = {
   uaz(g, w, h) { g.fillStyle = '#101112'; g.fillRect(0, 0, w, h); write(g, '00-00', w * 0.497, h * 0.17, w * 0.48, h * 0.27, '#eee'); write(g, 'МКУ', w * 0.497, h * 0.41, w * 0.32, h * 0.18, '#eee'); write(g, '00-00 МКУ', w * 0.498, h * 0.81, w * 0.88, h * 0.27, '#eee'); },
 };
 export const CARS = {
+  // the player's own: without its wheel and dials, which are ours and move, and with the column on the left
+  xtrail: { file: 'nissan_x-trail', length: 4.51, yaw: 0, drop: /^Object_(163|166|169|175|178)$/, across: /^Object_(172|181)$/, tyre: /^tire$/, roles: { 'body-color': 'paint', glass1: 'pane', glass2: 'tinted', Black_glass: SHINE, plt1: 'cover', plt3: RED, 'plt3-2': RED, plt2: AMBER, material_0: BLACK, Black_Plastic: BLACK, 'front-grill': BLACK, Material_31: [0x26282b, 0.8, 0], tire: TYRE, metal: RIM, metal3: CHROME, brake: [0x6a6d70, 0.5, 0.6] } },
   xtrail30: { file: 'nissan_x-trail', length: 4.51, yaw: 0, tyre: /^tire$/, roles: { 'body-color': 'paint', glass1: 'pane', glass2: 'tinted', Black_glass: SHINE, plt1: 'cover', plt3: AMBER, 'plt3-2': RED, plt2: AMBER, material_0: BLACK, Black_Plastic: BLACK, 'front-grill': BLACK, Material_31: [0x26282b, 0.8, 0], tire: TYRE, metal: RIM, metal3: CHROME, brake: [0x6a6d70, 0.5, 0.6] } },
   passat: { file: '2000_volkswagen_passat_variant_b5_fl_lpmp', length: 4.669, yaw: 0, plate: PLATES.passat, dim: { Wheel: 0.55 }, tyre: /^Wheel$/, roles: { Paint: 'paint', Body: 'tex', Wheel: 'tex', Interior: 'tex', 'Plate.001': 'plate', Glass: 'pane', Shades_wht: 'cover', Black_plastic: BLACK, Red_lights: RED, Light_wht: CLEAR, Light_orange: AMBER } },
   e34: { file: 'bmw_5_series_touring_e34_1995', length: 4.72, yaw: 0, rim: { R: 0.318, x: 0.745, zr: -1.275, zf: 1.485, cy: 0.535 }, roles: {

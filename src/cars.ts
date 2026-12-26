@@ -7,7 +7,7 @@ import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeomet
 import { town, inPlay, inCore, along, isCarRoad, lineDist, segDist, inside, rng, type P2 } from './map';
 import { lotBays } from './markings';
 import { T, box, cyl, merge, paint, painted } from './util';
-import { BLACK, MODEL, SEAT, WIPERS, bow } from './carkit';
+import { BLACK, MIRRORS, MODEL, SEAT, WIPERS, bow } from './carkit';
 import { DETAILED, RIMS, RIM_OF, finish, rimGeo, weld, type Rim } from './cardetail';
 import type { Fine, Packed } from './carworker';
 import type { OwnModel } from './ownmodels';
@@ -258,13 +258,16 @@ export class Cars {
       for (const p of new Set(this.parts.map((l) => l[t]))) for (const o of [p.body, p.glass, p.trim]) { scene.remove(o); o.geometry.dispose(); o.dispose(); }
       const more = m.pictures.map(({ geometry, material }) => { material.envMap = scene.environment; material.envMapIntensity = 0.35; material.aoNode = T.smoothstep(-0.75, 0.1, T.normalWorld.y).mul(0.8).add(0.2); material.emissiveNode = T.materialColor.rgb.mul(0.4).mul(indoors); const o = add(geometry, material, n, !material.transparent); if (m.tints && /paint|bump/i.test(material.name)) { o.userData.tinted = true; o.setColorAt(0, new THREE.Color()); } return o; });
       const none = () => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)).setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(9), 3)).setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
-      m.lods.forEach((g, lod) => { this.parts[lod][t] = { ...meshes(t, { body: g.body ?? none(), glass: g.glass ?? none(), trim: g.trim }, true), more: lod < 2 ? more : [] }; });
+      m.lods.forEach((g, lod) => { this.parts[lod][t] = { ...meshes(t, { body: g.body ?? none(), glass: g.glass ?? none(), trim: m.live && lod < 2 ? weld(merge([g.trim.toNonIndexed(), finish(m.live.extras.clone())])) : g.trim }, true), more: lod < 2 ? more : [] }; });
       if (m.tints) { const r = rng(33); for (const c of this.list) if (c.type === t) c.color.setHex(m.tints[(r() * m.tints.length) | 0]); }
       const turned = m.wheelPictures.map(({ geometry, material }) => { material.envMap = scene.environment; material.envMapIntensity = 0.3; return add(geometry, material, n * 4, true); });
       this.adopted.set(t, { track: m.hub.x, wheels: m.wheels.map((g, lod) => [...(g ? [add(g, trimMat, n * 4, lod < 2)] : []), ...(lod < 2 ? turned : [])]) });
       // the body is a little different from ours, and has wipers, a dashboard and a steering wheel of its own
       sh.axles = [m.hub.zr, m.hub.zf]; sh.wheel = m.hub.R; sh.half = m.length / 2;
-      WIPERS.delete(sh); this.bare.add(sh); this.eyes.set(sh, m.eye); if (this.parked[t]) this.parked[t].count = 0, this.parked[t].visible = false, delete this.parked[t];
+      WIPERS.delete(sh); this.eyes.set(sh, m.eye);
+      if (m.live) { SEAT.set(sh, m.live.seat); MIRRORS.set(sh, m.live.mirrors); WIPERS.set(sh, m.live.wipers); this.cockpit.refit(sh); } else this.bare.add(sh);
+      if (this.parked[t]) this.parked[t].count = 0, this.parked[t].visible = false, delete this.parked[t];
+      if (m.live) this.parked[t] = add(finish(m.live.wipers.parked), trimMat, n, false);
       for (const c of this.list) if (c.type === t) c.dirty = true;
     };
     SHAPES.forEach((s, t) => { const w = WIPERS.get(s); if (w) this.parked[t] = add(finish(w.parked), trimMat, this.list.filter((c) => c.type === t).length, false); });

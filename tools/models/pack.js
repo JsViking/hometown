@@ -20,7 +20,7 @@ async function gather(id) {
   const box = new THREE.Box3(), list = [];
   g.traverse((m) => {
     if (!m.isMesh) return;
-    const name = m.material.name, role = car.roles[name] ?? car.rule?.(name); if (role === 'skip') return;
+    const name = m.material.name, role = car.roles[name] ?? car.rule?.(name); if (role === 'skip' || car.drop?.test(m.name)) return;
     m.geometry.computeBoundingBox(); const b = new THREE.Box3().setFromObject(m, true), s = b.getSize(new V()); if (Math.max(s.x, s.y, s.z) < 1e-6) return;
     list.push([m, role, name]); box.union(b);
   });
@@ -31,6 +31,8 @@ async function gather(id) {
     if (m.isSkinnedMesh) { const v = new V(), idx = m.geometry.index; for (let i = 0; i < G.attributes.position.count; i++) { m.getVertexPosition(idx ? idx.getX(i) : i, v); G.attributes.position.setXYZ(i, v.x, v.y, v.z); } G.deleteAttribute('normal'); G.setAttribute('normal', toCreasedNormals(new THREE.BufferGeometry().setAttribute('position', G.attributes.position), 0.6).attributes.normal); }
     G.applyMatrix4(fix.clone().multiply(m.matrixWorld));
     faces.push({ name, role, mat: m.material, pos: G.attributes.position.array.slice(), nor: G.attributes.normal.array.slice(), uv: (G.attributes[['uv', 'uv1', 'uv2', 'uv3'][(m.material.map ?? m.material.roughnessMap)?.channel ?? 0]] ?? G.attributes.uv)?.array.slice(), col: m.material.vertexColors && G.attributes.color ? tint(G.attributes.color) : undefined, flip: m.matrixWorld.determinant() < 0 });
+    // a part of the driver's place goes to the other side
+    if (car.across?.test(m.name)) { const f = faces.at(-1); for (let i = 0; i < f.pos.length; i += 3) { f.pos[i] *= -1; f.nor[i] *= -1; } f.flip = !f.flip; }
   }
   for (const f of faces) if (f.flip) for (const [a, n] of [[f.pos, 3], [f.nor, 3], [f.uv, 2], [f.col, 3]]) if (a) for (let i = 0; i < a.length; i += n * 3) for (let c = 0; c < n; c++) { const q = a[i + n + c]; a[i + n + c] = a[i + 2 * n + c]; a[i + 2 * n + c] = q; }
   return { car, faces };

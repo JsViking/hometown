@@ -60,10 +60,11 @@ export interface Wipers { roots: [number, number]; z: number; reach: number; top
 /** Wipers of the detailed models: a part of their own, so that they can move in the rain. */
 export const WIPERS = new Map<Shape, Wipers>();
 /** The driver's place: height of the eyes, foot of the windscreen along the car, the inner mirror (y, z). Every model has the wheel on the left, at x 0.36. */
-export interface Seat { y: number; foot: number; mirror: [number, number] }
+export interface Seat { y: number; foot: number; mirror: [number, number]; /** Eyes along the car, where not 0.92 behind the foot of the screen. */ eye?: number }
 export const SEAT = new Map<Shape, Seat>();
-/** Glass of the two outer mirrors. */
-export const MIRRORS = new Map<Shape, { x: number; y: number; z: number; w: number; h: number }[]>();
+/** Glass of the two outer mirrors; `skew` is how far it runs along the car for every metre across. */
+export interface Mirror { x: number; y: number; z: number; w: number; h: number; skew?: number }
+export const MIRRORS = new Map<Shape, Mirror[]>();
 /** Window glass and the clear covers of lamps; the glass material tells them apart by brightness. */
 export const PANE = 0x1c2528, TINTED = 0x050607, COVER = 0xe8eef0;
 

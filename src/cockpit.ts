@@ -75,6 +75,8 @@ export class Cockpit {
   private tint: any;
 
   get on() { return this.face.visible; }
+  /** The car has changed: fits everything to it again. */
+  refit(sh: Shape) { if (this.shape === sh) { this.shape = null; if (this.on) this.show(sh); } }
   /** Fits everything to a car, or hides it. */
   show(sh: Shape | null) {
     const seat = sh && SEAT.get(sh);
@@ -87,12 +89,12 @@ export class Cockpit {
     [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].forEach(([a, b], i) => { p.setXYZ(i, ...this.spot((a * W) / 2, (b * H) / 2, 0)); uv.setXY(i, a / 2 + 0.5, b / 2 + 0.5); });
     p.needsUpdate = uv.needsUpdate = true;
     // each mirror is set so that its middle shows the driver what lies straight behind; the outer ones are bent a little for a wider view
-    const g = this.glass.geometry, pos = g.attributes.position as THREE.BufferAttribute, facing = g.attributes.facing as THREE.BufferAttribute, eye = new THREE.Vector3(0.36, seat.y, seat.foot - 0.92), n = new THREE.Vector3(), q = new THREE.Vector3();
-    const list = [{ x: 0, y: seat.mirror[0], z: seat.mirror[1] - 0.0165, w: 0.224, h: 0.058, out: 0, bend: 0.25 }, ...(MIRRORS.get(sh) ?? []).map((k) => ({ ...k, out: Math.sign(k.x) * 0.16, bend: 0.85 }))];
+    const g = this.glass.geometry, pos = g.attributes.position as THREE.BufferAttribute, facing = g.attributes.facing as THREE.BufferAttribute, eye = new THREE.Vector3(0.36, seat.y, seat.eye ?? seat.foot - 0.92), n = new THREE.Vector3(), q = new THREE.Vector3();
+    const list = [{ x: 0, y: seat.mirror[0], z: seat.mirror[1] - 0.0165, w: 0.224, h: 0.058, out: 0, bend: 0.25, skew: 0 }, ...(MIRRORS.get(sh) ?? []).map((k) => ({ ...k, out: Math.sign(k.x) * 0.16, bend: 0.85 }))];
     let i = 0;
     for (const k of list.slice(0, 3)) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
       n.set(k.out, -0.045, -1).normalize().add(q.set(k.x, k.y, k.z).sub(eye).negate().normalize()).normalize();
-      pos.setXYZ(i, k.x + (a * k.w) / 2, k.y + (b * k.h) / 2, k.z);
+      pos.setXYZ(i, k.x + (a * k.w) / 2, k.y + (b * k.h) / 2, k.z + ((k.skew ?? 0) * a * k.w) / 2);
       facing.setXYZ(i++, n.x + a * k.w * 0.5 * k.bend, n.y + b * k.h * 0.5 * k.bend, n.z);
     }
     pos.needsUpdate = facing.needsUpdate = true;

@@ -2,14 +2,19 @@
 // tools/models/pack.js makes models/ready/ out of the original files.
 import * as THREE from 'three/webgpu';
 import type { Cars } from './cars';
+import type { Mirror, Seat, Wipers } from './carkit';
+import { fitXtrail } from './ownxtrail';
 
 type G = THREE.BufferGeometry;
 interface Pictured { geometry: G; material: THREE.MeshStandardNodeMaterial }
-export interface OwnModel { length: number; hub: { R: number; x: number; zr: number; zf: number }; lods: { body?: G; glass?: G; trim: G }[]; wheels: (G | undefined)[]; pictures: Pictured[]; wheelPictures: Pictured[]; tints?: number[]; eye: [number, number, number] }
+export interface OwnModel { length: number; hub: { R: number; x: number; zr: number; zf: number }; lods: { body?: G; glass?: G; trim: G }[]; wheels: (G | undefined)[]; pictures: Pictured[]; wheelPictures: Pictured[]; tints?: number[]; eye: [number, number, number];
+  /** For a car that keeps our moving wheel, instruments, mirrors and wipers: where they are, and what has to be added around them. */
+  live?: { extras: G; seat: Seat; wipers: Wipers; mirrors: Mirror[] } }
 interface Part { kind: 'body' | 'glass' | 'trim' | 'wheel' | 'tex' | 'wheeltex'; lod: number; attrs: Record<string, [number, number, number]>; index: [number, number]; name?: string; map?: number; normal?: number | null; rough?: number | null; color?: number[]; roughness?: number; metalness?: number; bend?: number; blend?: boolean }
 
 /** File, the car it stands for, the eyes of its driver (left, up, forward), and tints for cars whose paint is a picture. */
 const FILES: [string, string, [number, number, number], number[]?][] = [
+  ['xtrail', 'Nissan X-Trail', [0.36, 1.33, 0]],
   ['passat', 'Volkswagen Passat Variant', [0.36, 1.12, -0.02]], ['e34', 'BMW E34 Touring', [0.36, 1.18, 0]], ['sorento', 'Kia Sorento', [0, 1.62, 1.35]], ['jazz', 'Honda Jazz', [-0.33, 1.12, -0.15]], ['caravan', 'Dodge Caravan', [0.4, 1.3, 0.25]], ['carnival', 'Kia Carnival', [0.42, 1.42, 0.35]],
   ['uaz', 'УАЗ-2206', [0.45, 1.5, 0.95], [0xffffff, 0xffffff, 0xe6dcc0, 0xc9d2b4]], ['xtrail30', 'внедорожник', [-0.36, 1.33, 0]],
 ];
@@ -41,6 +46,7 @@ async function load(id: string, eye: OwnModel['eye'], tints?: number[]): Promise
 export async function loadOwnModels(cars: Cars) {
   for (const [id, name, eye, tints] of FILES) {
     const m = await load(id, eye, tints).catch(() => null);
+    if (m && id === 'xtrail') m.live = fitXtrail();
     if (m) cars.adopt(name, m);
   }
 }
