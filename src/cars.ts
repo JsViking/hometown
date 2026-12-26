@@ -1,3 +1,4 @@
+import { CARS_7 } from './house7';
 import { YARD, yardCars } from './yard';
 import { BAKERY } from './places';
 import { STREET_CARS } from './magnit';
@@ -281,6 +282,8 @@ export class Cars {
     rows(r, kind, (x, z) => inCore(x, z, 10), true);
     const q = rng(78);
     rows(q, () => { const t = q(); return t < 0.27 ? 0 : t < 0.42 ? 1 : t < 0.56 ? 2 : t < 0.62 ? 3 : t < 0.77 ? 4 : t < 0.85 ? 5 : 6; }, (x, z) => inPlay(x, z, 10) && !inCore(x, z, 10), false);
+    // nose to the terrace of 7 к1
+    for (const c of CARS_7) if (!this.list.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < 4.6 && !CARS_7.some((d) => d.x === o.x && d.z === o.z))) add(c.x, c.z, c.yaw, c.type);
   }
 
   nearest(x: number, z: number, max: number) {

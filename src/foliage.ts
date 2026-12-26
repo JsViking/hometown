@@ -7,6 +7,7 @@ import { leafTexture, leafy, pine, shrub, spruce, thuja, type Tree } from './tre
 import { OVERCAST } from './weather';
 import { EVENING, SUN } from './hour';
 import { SHOP_GROUND } from './frontshops';
+import { HEDGE_7, TREE_7, onTerrace } from './house7';
 import { YARD, yardTrees } from './yard';
 import { FORECOURTS } from './places';
 import { SCHOOL_HEDGE } from './school';
@@ -184,7 +185,7 @@ export class Foliage {
           if (r() < 0.38) continue;
           const o = 2.7 + r() * 1.5, X = p[0] + dx * t + dz * o, Z = p[1] + dz * t - dx * o;
           if (SHOP_GROUND.clear(X, Z)) { r(); r(); r(); r(); continue; } // the same draws, so the other bushes stay where they are
-          if (!YARD.porch(X, Z) && !busy(ways, X, Z) && ground.sample(X, Z, 0) < 30 && ground.sample(X, Z, 1) < 30) add(5, X, Z, 0.8 + r() * 0.6);
+          if (!YARD.porch(X, Z) && !busy(ways, X, Z) && ground.sample(X, Z, 0) < 30 && ground.sample(X, Z, 1) < 30) if (onTerrace(X, Z, 1)) { r(); r(); r(); r(); } else add(5, X, Z, 0.8 + r() * 0.6);
         }
       });
     } };
@@ -199,6 +200,9 @@ export class Foliage {
     }
     bushes(now.ways, (x, z) => inPlay(x, z, 20) && !inCore(x, z, 20));
     for (const [x, z, s, k] of FORECOURTS.trees) add(s, x, z, k, true);
+    // on the terrace of 7 к1
+    for (const { x, y, z, k } of HEDGE_7) { const p: Plant = { s: BUSH, x, z, h: HEIGHT[BUSH] * k, d: 0, m: place(x, y, z, x * 5.1 + z, k * 1.15, k, k * 1.15) }; this.own.add(p); this.lists[BUSH].push(p); col.disc(x, z, 0.3); }
+    { const { x, y, z } = TREE_7, k = 0.62; this.lists[WILLOW].push({ s: WILLOW, x, z, h: HEIGHT[WILLOW] * k, d: 0, m: place(x, y, z, 1.3, k) }); col.disc(x, z, 0.16); }
     for (const [x, z, k] of SCHOOL_HEDGE) { this.lists[THUJA].push({ s: THUJA, x, z, h: HEIGHT[THUJA] * k * 1.1, d: 0, m: place(x, 0, z, x * 7.3 + z, k, k * 1.1, k) }); col.disc(x, z, 0.2 * k); }
   }
 

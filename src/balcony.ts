@@ -100,6 +100,7 @@ export class Balconies {
   build(scene: THREE.Scene) {
     const wall = parapetMaterial(), frames = painted(0.6), panes = flatGlass(0.16, true, THREE.DoubleSide);
     for (const s of ['out', 'mid'] as const) {
+      if (!this.spots[s].some((ms) => ms.length)) continue;
       scene.add(instanced(body(s), wall, this.spots[s].flat()));
       this.spots[s].forEach((ms, i) => { if (!ms.length) return; const g = i < 4 ? glazed(s, LOOKS[i]) : open(s); scene.add(instanced(g.solid, frames, ms, i < 4), instanced(g.glass, panes, ms, false)); });
     }

@@ -344,16 +344,6 @@ export function buildPlaces(scene: THREE.Scene, col: Collision) {
     door(front, front.L / 2, 0.15, 1.8, 2.4, 0x2d3033, 0.14); slab(front, 3.4, 0.15, 1.6, front.L / 2, 0.075, 0.8, 0x8f908e);
   }
 
-  // ------------------------------------------------ 7 к1: signs over the shops by the street
-  {
-    const o = find('7 к1').outer, f = (i: number) => new Face(o[i], o[i + 1]);
-    for (const [i, t, c] of [[34, 'СТОМАТОЛОГИЯ', '#1f7f5c'], [35, 'ЦВЕТЫ', '#7a2f63'], [37, 'ПОЧТА', '#2a5ba8'], [38, 'ПРОДУКТЫ', '#b5562a']] as const) {
-      const w = f(i), s = w.L / 2;
-      text(w, t, 4.6, 0.6, c, '#ffffff', s, 3.6, 1.55); door(w, s, 0.6, 1.5, 2.3, 0x3a3f43); slab(w, 3.4, 0.12, 1.5, s, 3.2, 0.75, 0x8a5a3a);
-      slab(w, 2.6, 0.6, 1.2, s, 0.3, 0.6, 0xa8a49a); slab(w, 2.6, 0.4, 1.55, s, 0.2, 0.78, 0xa8a49a); slab(w, 2.6, 0.2, 1.9, s, 0.1, 0.95, 0xa8a49a);
-    }
-  }
-
   // ------------------------------------------------ school 11: the portico, the number on the gym, strips of glass over the stairs
   {
     const o = find('11').outer, f = (i: number) => new Face(o[i], o[(i + 1) % o.length]), H = 13.1, PALE = 0xe6dabd, TEAL = 0x2f9c94;
