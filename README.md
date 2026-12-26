@@ -17,7 +17,7 @@
 
 ## Модели машин
 
-В `public/cars` лежат изменённые модели с Sketchfab по лицензии [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): упрощены и перекрашены, номера заменены, у X-Trail переделан салон, у BMW — колёса.
+В `public/cars` лежат изменённые модели с Sketchfab по лицензии [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): упрощены и перекрашены, номера заменены, X-Trail переделан под второе поколение (T31): перед, фонари, рейлинги, салон; у Sorento и BMW заменены колёса.
 
 - [Nissan X-Trail](https://sketchfab.com/3d-models/nissan-x-trail-11073bb28ecf42d3855457d61ea116bd) — [🇷🇴シRuletăシ🇷🇴](https://sketchfab.com/romanian_guy_0069)
 - [UAZ 452 (Classic-Bukhanochka)](https://sketchfab.com/3d-models/uaz-452-classic-bukhanochka-7d032b2a497d47e9aa3759520c76b8b9) — [zhe_kan](https://sketchfab.com/zhe_kan)

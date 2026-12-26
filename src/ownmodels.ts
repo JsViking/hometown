@@ -16,7 +16,7 @@ type Entry = [string, string, [number, number, number], number[]?];
 /** File, the car it stands for, the eyes of its driver (left, up, forward), and tints for cars whose paint is a picture. These may be passed on (CC BY 4.0) and lie in public/cars; authors are named on the start page. */
 const OPEN: Entry[] = [
   ['xtrail', 'Nissan X-Trail', [0.36, 1.33, 0]], ['xtrail30', 'внедорожник', [-0.36, 1.33, 0]], ['uaz', 'УАЗ-2206', [0.45, 1.5, 0.95], [0xffffff, 0xffffff, 0xe6dcc0, 0xc9d2b4]],
-  ['carnival', 'Kia Carnival', [0.42, 1.42, 0.35]], ['sorento', 'Kia Sorento', [0, 1.62, 1.35]], ['e34', 'BMW E34 Touring', [0.36, 1.18, 0]],
+  ['carnival', 'Kia Carnival', [0.42, 1.42, 0.35]], ['sorento', 'Kia Sorento', [0, 1.52, 1.35]], ['e34', 'BMW E34 Touring', [0.36, 1.18, 0]],
 ];
 /** These may not: they are in models/ready on this computer only, for the development server. */
 const PRIVATE: Entry[] = import.meta.env.DEV ? [['passat', 'Volkswagen Passat Variant', [0.36, 1.12, -0.02]], ['jazz', 'Honda Jazz', [-0.33, 1.12, -0.15]], ['caravan', 'Dodge Caravan', [0.4, 1.3, 0.25]]] : [];

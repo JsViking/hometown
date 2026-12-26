@@ -4,6 +4,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CARS, LOOKS } from './list.js';
 import { simplify } from './simplify.js';
+import { scan } from './scan.js';
+import { toT31 } from './t31.js';
 
 const GLASS = { pane: 0x1c2528, tinted: 0x050607, cover: 0xe8eef0 }, V = THREE.Vector3;
 const pixels = new Map();
@@ -30,7 +32,7 @@ async function gather(id) {
     const G = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); if (!G.attributes.normal) G.computeVertexNormals();
     if (m.isSkinnedMesh) { const v = new V(), idx = m.geometry.index; for (let i = 0; i < G.attributes.position.count; i++) { m.getVertexPosition(idx ? idx.getX(i) : i, v); G.attributes.position.setXYZ(i, v.x, v.y, v.z); } G.deleteAttribute('normal'); G.setAttribute('normal', toCreasedNormals(new THREE.BufferGeometry().setAttribute('position', G.attributes.position), 0.6).attributes.normal); }
     G.applyMatrix4(fix.clone().multiply(m.matrixWorld));
-    faces.push({ name, role, mat: m.material, pos: G.attributes.position.array.slice(), nor: G.attributes.normal.array.slice(), uv: (G.attributes[['uv', 'uv1', 'uv2', 'uv3'][(m.material.map ?? m.material.roughnessMap)?.channel ?? 0]] ?? G.attributes.uv)?.array.slice(), col: m.material.vertexColors && G.attributes.color ? tint(G.attributes.color) : undefined, flip: m.matrixWorld.determinant() < 0 });
+    faces.push({ part: m.name, name, role, mat: m.material, pos: G.attributes.position.array.slice(), nor: G.attributes.normal.array.slice(), uv: (G.attributes[['uv', 'uv1', 'uv2', 'uv3'][(m.material.map ?? m.material.roughnessMap)?.channel ?? 0]] ?? G.attributes.uv)?.array.slice(), col: m.material.vertexColors && G.attributes.color ? tint(G.attributes.color) : undefined, flip: m.matrixWorld.determinant() < 0 });
     // a part of the driver's place goes to the other side
     if (car.across?.test(m.name)) { const f = faces.at(-1); for (let i = 0; i < f.pos.length; i += 3) { f.pos[i] *= -1; f.nor[i] *= -1; } f.flip = !f.flip; }
   }
@@ -62,25 +64,12 @@ export async function pack(id) {
   const t0 = performance.now(); let { car, faces } = await gather(id);
   // roles that depend on the place
   faces = faces.flatMap((f) => { if (typeof f.role !== 'function') return [f]; const [a, b] = split(f, (i) => mean(f, i, 2) > 0); return [{ ...a, role: f.role(1) }, { ...b, role: f.role(-1) }]; }).filter((f) => f.pos.length);
-  if (car.scan) {
-    // one skin photographed from all sides: told apart by its colour
-    faces = faces.flatMap((f) => {
-      f.look = colours(f, car); const kind = (i) => {
-        const [r, g, b] = f.look.subarray(i * 5, i * 5 + 3), hi = Math.max(r, g, b), lo = Math.min(r, g, b), y = mean(f, i, 1), z = mean(f, i, 2);
-        return hi > 0.12 && (hi - lo) / hi > 0.35 && r > b ? (z > 0 ? 'lamp' : 'tail') : hi > 0.28 ? 'paint' : y > 0.98 && hi < 0.1 ? 'window' : 'dark';
-      };
-      const all = []; let rest = f; for (const k of ['lamp', 'tail', 'paint', 'window']) { const [a, b] = split(rest, (() => { const q = rest, was = f.look; return (i) => { f.look = q.look; const c = kindOf(q, i); f.look = was; return c === k; }; })()); all.push([k, a]); rest = b; } all.push(['dark', rest]);
-      function kindOf(q, i) { const keep = f.pos; f.pos = q.pos; const c = kind(i); f.pos = keep; return c; }
-      return all.filter(([, a]) => a.pos.length).map(([k, a]) => ({ ...a, look: undefined, name: k, role: k === 'paint' ? 'paint' : k === 'lamp' ? [0xaab6c2, 0.08, 0.3] : k === 'tail' ? LOOKS.RED : k === 'window' ? LOOKS.SHINE : [0x17181a, 0.6, 0] }));
-    });
-  }
   // wheels: a rear one is kept, all four places are cleared
-  let hub = null; const wheel = [];
-  if (car.tyre || car.wheels) {
+  let changed; if (car.t31) { const r = toT31(faces, car.t31); faces = r.faces; changed = r.info; }
+  let hub = car.scan ? car.hub : null; const wheel = [];
+  if (car.tyre) {
     const quarter = (sx, sz) => { const b = new THREE.Box3(), v = new V(); for (const f of faces) if (car.tyre?.test(f.name)) for (let i = 0; i < f.pos.length; i += 3) { v.fromArray(f.pos, i); if (v.x * sx > 0 && v.z * sz > 0) b.expandByPoint(v); } return b; };
-    let R, x0, x1, zr, zf, cy;
-    if (car.tyre) { const r = quarter(1, -1), f = quarter(1, 1); R = (r.max.y - r.min.y) / 2; cy = (r.max.y + r.min.y) / 2; x0 = r.min.x; x1 = r.max.x; zr = (r.min.z + r.max.z) / 2; zf = (f.min.z + f.max.z) / 2; }
-    else ({ R, x0, x1, zr, zf, cy } = car.hub);
+    const r = quarter(1, -1), f = quarter(1, 1), R = (r.max.y - r.min.y) / 2, cy = (r.max.y + r.min.y) / 2, x0 = r.min.x, x1 = r.max.x, zr = (r.min.z + r.max.z) / 2, zf = (f.min.z + f.max.z) / 2;
     hub = { R, x: (x0 + x1) / 2, zr, zf, cy, width: x1 - x0 };
     const inside = (f, i, z, sx, grow) => { for (let c = 0; c < 3; c++) { const x = f.pos[i * 9 + c * 3] * sx, y = f.pos[i * 9 + c * 3 + 1] - cy, d = f.pos[i * 9 + c * 3 + 2] - z; if (x < x0 - 0.01 - grow || x > x1 + 0.05 + grow || Math.hypot(y, d) > R * (1.004 + grow)) return false; } return true; };
     faces = faces.flatMap((f) => { const [w, rest] = split(f, (i) => inside(f, i, zr, 1, 0)); if (w.pos.length) wheel.push(w); const [, b] = split(rest, (i) => car.tyre?.test(f.name) || inside(rest, i, zr, -1, 0) || inside(rest, i, zf, 1, 0.04) || inside(rest, i, zf, -1, 0.04)); return b.pos.length ? [b] : []; });
@@ -95,7 +84,7 @@ export async function pack(id) {
     const t = new THREE.LatheGeometry(line, 72).rotateZ(Math.PI / 2).toNonIndexed(); wheel.push({ ...rim, role: LOOKS.RIM }, { name: 'tyre', role: LOOKS.TYRE, mat: rim.mat, pos: t.attributes.position.array.slice(), nor: t.attributes.normal.array.slice() });
   }
   // ground under the tyres, not under whatever hangs lowest
-  const drop = hub ? hub.cy - hub.R : 0; if (drop) for (const f of faces) for (let i = 1; i < f.pos.length; i += 3) f.pos[i] -= drop;
+  const drop = hub && !car.scan ? hub.cy - hub.R : 0; if (drop) for (const f of faces) for (let i = 1; i < f.pos.length; i += 3) f.pos[i] -= drop;
 
   const parts = [], blobs = [], pictures = []; let off = 0;
   const save = (geo, kind, lod, extra = {}) => { const g = geo.index ? geo : mergeVertices(geo, 1e-5), a = {}; for (const [n, q] of Object.entries(g.attributes)) { const d = new Float32Array(q.array); a[n] = [off, d.length, q.itemSize]; blobs.push(d); off += d.byteLength; } const d = new Uint32Array(g.index.array); parts.push({ kind, lod, attrs: a, index: [off, d.length], ...extra }); blobs.push(d); off += d.byteLength; return d.length / 3; };
@@ -125,20 +114,25 @@ export async function pack(id) {
     }
     return g;
   };
+  if (car.scan) {
+    const map = faces[0].mat.map, { lods, info } = scan(car, faces, (f, u, v) => at(map, u, v).slice(0, 3).map(lin), LOOKS, GLASS.cover);
+    lods.forEach((l, lod) => { count['body' + lod] = save(geometry(l.body, 'body'), 'body', lod); if (l.glass) count['glass' + lod] = save(geometry(l.glass, 'glass'), 'glass', lod); count['trim' + lod] = save(geometry(join(l.trim), 'trim'), 'trim', lod); });
+    faces = []; count.scan = info;
+  }
   const ALL = sort(faces), W = sort(wheel, true);
   const textured = async (list, kind) => { const by = new Map(); for (const f of list) { const k = by.get(f.mat); if (k) k.push(f); else by.set(f.mat, [f]); } for (const [m, fs] of by) { const n = fs.reduce((a, f) => a + f.pos.length, 0) / 3, g = new THREE.BufferGeometry(); for (const [name, key, size] of [['position', 'pos', 3], ['normal', 'nor', 3], ['uv', 'uv', 2], ...(fs.every((f) => f.col) ? [['color', 'col', 3]] : [])]) { const a = new Float32Array(n * size); let i = 0; for (const f of fs) { a.set(f[key], i); i += f[key].length; } g.setAttribute(name, new THREE.BufferAttribute(a, size)); }
       const mt = m.map.matrix, U = g.attributes.uv; m.map.updateMatrix(); { const e = m.map.matrix.elements; for (let i = 0; i < U.count; i++) { const u = U.getX(i), v = U.getY(i); U.setXY(i, u * e[0] + v * e[3] + e[6], u * e[1] + v * e[4] + e[7]); } }
       count[m.name] = save(g, kind, 0, { name: m.name, map: await picture(m.map), normal: await picture(m.normalMap?.channel === m.map.channel ? m.normalMap : null), rough: await picture(m.roughnessMap?.channel === m.map.channel ? m.roughnessMap : null), color: m.color.toArray().map((q) => q * (car.dim?.[m.name] ?? 1)), roughness: m.roughness, metalness: m.metalness, bend: m.normalScale?.x ?? 1, blend: m.transparent }); } };
   await textured(ALL.tex, 'tex'); await textured(W.tex, 'wheeltex');
   const total = (l) => l.reduce((a, f) => a + f.pos.length / 9, 0);
-  for (const lod of [0, 1, 2]) {
+  if (!car.scan) for (const lod of [0, 1, 2]) {
     const all = lod === 2 ? { ...ALL, trim: [...ALL.trim, ...ALL.tex] } : ALL, sum = total(all.body) + total(all.glass) + total(all.trim), max = [car.most ?? 1e9, 90000, 11000][lod];
     for (const kind of ['body', 'glass', 'trim']) { if (!all[kind].length) continue; const j = join(all[kind]), n = j.pos.length / 9, want = max >= sum ? n : Math.max(Math.min(n, kind === 'body' ? max * 0.35 : 300), (max * n) / sum); count[kind + lod] = save(geometry(less(j, want), kind), kind, lod); await new Promise((r) => setTimeout(r)); }
     if (wheel.length) { const l = lod === 2 ? [...W.trim, ...W.tex, ...W.body, ...W.glass] : [...W.trim, ...W.body]; if (l.length) { const j = join(l); count['wheel' + lod] = save(geometry(less(j, [40000, 9000, 500][lod]), 'wheel'), 'wheel', lod); } }
   }
   const bin = new Uint8Array(off); let o = 0; for (const b of blobs) { bin.set(new Uint8Array(b.buffer, b.byteOffset, b.byteLength), o); o += b.byteLength; }
-  await fetch(`/out/${id}.bin`, { method: 'PUT', body: bin }); await fetch(`/out/${id}.json`, { method: 'PUT', body: JSON.stringify({ hub, parts, pictures: pictures.length, length: car.length }) });
+  await fetch(`/out/${id}.bin`, { method: 'PUT', body: bin }); await fetch(`/out/${id}.json`, { method: 'PUT', body: JSON.stringify({ hub, parts, pictures: pictures.length, length: car.t31 ? 4.63 : car.length }) });
   pixels.clear();
-  return JSON.stringify({ id, s: ((performance.now() - t0) / 1000).toFixed(1), hub: hub && Object.fromEntries(Object.entries(hub).map(([k, v]) => [k, +v.toFixed(3)])), mb: (off / 1e6).toFixed(1), count });
+  return JSON.stringify({ id, changed, s: ((performance.now() - t0) / 1000).toFixed(1), hub: hub && Object.fromEntries(Object.entries(hub).map(([k, v]) => [k, +v.toFixed(3)])), mb: (off / 1e6).toFixed(1), count });
 }
 window.pack = pack; window.CARS = CARS; window.gather = gather; window.THREE = THREE; window.ready = 1;

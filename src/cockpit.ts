@@ -12,7 +12,7 @@ export function lampGlow() {
   const { positionGeometry: p, positionWorld: w, vec3, step, abs, vertexColor } = T, c = vertexColor().rgb, d = w.xz.sub(LAMPS.car.xy);
   const mine = step(abs(d.x.mul(LAMPS.car.w).sub(d.y.mul(LAMPS.car.z))), 1.04).mul(step(abs(d.x.mul(LAMPS.car.z).add(d.y.mul(LAMPS.car.w))), 2.7));
   const back = step(p.z, -1.2).mul(step(0.6, p.y)), high = step(1.25, p.y).mul(step(abs(p.x), 0.5)), red = step(0.3, c.r).mul(step(c.g, 0.02)).mul(back);
-  const clear = step(0.68, c.r).mul(step(0.1, c.r.sub(c.g))).mul(step(0.4, c.g)).mul(back), bulb = step(1.2, p.z).mul(step(0.59, p.y)).mul(step(0.38, abs(p.x))).mul(step(0.7, c.r)).mul(step(c.r, c.b));
+  const clear = step(0.68, c.r).mul(step(0.1, c.r.sub(c.g))).mul(step(0.4, c.g)).mul(back), bulb = step(1.2, p.z).mul(step(0.59, p.y)).max(step(0.05, p.z).mul(step(1.58, p.y))).mul(step(0.38, abs(p.x))).mul(step(0.7, c.r)).mul(step(c.r, c.b));
   return vec3(2.2, 0.01, 0.01).mul(red).mul(LAMPS.brake.add(LAMPS.head.mul(0.3).mul(high.oneMinus()))).add(vec3(3, 3, 2.8).mul(clear).mul(LAMPS.reverse)).add(vec3(6.5, 6.2, 5.4).mul(bulb).mul(LAMPS.head)).mul(mine);
 }
 

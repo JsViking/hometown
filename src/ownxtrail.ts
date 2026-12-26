@@ -35,9 +35,7 @@ export function fitXtrail(): NonNullable<OwnModel['live']> {
   for (const x of [0.096, 0, -0.096]) knob(x, 0.742, 0.028);
   block(0.23, 0.26, 0.62, 0, 0.51, 0.5, dark, 0, 0.03); block(0.13, 0.012, 0.2, 0, 0.642, 0.44, BLACK, 0, 0.005); block(0.145, 0.008, 0.215, 0, 0.64, 0.44, silver, 0, 0.004);
   g.push(cyl(0.009, 0.008, 0.1, 0, 0.69, 0.44, silver, 16)); block(0.05, 0.062, 0.058, 0, 0.755, 0.435, BLACK, -0.15, 0.022);
-  g.push(...numberPlate('X TP').map((q) => q.translate(0, 0.6, 2.262)), ...numberPlate('X TP').map((q) => q.rotateY(Math.PI).translate(0, 0.905, -2.172)));
-  // bulbs in front of the reflectors: these are what lights up
-  for (const s of [1, -1]) g.push(paint(new THREE.SphereGeometry(0.03, 16, 12).translate(s * 0.6, 0.92, 2.0), 0xe4e9f0));
+  g.push(...numberPlate('X TP').map((q) => q.translate(0, 0.67, 2.32)), ...numberPlate('X TP').map((q) => q.rotateY(Math.PI).translate(0, 0.905, -2.242)));
   g.push(box(0.09, 0.05, 0.02, 0, 1.49, 0.475, BLACK));
   return { extras: merge(g.map((q) => (q.index ? q.toNonIndexed() : q))), seat, wipers: wipers(), mirrors: [1, -1].map((s) => ({ x: s * 0.925, y: 1.165, z: 0.684, w: 0.18, h: 0.125, skew: -s * 0.37 })) };
 }

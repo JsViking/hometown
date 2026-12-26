@@ -513,7 +513,7 @@ export class Cars {
       const rest = this.parked[c.type];
       if (rest && lod < 2 && c !== this.wiping) rest.setMatrixAt(rest.count++, c.frame);
       if (lod < 2 && SEAT.has(c.shape) && !this.bare.has(c.shape)) this.steering.setMatrixAt(this.steering.count++, column(c.shape, c.steer, c.frame));
-      for (const o of mine ?? [w]) for (const q of c.wheels) o.setMatrixAt(o.count++, q);
+      for (const o of mine?.length ? mine : [w]) for (const q of c.wheels) o.setMatrixAt(o.count++, q);
     }
     for (const m of [this.steering, ...this.wheels, ...own, ...this.parked.filter(Boolean), ...this.parts.flat().flatMap((p) => [p.body, p.glass, p.trim, ...(p.more ?? [])])]) {
       m.visible = m.count > 0;
