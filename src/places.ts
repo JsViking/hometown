@@ -205,7 +205,7 @@ export function buildPlaces(scene: THREE.Scene, col: Collision) {
     const H0 = 3.4, faces = b.outer.map((p, i) => new Face(p, b.outer[(i + 1) % b.outer.length])).filter((f) => f.L > 3.2);
     outline(b, 0.18, H0 - 0.05, 0x55595b, 0.08);
     const near = faces.map((f) => { const p = f.at(f.L / 2, 2); return [Math.min(...town.roads.filter(isCarRoad).map((r) => lineDist(p[0], p[1], r.pts))) - f.L * 0.12, f] as const; }).sort((m, n) => m[0] - n[0])[0]?.[1];
-    if (!near) continue;
+    if (!near || b.num === '12 к2 с1') continue; // that one has gates of its own, see yard122.ts
     slab(near, 2.5, 2.6, 0.1, near.L / 2, 1.35, 0.06, 0x4d5257); slab(near, 0.03, 2.6, 0.12, near.L / 2, 1.35, 0.07, 0x2d3134);
     if (near.L > 9) { door(near, near.L / 2 + 3.4, 0.1, 1, 2.1, 0x5d6469); slab(near, 1, 0.8, 0.5, near.L / 2 - 3, 2.6, 0.25, 0xc3c5c6); }
   }

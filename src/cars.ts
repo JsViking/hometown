@@ -1,5 +1,5 @@
 import { CARS_7 } from './house7';
-import { YARD, yardCars, own121, CARS_121 } from './yard';
+import { YARD, yardCars, own121, own122, CARS_121, CARS_122 } from './yard';
 import { BAKERY } from './places';
 import { STREET_CARS } from './magnit';
 import * as THREE from 'three/webgpu';
@@ -303,13 +303,13 @@ export class Cars {
         if (this.list.some((c) => Math.hypot(c.x - X, c.z - Z) < 5.6)) return;
         if (Math.hypot(X - spawn.x, Z - spawn.z) < 15) return; // room to pull out
         const yaw = Math.atan2(dx, dz) + (r() < 0.5 ? Math.PI : 0) + (r() - 0.5) * 0.05, type = kind(); // drawn in any case, so the other cars stay as they are
-        if (!own121(X, Z)) add(X, Z, yaw, type);
+        if (!own121(X, Z) && !own122(X, Z)) add(X, Z, yaw, type);
       });
     } };
     rows(r, kind, (x, z) => inCore(x, z, 10), true);
     const q = rng(78);
     rows(q, () => { const t = q(); return t < 0.27 ? 0 : t < 0.42 ? 1 : t < 0.56 ? 2 : t < 0.62 ? 3 : t < 0.77 ? 4 : t < 0.85 ? 5 : 6; }, (x, z) => inPlay(x, z, 10) && !inCore(x, z, 10), false);
-    for (const c of CARS_121) add(c.x, c.z, c.yaw, c.type);
+    for (const c of [...CARS_121, ...CARS_122]) add(c.x, c.z, c.yaw, c.type);
     // nose to the terrace of 7 к1
     for (const c of CARS_7) if (!this.list.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < 4.6 && !CARS_7.some((d) => d.x === o.x && d.z === o.z))) add(c.x, c.z, c.yaw, c.type);
   }

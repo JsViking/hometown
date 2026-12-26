@@ -67,14 +67,14 @@ const BLUE_YARD = strip([-130.1, 65.7], [-30.9, 151.9], true);
 /** Outer side of 2 к1, metres from the wall: lawn, cars along the kerb from 8.3, drive to 14.7. */
 const BLUE_BACK = strip([-141.6, 78.8], [-38.8, 168.2], false);
 /** Yard side of 12 к2 from its southern corner, metres from the wall. The drive comes closer to the house in the south; `kerb12` is its edge. */
-const TWELVE = strip([-61.28, -200.16], [-88.26, -290.3], true);
+export const TWELVE = strip([-61.28, -200.16], [-88.26, -290.3], true);
 /** The doors: four stairwells, each shifted by PORCH_SHIFT. */
-const DOORS_12 = [0, 1, 2, 3].map((i) => (i * 7 + 3.5) * (94.09 / 28) - 2.4);
-const kerb12 = (s: number) => (s < 60 ? 7.94 + (s + 8.7) * 0.0198 : 9.3 + (s - 60) * 0.043);
+export const DOORS_12 = [0, 1, 2, 3].map((i) => (i * 7 + 3.5) * (94.09 / 28) - 2.4);
+export const kerb12 = (s: number) => (s < 60 ? 7.94 + (s + 8.7) * 0.0198 : 9.3 + (s - 60) * 0.043);
 /** A pavement along the kerb with a paved way to every door. */
 const WALKS_12: P2[][] = [
   [...[1, 20, 40, 60, 76, 92].map((s) => TWELVE.at(s, kerb12(s) + 0.1)), ...[92, 76, 60, 40, 20, 1].map((s) => TWELVE.at(s, kerb12(s) - 1.9))],
-  ...DOORS_12.map((s) => TWELVE.quad(s - 3.1, s + 3.1, 1, kerb12(s) - 1)),
+  ...DOORS_12.map((s) => TWELVE.quad(s - 3.1, s + 4.6, 1, kerb12(s) - 1)),
 ];
 const WALKS_121: P2[][] = [...DOORS_121.filter(([t]) => t !== CORNER_121).map(([t, s]) => t.quad(s - (t === WING_121 ? 4.8 : 3.5), s + 4.4, 0.5, t === WING_121 ? 9.5 : 9.95)), CORNER_121.quad(-0.7, 7, 0.5, 8.3), [CORNER_121.at(-3.4, 8.4), CORNER_121.at(-0.7, 7.6), CORNER_121.at(7, 7.6), CORNER_121.at(9.5, 13.5), CORNER_121.at(9, 18.2), CORNER_121.at(-6, 18.2)]];
 const door121 = (x: number, z: number) => DOORS_121.some(([t, s]) => t.has(x, z, s - 5.6, s + 5.6, -1, 10.4)) || CORNER_121.has(x, z, -7, 10, -1, 18.4);
@@ -110,14 +110,33 @@ export const TREES_121: [number, number, number, number][] = [
     [20.5, 19.5, 0, 0.95], [23.5, 23.5, 0, 1.05], [28.5, 18.8, 0, 0.9], [21.5, 28, 0, 1], [31, 25, 0, 1.1], [37, 19, 3, 0.8]] as const).map(([s, o, kind, k]): [number, number, number, number] => [...BACK_121.at(s, o), kind, k]),
   ...([[7, 5.2, 3, 0.72], [17, 5.6, 2, 0.72], [27.5, 4.8, 3, 0.7]] as const).map(([s, o, kind, k]): [number, number, number, number] => [...INNER_121.at(s, o), kind, k]),
 ];
+/** Yard of 12 к2 beyond its drive: cars nose to the fence along the road to school 12 к3, asphalt between that road and the drive, a playground south of it. */
+const LOT_122 = strip([-90.47, -254.1], [-99.12, -216.39], false);
+const WEDGE_122: P2[] = [TWELVE.at(61, 13), LOT_122.at(0, 0), LOT_122.at(34, 0), LOT_122.at(38, 0), TWELVE.at(23.2, 27), TWELVE.at(23.2, 13), TWELVE.at(40, 12)];
+export const PLAY_122 = strip([-77.86, -199.83], [-82.6, -216.27], true);
+for (const a of town.areas) if (Math.hypot(a.pts[0][0] + 86.56, a.pts[0][1] + 197.31) < 0.1) a.sport = 'yard'; // what stands there is made by hand
+// tall railings behind the parked cars and along the grove of 12 к4
+town.barriers.push({ style: 'spears', pts: [LOT_122.at(27, 9), LOT_122.at(2, 9), TWELVE.at(66, kerb12(66) + 9.2), TWELVE.at(73, kerb12(73) + 9)] });
+const nearWedge = (x: number, z: number) => inside(x, z, WEDGE_122) || LOT_122.has(x, z, 1, 37, -4, 9);
+const lawn122 = (x: number, z: number) => TWELVE.has(x, z, -3, 97, -1, 12) || nearWedge(x, z) || TWELVE.has(x, z, 3, 23, 12, 26) || TWELVE.has(x, z, 72, 92, 12, 22);
+/** Cars and lamps are set by hand here. */
+export const own122 = (x: number, z: number) => TWELVE.has(x, z, -4, 97, 4, 17.6) || nearWedge(x, z);
+const MID_122 = 5.7;
+export const CARS_122 = [
+  ...[[4, 5, 0], [15.5, 0, 0], [21.3, 6, 1], [27.2, 2, 0], [38.5, 1, 0], [44.4, 0, 1], [50.2, 3, 0], [62, 4, 0], [67.8, 0, 0], [73.6, 1, 1], [85.5, 6, 0]].map(([s, type, turn]) => ({ p: TWELVE.at(s, kerb12(s) + 1.15), yaw: TWELVE.yaw + turn * Math.PI, type })),
+  ...[[0, 2, 1], [1, 0, 0], [2, 4, 1], [3, 6, 1], [4, 5, 0], [6, 0, 1], [7, 1, 1]].map(([i, type, turn]) => ({ p: LOT_122.at(5 + (i + 0.5) * 2.6, MID_122), yaw: Math.atan2(LOT_122.n[0], LOT_122.n[1]) + turn * Math.PI, type })),
+].map(({ p, yaw, type }) => ({ x: p[0], z: p[1], yaw: yaw + Math.sin(p[0] * 7) * 0.025, type }));
+export const LAMPS_122 = [[21.9, 15.2], [64, kerb12(64) + 7.1], [87.5, kerb12(87.5) + 7.2]].map(([s, o]) => { const [x, z] = TWELVE.at(s, o); return { x, z, yaw: Math.atan2(-TWELVE.n[0], -TWELVE.n[1]) }; });
+export const TREES_122: [number, number, number, number][] = [[1, 7, 3, 0.8], [18.4, 3.9, 2, 0.72], [25.4, 4.3, 0, 0.85], [40.2, 4.4, 2, 0.7], [47.9, 4.8, 3, 0.8], [66.4, 3.6, 2, 0.72], [73.9, 4.6, 0, 0.88], [85.8, 6.6, 3, 0.8], [92.4, 5.2, 2, 0.75],
+  [1.5, 20, 3, 0.9], [13, 27.4, 0, 0.95], [22.3, 23.5, 3, 0.75], [68, 22.4, 3, 0.85], [72, 25, 2, 0.8], [76.5, 22.8, 0, 0.95], [81, 25.5, 3, 0.9], [87, 23, 2, 0.8], [64.5, 26, 0, 0.9]].map(([s, o, kind, k]) => [...TWELVE.at(s, o), kind, k]);
 const WALKS_BACK_121: P2[][] = [BACK_121.quad(0.2, 130.4, 0.3, 1.7), INNER_121.quad(-0.6, 34.4, 0.3, 1.7), BACK_121.quad(DOORS_BACK_121[1] - 3.4, DOORS_BACK_121[1] + 1.2, 1.6, 2.1)];
 /** Slabs from the drive to the stair of the atelier. */
 const PAVED_121: P2[][] = [BACK_121.quad(DOORS_BACK_121[0] - 1.05, DOORS_BACK_121[0] + 0.2, 1.6, mid121(30) - 3.1)];
 /** In front of 12 к2 and 12 к1: ways to the doors with porches and benches, kept free of bushes, and a wider place kept free of trees, whose crowns would hide the doors. */
 export const front12 = {
   door: (x: number, z: number) => door121(x, z) || bare121(x, z) || DOORS_12.some((s) => TWELVE.has(x, z, s - 4.6, s + 6, -1, 11)),
-  open: (x: number, z: number) => { if (door121(x, z) || lawn121(x, z) || DOORS_121.some(([t, s]) => t.has(x, z, s - 6.5, s + 6.5, -1, 17))) return true; const [s, o] = TWELVE.of(x, z); return o > -1 && o < 13 && s > -2 && s < 96 && (o > kerb12(s) - 3.2 || DOORS_12.some((d) => Math.abs(d - s) < 7.5)); },
-  walk: (x: number, z: number) => [...WALKS_12, ...WALKS_121].some((p) => inside(x, z, p)) || lawn121(x, z),
+  open: (x: number, z: number) => { if (door121(x, z) || lawn121(x, z) || lawn122(x, z) || DOORS_121.some(([t, s]) => t.has(x, z, s - 6.5, s + 6.5, -1, 17))) return true; const [s, o] = TWELVE.of(x, z); return o > -1 && o < 13 && s > -2 && s < 96 && (o > kerb12(s) - 3.2 || DOORS_12.some((d) => Math.abs(d - s) < 7.5)); },
+  walk: (x: number, z: number) => [...WALKS_12, ...WALKS_121].some((p) => inside(x, z, p)) || lawn121(x, z) || lawn122(x, z),
 };
 /** Drive behind 2 к2, metres from its middle, away from the house. */
 const EAST = strip([8.51, -51.42], [49.41, 86.44], true);
@@ -175,7 +194,7 @@ for (const r of town.roads) {
 }
 const NEAR_ASPHALT: P2[][] = [
   BLUE_YARD.quad(-4, 124, 6.2, 13), BLUE_YARD.quad(22, 82, 12.9, 17.9), BLUE_YARD.quad(84, 104, 12.9, 17.9), BLUE_YARD.quad(22, 45, 17, 27.2), BLUE_YARD.quad(-12, 27.5, 22, 31), BLUE_YARD.quad(1.5, 7.5, 12.8, 16.2),
-  CORNER_LOT, BLUE_BACK.quad(18, 50, 14, 29), BLUE_BACK.quad(138, 157, 1.5, 9),
+  WEDGE_122, LOT_122.quad(4, 26.8, 0, 8.3), CORNER_LOT, BLUE_BACK.quad(18, 50, 14, 29), BLUE_BACK.quad(138, 157, 1.5, 9),
   EAST.quad(4, 124, -5.2, 0), EAST.quad(16, 24, 0, 8.2), EAST.quad(50, 74, 0, 8.2), EAST.quad(78, 86, 0, 8.2),
   FOUR.quad(24, 92, 0, 5.2), FOUR.quad(66, 82, -8.4, 0),
   COURT.quad(6, 52, -7.6, 0.5), COURT.quad(31, 45, 0, 6.6), COURT.quad(20.5, 26.5, 0, 4.4),
@@ -241,6 +260,7 @@ function layout() {
   bays(HOUSE, 4.4, 12.8, 26.6, 1);
   bays(LANE, 51, 64, 3.2, 1); bays(LANE, 72, 82.4, 3.2, 1); bays(LANE, 98, 106, 3.2, 1); kerbside(LANE, 12, 34, 9.7, [], 0.35);
   out.push(...MAGNIT_GROUND.cars);
+  for (let i = 0; i <= 8; i++) rows.push({ line: [LOT_122.at(5 + i * 2.6, MID_122 - 2.5), LOT_122.at(5 + i * 2.6, MID_122 + 2.5)], worn: 0.5 });
   rows.push(...MAGNIT_GROUND.bays.map((line) => ({ line, worn: 0.4 })));
   return { cars: out, rows };
 }

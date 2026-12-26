@@ -2,8 +2,9 @@ import * as THREE from 'three/webgpu';
 import { town, inside, inPlay, inCore, along, isCarRoad, isStreet, lineDist, segDist, centroid, type P2 } from './map';
 import { box, cyl, merge, paint, painted, instanced, place, sign } from './util';
 import type { Collision } from './collision';
-import { YARD, buildYard, front12, own121, LAMPS_121 } from './yard';
+import { YARD, buildYard, front12, own121, own122, LAMPS_121, LAMPS_122 } from './yard';
 import { buildYard12 } from './yard12';
+import { buildYard122 } from './yard122';
 import { moving } from './life';
 import { CAR, HORSE, equipment, goal, hoop, sandbox, seesaw, slideTower, springer, swings, workout, yardBench } from './play';
 import { buildPlaces } from './places';
@@ -80,7 +81,7 @@ function lamps(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
     const big = isStreet(r) && r.width >= 7, row: Post[] = []; rows.push(row);
     along(r.pts, big ? 32 : 38, 9, (x, z, dx, dz) => {
       const o = r.width / 2 + 0.8, X = x - dz * o, Z = z + dx * o;
-      if (!here(X, Z, 40) || YARD.own(X, Z) || front12.door(X, Z) || own121(X, Z) || town.areas.some((a) => a.kind === 'parking' && inside(X, Z, a.pts)) || spots.some((s) => Math.hypot(s[0] - X, s[1] - Z) < 22)) return;
+      if (!here(X, Z, 40) || YARD.own(X, Z) || front12.door(X, Z) || own121(X, Z) || own122(X, Z) || town.areas.some((a) => a.kind === 'parking' && inside(X, Z, a.pts)) || spots.some((s) => Math.hypot(s[0] - X, s[1] - Z) < 22)) return;
       if (town.roads.some((q) => lineDist(X, Z, q.pts) < q.width / 2 + 0.35)) return;
       if (town.buildings.some((b) => lineDist(X, Z, [...b.outer, b.outer[0]]) < 1.5)) return;
       spots.push([X, Z]);
@@ -89,7 +90,7 @@ function lamps(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
       col.disc(X, Z, 0.16);
     });
   }
-  for (const { x, z, yaw } of LAMPS_121) { yard.push(place(x, 0, z, yaw)); others.push({ x, z, h: 7, r: 0.121, yaw }); col.disc(x, z, 0.16); }
+  for (const { x, z, yaw } of [...LAMPS_121, ...LAMPS_122]) { yard.push(place(x, 0, z, yaw)); others.push({ x, z, h: 7, r: 0.121, yaw }); col.disc(x, z, 0.16); }
   // local +z leans over the road
   const lamp = (h: number, c: number, r: number) => merge([cyl(r, r * 0.6, h, 0, h / 2, 0, c), cyl(r * 1.7, r * 1.4, 1, 0, 0.5, 0, c), box(0.07, 0.07, 1.9, 0, h, 0.9, 0x8d9194), box(0.26, 0.12, 0.65, 0, h, 2, 0x3a3e41), box(0.2, 0.02, 0.5, 0, h - 0.07, 2, 0xf4f1e4)]);
   // one arm over the road, one over the pavement, both rising outwards
@@ -146,6 +147,6 @@ function playgrounds(scene: THREE.Scene, col: Collision) {
 
 export function buildProps(scene: THREE.Scene, col: Collision) {
   const mat = painted();
-  fences(scene, col, mat); const posts = lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col); buildBusStops(scene, col); buildGasHouse(scene, col); buildGatehouse(scene, col); buildSportsGround(scene, col); buildYard(scene, col); buildYard12(scene, col); buildPlaces(scene, col); buildCorner(scene, col); buildMagnit(scene, col); buildFrontShops(scene, col); buildHouse7(scene, col); buildSchool(scene, col); buildGarden(scene, col);
+  fences(scene, col, mat); const posts = lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col); buildBusStops(scene, col); buildGasHouse(scene, col); buildGatehouse(scene, col); buildSportsGround(scene, col); buildYard(scene, col); buildYard12(scene, col); buildYard122(scene, col); buildPlaces(scene, col); buildCorner(scene, col); buildMagnit(scene, col); buildFrontShops(scene, col); buildHouse7(scene, col); buildSchool(scene, col); buildGarden(scene, col);
   buildStreet(scene, col, posts.rows, posts.others);
 }

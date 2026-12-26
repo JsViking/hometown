@@ -386,7 +386,9 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
     if (b.style === 'service') baseHex = [0xdcdcd8, 0xc3c7c9, 0x9fb1c4, 0xd5cbb6][(rand() * 4) | 0];
     const own3 = COTTAGES[b.addr];
     if (own3) baseHex = own3[0];
-    const base = C.setHex(baseHex).toArray(), accent = C.setHex(st.accent).toArray(), plinthC = C.setHex(st.plinthColor).toArray();
+    if (b.num === '12 к2') baseHex = 0xb9ab8c; // sand-coloured with age, unlike 2 к2
+    if (b.num === '12 к2 с1') baseHex = 0x2a62a4;
+    const base = C.setHex(baseHex).toArray(), accent = C.setHex(b.num === '12 к2' ? 0xc28a1e : st.accent).toArray(), plinthC = C.setHex(st.plinthColor).toArray();
     const wins = new Map<string, THREE.Matrix4[]>(), logs = new Map<string, THREE.Matrix4[]>();
     const put = (m: Map<string, THREE.Matrix4[]>, k: string, x: THREE.Matrix4) => (m.get(k) ?? m.set(k, []).get(k)!).push(x);
 
@@ -447,7 +449,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
         const pieces = hole ? [[0, hole[0], 0, H], [hole[1], w, 0, H], [hole[0], hole[1], 0, 0.48], [hole[0], hole[1], DOORWAY.top, H]].filter(([a, c]) => c - a > 0.001) : undefined;
         for (const [u0, u1, Y0, Y1, look, tone] of pieces ? pieces.map(([a, c, d, e]) => [a, c, d, e, kind, undefined] as const) : rows.map(([a, c, k, t]) => [0, w, a, c, k, t] as const)) for (const [X, Y, Z, U] of [[x0 + dx * u0, Y0, z0 + dz * u0, u0], [x0 + dx * u0, Y1, z0 + dz * u0, u0], [x0 + dx * u1, Y1, z0 + dz * u1, u1], [x0 + dx * u0, Y0, z0 + dz * u0, u0], [x0 + dx * u1, Y1, z0 + dz * u1, u1], [x0 + dx * u1, Y0, z0 + dz * u1, u1]]) {
           out.position.push(X, Y, Z); out.normal.push(nx, 0, nz); out.face.push(U, Y, w, look);
-          out.grid.push(st.fh, open ? 0 : st.plinth, open ? 0 : st.seams, !near && ch !== '_' && !(blue && ch === 'S') ? 1 : b.num === '2 к2' && yard && long ? -1 : 0);
+          out.grid.push(st.fh, open ? 0 : st.plinth, open ? 0 : st.seams, !near && ch !== '_' && !(blue && ch === 'S') ? 1 : (b.num === '2 к2' || b.num === '12 к2') && yard && long ? -1 : 0);
           out.base.push(...(open ? [0.76, 0.78, 0.79] : tone ?? base)); out.accent.push(...accent); out.plinthC.push(...plinthC);
         }
         if (!near || ch === '_' || open) continue;
@@ -534,6 +536,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
           const rx = nz, rz = -nx; // local +x of the porch
           if (white) {
             const X = mx + rx * PORCH_SHIFT, Z = mz + rz * PORCH_SHIFT;
+            if (b.num === '12 к2') continue; // its entrances are made in yard122.ts
             porches.push(place(X, 0, Z, yaw));
             // platform, steps and ramp to walk on; their edges stop those who come from the side, their feet stop cars
             const at = (x: number, z: number): P2 => [X + rx * x + nx * z, Z + rz * x + nz * z], F = 0.48;
@@ -593,7 +596,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
       if (near && ri === 0 && b.num && b.style !== 'lodge' && b.style !== 'pavilion' && L > 12 && labelled < 4 && b.num !== '2 к2') {
         labelled++;
         const plate = sign(`Псковская ул., ${b.num}`, 2.6, 0.5, '#14408c', '#ffffff');
-        plate.position.set(p[0] + dx * 1.7 + nx * 0.06, Math.min(3.6, H - 0.7), p[1] + dz * 1.7 + nz * 0.06);
+        plate.position.set(p[0] + dx * 1.7 + nx * 0.06, Math.min(b.num === '12 к2' ? 4.05 : 3.6, H - 0.7), p[1] + dz * 1.7 + nz * 0.06);
         plate.rotation.y = yaw;
         scene.add(plate);
       }

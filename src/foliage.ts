@@ -10,7 +10,7 @@ import { EVENING, SUN } from './hour';
 import { SHOP_GROUND } from './frontshops';
 import { byGasHouse } from './gashouse';
 import { HEDGE_7, TREE_7, onTerrace } from './house7';
-import { YARD, yardTrees, front12, TREES_121 } from './yard';
+import { YARD, yardTrees, front12, TREES_121, TREES_122 } from './yard';
 import { FORECOURTS } from './places';
 import { SCHOOL_HEDGE } from './school';
 import { litter } from './litter';
@@ -204,7 +204,7 @@ export class Foliage {
     }
     bushes(now.ways, (x, z) => inPlay(x, z, 20) && !inCore(x, z, 20));
     for (const [x, z, s, k] of FORECOURTS.trees) add(s, x, z, k, true);
-    for (const [x, z, s, k] of TREES_121) add(s, x, z, k, true);
+    for (const [x, z, s, k] of [...TREES_121, ...TREES_122]) add(s, x, z, k, true);
     // on the terrace of 7 к1
     for (const { x, y, z, k } of HEDGE_7) { const p: Plant = { s: BUSH, x, z, h: HEIGHT[BUSH] * k, d: 0, m: place(x, y, z, x * 5.1 + z, k * 1.15, k, k * 1.15) }; this.own.add(p); this.lists[BUSH].push(p); col.disc(x, z, 0.3); }
     { const { x, y, z } = TREE_7, k = 0.62; this.lists[WILLOW].push({ s: WILLOW, x, z, h: HEIGHT[WILLOW] * k, d: 0, m: place(x, y, z, 1.3, k) }); col.disc(x, z, 0.16); }
