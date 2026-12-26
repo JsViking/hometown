@@ -9,6 +9,7 @@ import { RECESS } from './places';
 import { walls10, LOBBY_DEPTH, OFFICE_10 } from './house10';
 import { walls7, boxLoggia, roundBalcony, taken7, foot7, DEEP_7, ROUND_FROM } from './house7';
 import { SIDE_DOORS, entranceAt } from './yard';
+import { buildLobbies, type Lobby } from './lobby';
 import { buildEntrances } from './entrance';
 import { DOORWAY, Stairwell } from './stairwell';
 import { shopAt } from './frontshops';
@@ -351,6 +352,15 @@ const BLUE_CORNER: [number, number, string][] = [[-24, 163.17, '_S'], [-29.34, 1
 /** The sides of 2 к1 without entrances, from a photo: groups of three windows and four balconies. The letters run from the right as seen from outside. */
 const BLUE_STREET: [number, number, string][] = [[-38.77, 168.23, 'AAA' + 'LLLLAAA'.repeat(5) + 'LL'], [33.63, 104.59, 'AAA' + 'LLLLAAA'.repeat(3)]];
 
+/** 12 к1, from street panoramas: the entrances look at Псковская, one more stands in the corner and one in the short wing; the balconies look into the yard. Widths in metres. */
+const BLUE_12: { at: P2; pat: string; widths?: number[] }[] = [
+  { at: [-214.24, -256.46], pat: 'ASA' + 'AAAASA'.repeat(4) + 'AAAAA', widths: [5.75, 5.2, 4.4, ...[0, 1, 2, 3].flatMap((i) => [3.4, 3.4, 3.4, 4.4, 5.2, i < 3 ? 4.4 : 4.7]), 3.175, 3.175, 3.175, 3.175, 6.55] },
+  { at: [-121.79, -350.56], pat: 'S' },
+  { at: [-108.08, -353.85], pat: 'AAAAASAAA', widths: [3.6, 2.97, 2.97, 2.97, 4, 5.2, 4.4, 3.45, 3.45] },
+  { at: [-118.15, -344.76], pat: 'AAA' + 'LLLLAAA'.repeat(5) + 'LLL' },
+  { at: [-91.95, -322.08], pat: 'AAALLLLAAAL' },
+];
+
 /** Cottages by Зональная seen on panoramas: walls and roof. */
 const COTTAGES: Record<string, [number, number]> = { 'Зональная улица, 5': [0xe4e1d8, 0x8c2434], 'Зональная улица, 3': [0xe4e1d8, 0x8c2434], 'Зональная улица, 10 с1': [0xa3a09a, 0x55585a], 'Зональная улица, 8 с1': [0xe0ded7, 0x3a302c] };
 
@@ -364,6 +374,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
   const attrs = { position: [] as number[], normal: [] as number[], face: [] as number[], grid: [] as number[], base: [] as number[], accent: [] as number[], plinthC: [] as number[] };
   const farAttrs = structuredClone(attrs);
   const porchBlue = porchLobby(), porches: THREE.Matrix4[] = [], porchTen = porchLobby(LOBBY_DEPTH), porchesBlue: THREE.Matrix4[] = [], porchesTen: THREE.Matrix4[] = [], benches: THREE.Matrix4[] = [], benchesWhite: THREE.Matrix4[] = [];
+  const lobbies: Lobby[] = [];
   const C = new THREE.Color(), ribs: THREE.BufferGeometry[] = [];
 
   for (const b of town.buildings) {
@@ -405,7 +416,8 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
       const long = L > 20, white = b.style === 'white';
       // the yard side of 2 к2 looks west; elsewhere it looks towards the block's middle
       const yard = b.num === '2 к2' ? nx < 0 : (-120 - (p[0] + q[0]) / 2) * nx + (-20 - (p[1] + q[1]) / 2) * nz > 0;
-      const step = b.num === '2 к1' ? [...BLUE_CORNER, ...BLUE_STREET].find(([x, z]) => Math.hypot(p[0] - x, p[1] - z) < 0.5)?.[2] : undefined;
+      const front = b.num === '12 к1' ? BLUE_12.find(({ at: [x, z] }) => Math.hypot(p[0] - x, p[1] - z) < 0.5) : undefined;
+      const step = front?.pat ?? (b.num === '2 к1' ? [...BLUE_CORNER, ...BLUE_STREET].find(([x, z]) => Math.hypot(p[0] - x, p[1] - z) < 0.5)?.[2] : undefined);
       const ten = isTen(b) ? walls10(p, L) : undefined, seven = b.style === 'panelCream' && L >= 1.6 ? walls7(p, L) : undefined;
       if (b.num === '2 к2' && Math.abs(L - 10.16) < 0.1) { ends.push({ x: (p[0] + q[0]) / 2, z: (p[1] + q[1]) / 2, yaw, width: L, height: H, plinth: st.plinth, fh: st.fh, levels: b.levels, north: nz < 0 }); return; }
       let pat = seven?.pat ?? ten?.pat ?? step ?? (L <= st.endMax ? st.end : yard ? st.yard : st.street);
@@ -416,10 +428,10 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
         pat = b.style === 'schoolCream' ? schoolRow(p, q) : pat.slice(skip) + pat.slice(0, skip);
       } else if (!ten && long && pat.length > 4) n = Math.max(1, Math.round(n / pat.length)) * pat.length;
       if (seven && near) flats ??= new Balconies(rand);
-      const street = !!step && L > 50, balconies = street ? (flats ??= new Balconies(rand)) : undefined;
+      const street = !!step?.includes('L'), balconies = street ? (flats ??= new Balconies(rand)) : undefined;
       if (L < 1.6) n = 1;
       // the stairwell of 2 к1 is wider than its neighbours
-      const blue = b.style === 'blue', wide = (k: number) => seven ? seven.widths[k] : (blue && L >= 1.6 && pat[k % pat.length] === 'S' ? 1.5 : 1);
+      const blue = b.style === 'blue', wide = (k: number) => seven ? seven.widths[k] : front?.widths ? front.widths[k] : (blue && L >= 1.6 && pat[k % pat.length] === 'S' ? 1.5 : 1);
       let units = 0, done = 0;
       for (let k = 0; k < n; k++) units += wide(k);
       for (let k = 0; k < n; k++) {
@@ -497,7 +509,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
           }
           if (white && f === 0 && yard && entranceAt(mx, mz)) continue; // the entrance is here
           if (office && f === 0) continue;
-          if (blue && f === 0 && (ten?.side === 'street' ? pat[k + 1] === 'S' : k > 0 && pat[(k - 1) % pat.length] === 'S')) continue; // the lobby stands here
+          if (blue && !front && f === 0 && (ten?.side === 'street' ? pat[k + 1] === 'S' : k > 0 && pat[(k - 1) % pat.length] === 'S')) continue; // the lobby stands here
           const ww = ch === 'D' ? 2.4 : ch === 'N' ? (blue ? 0.7 : 1.3) : Math.min(st.win[0], w - 0.7);
           if (ww < 0.5) continue;
           put(wins, `${ww.toFixed(1)}x${st.win[1]}`, place(mx + nx * 0.02, y + st.fh * 0.55, mz + nz * 0.02, yaw));
@@ -533,6 +545,13 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
             const bx = X - rx * 3.9 + nx * 4.6, bz = Z - rz * 3.9 + nz * 4.6;
             benchesWhite.push(place(bx, 0, bz, yaw + Math.PI / 2 - 0.12));
             col.box(bx + nx * 0.25, bz + nz * 0.25, 1.45, 0.35, yaw + Math.PI / 2, 0.9);
+            continue;
+          }
+          if (front) {
+            const lx = front.widths ? 1.45 : 0.8;
+            lobbies.push({ x: mx + rx * lx, z: mz + rz * lx, yaw, no: !front.widths ? 2 : L < 50 ? 1 : 7 - Math.round((from - 5.75) / 24.2) });
+            ribs.push(box(w, 1.5, 0.3, 0, H + 0.7, -0.12, 0xd6d7d3).applyMatrix4(place(mx, 0, mz, yaw)));
+            if (front.widths) for (const o of [-front.widths[k - 1] - w / 2, front.widths[k + 1] + w / 2]) ribs.push(box(0.26, H - 0.9, 0.24, 0, 0, 0, 0xb9b6ab).translate(-o, (H + 0.9) / 2 + 0.1, 0.06).applyMatrix4(place(mx, 0, mz, yaw)));
             continue;
           }
           const lx = ten ? ten.shift : step ? 1.65 : 0, X = mx + rx * lx, Z = mz + rz * lx, depth = ten ? LOBBY_DEPTH : LOBBY.depth;
@@ -636,6 +655,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
     const west = Math.atan2(-0.9527, 0.304), front = (x: number, z: number, side: number) => (s: number, o: number): P2 => [x + 0.304 * s - side * 0.9527 * o, z + 0.9527 * s + side * 0.304 * o];
     buildEndCorner(scene, col, front(-20.4, -64.25, 1), west, front(-10.72, -67.35, -1), west + Math.PI);
   }
+  buildLobbies(scene, col, lobbies);
   const leaves = buildEntrances(scene, porches, porches.map((m) => entranceAt(m.elements[12], m.elements[14])));
   const at = porches.find((m) => entranceAt(m.elements[12], m.elements[14])?.ref === 4)!, away = (x: number) => { const v = new THREE.Vector3(x, 0, 0).applyMatrix4(at); return [v.x, v.z] as const; };
   const stairs = new Stairwell(scene, at, leaves, 4, col.segment(...away(DOORWAY.x0), ...away(DOORWAY.x1), 3), col.segment(...Stairwell.leafLine(at), 0));

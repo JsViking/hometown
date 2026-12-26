@@ -138,7 +138,7 @@ export class Foliage {
     /** Paints what trees keep away from: first the map as it was, then with the north. Returns the ways alone and everything. */
     const paintMap = (north: boolean) => {
     const mine = (o: { north?: boolean }) => north || !o.north;
-    for (const r of town.roads) if (!r.tunnel && mine(r)) { path(r.pts, false); g.lineWidth = r.width + (isCarRoad(r) ? 2.6 : 1.6); g.stroke(); }
+    for (const r of town.roads) if (!r.tunnel && mine(r)) { path(north ? r.pts : r.was ?? r.pts, false); g.lineWidth = r.width + (isCarRoad(r) ? 2.6 : 1.6); g.stroke(); }
     for (const r of town.rails) { path(r, false); g.lineWidth = 9; g.stroke(); }
     for (const a of town.areas) if (a.kind !== 'wood' && mine(a)) { path(a.pts, true); g.fill(); g.lineWidth = 2; g.stroke(); }
     for (const b of town.barriers) if (mine(b)) { path(b.pts, false); g.lineWidth = 2; g.stroke(); }

@@ -2,7 +2,7 @@ import data from './map.json';
 
 export type P2 = [number, number];
 export interface Building { id: number; addr: string; num: string; levels: number; style: string; outer: P2[]; holes: P2[][]; north?: boolean }
-export interface Road { /** Added with the northern part of the ring. */ north?: boolean; kind: string; width: number; name: string; pts: P2[]; tunnel: boolean; /** Grass right behind the kerb: the pavement runs apart, as a footway of its own. */ verge?: boolean; /** A path of asphalt, not of tiles. */ asphalt?: boolean }
+export interface Road { /** Added with the northern part of the ring. */ north?: boolean; kind: string; width: number; name: string; pts: P2[]; /** The line before it was corrected by hand. */ was?: P2[]; tunnel: boolean; /** Grass right behind the kerb: the pavement runs apart, as a footway of its own. */ verge?: boolean; /** A path of asphalt, not of tiles. */ asphalt?: boolean }
 export interface Barrier { style: string; pts: P2[]; north?: boolean }
 export interface Area { kind: string; sport: string; pts: P2[]; holes: P2[][]; north?: boolean }
 export interface TownMap { buildings: Building[]; roads: Road[]; rails: P2[][]; barriers: Barrier[]; areas: Area[]; trees: P2[]; stops: P2[] }

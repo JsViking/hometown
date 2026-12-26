@@ -100,7 +100,7 @@ const FLYERS: [string, string, string[], (g: Pen, w: number, h: number) => void]
   ['#e9e7ea', '#b8283c', ['ИММУНИТЕТУ', 'НУЖНО ВРЕМЯ'], (g, w, h) => { g.fillStyle = '#c9ccd4'; g.beginPath(); g.arc(w / 2, h * 0.36, 52, 0, 7); g.fill(); g.strokeStyle = '#7c5a9a'; g.lineWidth = 5; g.beginPath(); g.moveTo(w / 2, h * 0.16); g.lineTo(w / 2, h * 0.36); g.lineTo(w * 0.7, h * 0.46); g.stroke(); }],
   ['#e79a1f', '#3a1712', ['ТАНЦЫ', 'НАБОР В ГРУППЫ'], (g, w, h) => { const q = g.createRadialGradient(w / 2, h * 0.3, 10, w / 2, h * 0.3, w); q.addColorStop(0, '#f7c34a'); q.addColorStop(1, '#d9691c'); g.fillStyle = q; g.fillRect(0, 0, w, h); g.fillStyle = '#7a1f1a'; for (let i = 0; i < 9; i++) { g.save(); g.translate(w / 2, h * 0.33); g.rotate(i * 0.7); g.fillRect(-4, 18, 8, 38); g.restore(); } }],
 ];
-function notices(g: Pen, w: number, h: number) {
+export function notices(g: Pen, w: number, h: number) {
   g.fillStyle = '#d9d4cb'; g.fillRect(0, 0, w, h); g.fillStyle = '#5d5148'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, 'ОБЪЯВЛЕНИЯ', w * 0.28, 17, 22, w * 0.45, 700);
   const cw = w / 2 - 5, ch = (h - 38) / 3 - 4;
   FLYERS.forEach(([bg, ink, text, draw], i) => {
@@ -113,7 +113,7 @@ function numberPlate(g: Pen, w: number, h: number, no: number, flats: string) {
   g.fillStyle = '#f4f6f7'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, `ПОДЪЕЗД №${no}`, w / 2, h * 0.25, 42, w * 0.7, 700); g.font = '700 48px Georgia, serif'; g.fillText(`кв. ${flats}`, w / 2, h * 0.56, w * 0.8); fit(g, 'ул. Псковская дом 2 корпус 2', w / 2, h * 0.83, 23, w * 0.78);
   for (const x of [22, w - 22]) { g.fillStyle = '#8a6a3c'; g.beginPath(); g.arc(x, h / 2, 9, 0, 7); g.fill(); g.fillStyle = '#d8dcdf'; g.beginPath(); g.arc(x, h / 2, 5.5, 0, 7); g.fill(); }
 }
-function watched(g: Pen, w: number, h: number) {
+export function watched(g: Pen, w: number, h: number) {
   g.fillStyle = '#23284a'; g.fillRect(0, 0, w, h); g.fillStyle = '#eef0f2'; g.fillRect(7, 7, w - 14, h - 14); g.fillStyle = '#23284a'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, 'ВЕДЕТСЯ', w / 2, 32, 40, w - 34, 700); fit(g, 'ВИДЕОНАБЛЮДЕНИЕ', w / 2, 58, 20, w - 34, 700);
   g.save(); g.translate(w * 0.56, h * 0.48); g.rotate(0.32); pill(g, -44, -20, 84, 40, 9, '#23284a'); g.fillStyle = '#eef0f2'; g.beginPath(); g.arc(34, 0, 13, 0, 7); g.fill(); g.fillStyle = '#23284a'; g.beginPath(); g.arc(34, 0, 7, 0, 7); g.fill(); g.restore(); g.fillStyle = '#23284a'; g.fillRect(18, h * 0.52, 10, 42); g.fillRect(22, h * 0.6, 46, 9); g.fillRect(60, h * 0.52, 9, 22);
   for (let i = 0; i < 36; i++) if ((i * 7 + (i >> 2)) % 3) g.fillRect(16 + (i % 6) * 6, h - 52 + ((i / 6) | 0) * 6, 5, 5); g.fillStyle = '#8b90a6'; for (let i = 0; i < 4; i++) g.fillRect(64, h - 50 + i * 9, 56 - i * 8, 4);
@@ -168,7 +168,7 @@ function paving() {
   const out = mix(r, c, top).mul(damp(0.66)); m.colorNode = out; m.normalNode = skin.normal(k.mul(0.8)); m.roughnessNode = float(0.88).mul(damp(0.55)); m.emissiveNode = lampLight(out); return m;
 }
 /** Expanded metal: rows of scales with holes between them. From afar the holes run together into a darker sheet. */
-function meshSheet(width: number, long: number) {
+export function meshSheet(width: number, long: number) {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.6, metalness: 0.35, alphaTest: 0.5 }), { uv, float, vec2, vec3, mix, smoothstep, fract, floor, min, abs, mod, texture, positionWorld, cameraPosition } = T;
   const w = uv().mul(vec2(width, long)), v = w.y.div(0.05), row = floor(v), arc = (k: number) => { const r = row.add(k), x = fract(w.x.div(0.115).add(mod(r, 2).mul(0.5))).sub(0.5); return abs(v.sub(r).sub(x.mul(x).mul(4)).sub(0.1)); };
   const d = min(arc(0), arc(-1)), far = smoothstep(9, 18, positionWorld.distance(cameraPosition)), n = texture(noiseTexture(), w.mul(0.7)), t = texture(noiseTexture(), w.mul(vec2(0.35, 1.1)));
