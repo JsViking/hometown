@@ -6,6 +6,7 @@ import { baseColor, heightOf } from './buildings';
 import type { Ground } from './ground';
 import { follow, type Plan } from './rays';
 import { T } from './util';
+import { grain } from './temporal';
 import { SUN_DIR, type Plant } from './foliage';
 
 const STEP = 5, RISE = 4, LOW = 1, X0 = PLAY.x0 - 30, Z0 = PLAY.z0 - 30;
@@ -89,10 +90,10 @@ export function softShadow(cascade: (shadow: THREE.LightShadow) => number) {
   return ({ depthTexture, shadowCoord, shadow }: any) => T.Fn((...given: any[]) => {
     // leaves and grass are too fine for the difference to show
     const plain = given.some((b) => b?.material?.isMeshLambertNodeMaterial);
-    const { float, vec2, ivec2, texture, normalWorldGeometry: n, interleavedGradientNoise, vogelDiskSample, screenCoordinate, uniform } = T;
+    const { float, vec2, ivec2, texture, normalWorldGeometry: n, vogelDiskSample, uniform } = T;
     const far = plain || cascade(shadow) === 2, looks = far ? 0 : 6, taps = far ? 5 : cascade(shadow) === 1 ? 7 : 11;
     const width = uniform(1).onRenderUpdate(() => shadow.camera.right - shadow.camera.left), size = shadow.mapSize.x;
-    const phi = interleavedGradientNoise(screenCoordinate.xy).mul(6.28318530718).toVar();
+    const phi = grain().mul(6.28318530718).toVar();
     // the surface itself leans away from the light, so the depth to compare with changes across the blur
     const lean = vec2(n.dot(uniform(xAxis)), n.dot(uniform(yAxis)).negate()).div(n.dot(uniform(zAxis)).max(0.3)).mul(width.div(DEPTH)).toVar();
     const at = shadowCoord.toVar(), radius = float(1.2 / size).toVar(), out = float(1).toVar();

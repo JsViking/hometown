@@ -1,6 +1,7 @@
 // The air itself: shafts of sunlight between the leaves and houses, the glow of the headlights in the rain, and haze that lies low and thins with height.
 import * as THREE from 'three/webgpu';
 import { T } from './util';
+import { grain } from './temporal';
 import { BEAM, headlight } from './beam';
 import { LAMPS } from './cockpit';
 import { EVENING } from './hour';
@@ -32,12 +33,12 @@ export class Shafts {
   }
   /** Light scattered towards the eye along each line of sight, as one number. */
   node(depth: any, camera: THREE.PerspectiveCamera, steps: number) {
-    const { Fn, If, Loop, vec3, vec4, float, uv, uniform, ivec2, interleavedGradientNoise, screenCoordinate, step } = T;
+    const { Fn, If, Loop, vec3, vec4, float, uv, uniform, ivec2, step } = T;
     const I = uniform(camera.projectionMatrixInverse), W = uniform(camera.matrixWorld), sun = uniform(SUN_DIR);
     return Fn(() => {
       const at = uv(), v = I.mul(vec4(at.x.mul(2).sub(1), at.y.oneMinus().mul(2).sub(1), depth.sample(at).level(0).r, 1)), p = v.xyz.div(v.w);
       const eye = W.mul(vec4(0, 0, 0, 1)).xyz.toVar(), way = W.mul(vec4(p, 1)).xyz.sub(eye).toVar(), l = way.length().toVar(), dir = way.div(l).toVar(), far = l.min(REACH).toVar();
-      const dither = interleavedGradientNoise(screenCoordinate.xy).toVar(), out = float(0).toVar(), clear = OVERCAST.oneMinus().toVar();
+      const dither = grain().toVar(), out = float(0).toVar(), clear = OVERCAST.oneMinus().toVar();
       If(clear.greaterThan(0.02), () => {
         const sum = float(0).toVar(), last = float(0).toVar();
         Loop(steps, ({ i }: any) => {

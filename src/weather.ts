@@ -2,6 +2,7 @@
 // Everything hangs on a few numbers shared by all materials, so changing the weather compiles nothing.
 import * as THREE from 'three/webgpu';
 import { T, noiseTexture } from './util';
+import { grain } from './temporal';
 
 /** 0 dry .. 1 soaked: ground, walls, glass. Lags behind the rain. */
 export const WET = T.uniform(0);
@@ -63,7 +64,7 @@ export const damp = (k: number) => T.mix(T.float(1), T.float(k), WET);
 
 /** What stands around the puddles, mirrored in them: follows the reflected ray across the picture. Costs nothing while it is dry. */
 export function reflections(color: any, depth: any, facing: any, camera: THREE.PerspectiveCamera, glints: (p: any, n: any, eye: any, mirror: any) => any) {
-  const { Fn, If, Loop, Break, vec2, vec3, vec4, float, uniform, screenUV, interleavedGradientNoise, screenCoordinate, smoothstep, mix, min } = T;
+  const { Fn, If, Loop, Break, vec2, vec3, vec4, float, uniform, screenUV, smoothstep, mix, min } = T;
   const P = uniform(camera.projectionMatrix), I = uniform(camera.projectionMatrixInverse), W = uniform(camera.matrixWorld);
   const place = (uv: any, d: any) => { const v = I.mul(vec4(uv.x.mul(2).sub(1), uv.y.oneMinus().mul(2).sub(1), d, 1)); return v.xyz.div(v.w); };
   return Fn(() => {
@@ -73,7 +74,7 @@ export function reflections(color: any, depth: any, facing: any, camera: THREE.P
       If(g.a.greaterThan(0.02), () => {
         const from = place(uv, depth.sample(uv).level(0).r).toVar(), eye = from.normalize().toVar(), n = g.xyz.normalize();
         const ray = eye.reflect(n).toVar(), fresnel = eye.dot(n).negate().clamp(0, 1).oneMinus().pow(5).mul(0.95).add(0.03);
-        const start = from.z.negate().mul(0.004).add(0.05), t = start.mul(interleavedGradientNoise(screenCoordinate.xy).mul(0.35).add(1)).toVar(), last = float(0).toVar(), found = float(0).toVar(), hit = vec2(0).toVar();
+        const start = from.z.negate().mul(0.004).add(0.05), t = start.mul(grain().mul(0.35).add(1)).toVar(), last = float(0).toVar(), found = float(0).toVar(), hit = vec2(0).toVar();
         const see = (at: any) => { const c = P.mul(vec4(at, 1)), q = c.xy.div(c.w); return vec2(q.x.mul(0.5).add(0.5), q.y.mul(-0.5).add(0.5)); };
         Loop(30, () => {
           const at = from.add(ray.mul(t)).toVar(), s = see(at).toVar();

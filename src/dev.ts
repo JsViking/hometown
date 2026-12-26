@@ -8,6 +8,18 @@ export function attachDev(g: any) {
   w.shot = (x: number, y: number, z: number, tx: number, ty: number, tz: number) => {
     for (let i = 0; i < 2; i++) { tick(); g.renderFrom([x, y, z], [tx, ty, tz]); }
   };
+  // several views side by side over the page, each after enough frames for the picture to settle
+  w.stills = (views: [number[], number[], number?][], cols = 2, n = 24) => {
+    document.getElementById('stills')?.remove();
+    const c = document.createElement('canvas'), x = c.getContext('2d')!, W = innerWidth * 2, H = innerHeight * 2, rows = Math.ceil(views.length / cols); c.id = 'stills'; c.width = W; c.height = H;
+    c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:99'; document.body.append(c);
+    views.forEach(([p, t, fov = 62], i) => {
+      g.camera.fov = fov; g.camera.updateProjectionMatrix(); g.steady?.fresh();
+      for (let k = 0; k < n; k++) { tick(); g.renderFrom(p, t); }
+      const s = g.renderer.domElement, w = W / cols, h = H / rows, cut = Math.min(s.width, (s.height * w) / h), ch = (cut * h) / w;
+      x.drawImage(s, (s.width - cut) / 2, (s.height - ch) / 2, cut, ch, (i % cols) * w, Math.floor(i / cols) * h, w, h);
+    });
+  };
   w.bench = async (n = 12) => {
     const q = g.renderer.backend.device?.queue;
     for (let i = 0; i < 3; i++) { tick(); g.frame(1 / 60); }

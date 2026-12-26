@@ -30,6 +30,8 @@ import { Hud } from './hud';
 import { compileTogether, waitForGPU } from './gpu';
 import { roofOf } from './carbody';
 import { LAYER, View } from './view';
+import { Steady, type Ride } from './temporal';
+import { FILM, develop, sharpen } from './film';
 import { PLAY } from './map';
 import { buildMarkings } from './markings';
 import { buildWear, WEAR } from './wear';
@@ -47,7 +49,7 @@ async function boot() {
     throw new Error('браузер не дал доступ к видеокарте. Подождите пару минут и обновите страницу. Если не поможет, полностью перезапустите браузер.');
   }
   const isGPU = (renderer.backend as any).isWebGPUBackend === true;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.NoToneMapping; // film.ts does it
   renderer.toneMappingExposure = EVENING ? 0.66 : 0.5;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -100,7 +102,7 @@ async function boot() {
 
   // ---- rendering: normals + depth first, then ambient occlusion feeds the lit pass
   let quality = Number(localStorage.getItem('quality') ?? 1);
-  let pipeline!: THREE.RenderPipeline, litContext: any;
+  let pipeline!: THREE.RenderPipeline, litContext: any, steady: Steady | null = null;
   /** 1 while the picture for the mirrors is drawn: the shading of corners belongs to the main picture only. */
   const IN_MIRROR = T.uniform(0);
   // when frames run late the resolution drops a little; choosing a quality level resets it
@@ -129,7 +131,7 @@ async function boot() {
     quality = q; localStorage.setItem('quality', String(q));
     visible.at.x = 1e9; // rebuild the plant lists for the new detail distance
     res = 1; capped = false; wait = slow = good = 0; hold = 6; applyRes();
-    pipeline?.dispose();
+    pipeline?.dispose(); steady?.dispose(); steady = null;
     pipeline = new THREE.RenderPipeline(renderer);
     const lit = T.pass(scene, camera, { samples: 4 });
     lit.contextNode = T.builtinAOContext(skyShare());
@@ -142,7 +144,7 @@ async function boot() {
       const occ = ao(pre.getTextureNode('depth'), pre.getTextureNode(), camera) as any;
       const scale = 0.5, depth = pre.getTextureNode('depth');
       if (isGPU) shine = (color: any) => reflections(color, depth, pre.getTextureNode(), camera, lampGlints);
-      occ.resolutionScale = scale; occ.radius.value = 0.9; occ.samples.value = q === 2 ? 12 : 8;
+      occ.resolutionScale = scale; occ.radius.value = 0.9; occ.samples.value = q === 2 ? 12 : 8; occ.useTemporalFiltering = isGPU;
       // few samples leave a dither pattern; two short blurs that stop at depth edges remove it
       const texel = T.vec2(1).div(T.screenSize), opts = { resolutionScale: scale, format: THREE.RedFormat, depthBuffer: false };
       const across = T.rtt((depthAwareBlur as any)(occ.getTextureNode(), depth, T.vec2(texel.x, 0), camera), null, null, opts);
@@ -157,8 +159,15 @@ async function boot() {
     // the mirrors are drawn with the very same shading context, otherwise every shader would be built again for them
     const context = (lit as any)._getContextNode.bind(lit); litContext = null; (lit as any)._getContextNode = (r: any) => (litContext = context(r));
     const color = lit.getTextureNode();
-    const drawn = q > 0 ? (shine ? shine(color) : color).add(bloom(color, 0.06, 0.4, 3) as any) : color;
-    pipeline.outputNode = air ? drawn.add(T.vec4(shafts.tint.mul(air), 0)) : drawn;
+    const shown = shine ? shine(color) : color, full = air ? shown.add(T.vec4(shafts.tint.mul(air), 0)) : shown;
+    pipeline.outputColorTransform = false;
+    if (isGPU && q > 0) {
+      const raw = T.rtt(full, null, null, { type: THREE.HalfFloatType, depthBuffer: false });
+      // falling drops are there for a single frame only: gathered too long, they would vanish
+      steady = new Steady(raw, lit.getTextureNode('depth'), camera, FALL.mul(0.16));
+      const calm = (steady as any).getTextureNode();
+      pipeline.outputNode = develop(sharpen(calm).add(bloom(calm, 0.06, 0.4, 3) as any), steady.level.load(T.ivec2(0)).r);
+    } else pipeline.outputNode = develop(q > 0 ? full.add(bloom(color, 0.06, 0.4, 3) as any) : full);
   };
   setQuality(quality);
   const resize = () => {
@@ -385,6 +394,14 @@ async function boot() {
     rear.position.y -= up;
   };
   const BEAMS = AIR.sun.value;
+  /** The car at the wheel moves with the picture; without this it would smear at speed. */
+  const ride: Ride = { frame: new THREE.Matrix4(), half: new THREE.Vector3(), id: null };
+  const carry = () => {
+    if (!driving) return null;
+    ride.frame.copy(driving.frame); ride.frame.elements[13] += relief(driving.x, driving.z);
+    ride.half.set(driving.shape.hw + 0.15, roofOf(driving.shape) / 2 + 0.05, driving.shape.half + 0.1); ride.id = driving;
+    return ride;
+  };
   const draw = () => {
     stairs.look(camera.position.x, camera.position.y - 1, camera.position.z);
     // neither rain nor sunbeams reach in there
@@ -402,7 +419,8 @@ async function boot() {
     odd = !odd;
     csm.lights.forEach((l, i) => { if (i) (l as any).shadow.autoUpdate = (i === 1) === odd; });
     shafts.update();
-    pipeline.render();
+    FILM.light.value = renderer.toneMappingExposure;
+    steady?.begin(renderer, carry()); pipeline.render(); steady?.end();
     if (mirrors && ++turn % (quality ? 2 : 4) === 0) rearView();
     camera.position.y -= up;
   };
@@ -435,7 +453,7 @@ async function boot() {
   void import('./ownmodels').then((m) => m.loadOwnModels(cars));
   if (import.meta.env.DEV) {
     const { attachDev } = await import('./dev');
-    attachDev({ cat, stairs, weather, life, spray, BEAM, AIR, WET, MIST, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
+    attachDev({ FILM, get steady() { return steady; }, cat, stairs, weather, life, spray, BEAM, AIR, WET, MIST, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
       get driving() { return driving; }, get fps() { return fps; }, get res() { return res; }, set dist(v: number) { dist = v; },
       renderFrom(p: [number, number, number], t: [number, number, number]) { camera.position.set(...p); camera.lookAt(...t); draw(); } });
   }
