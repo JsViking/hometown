@@ -7,22 +7,25 @@ import { EVENING } from './hour';
 import { Sheet, fit, type Cell, type Pen } from './busstop';
 import type { Bake, Baked } from './bakeworker';
 import type { Room } from './collision';
+import { DOOR_H, GAP, Lift, leaf, lining, stopper, type Shaft } from './lift';
 
 /** Own axes are those of the entrance: x to the right as one faces the wall, z out of it, y from the asphalt. */
-type V = [number, number, number];
-type Box = [x0: number, x1: number, y0: number, y1: number, z0: number, z1: number];
+export type V = [number, number, number];
+export type Box = [x0: number, x1: number, y0: number, y1: number, z0: number, z1: number];
 const FOOT = 0.48, FIRST = 1.44, FH = 2.8, HALF = FH / 2, RISE = HALF / 9, RUN = 0.3;
 /** Lobby, landing, corridor and stairs in plan. */
 const LL = -0.62, LR = 1.75, NICHE = 2.2, BACK = -5.75, EDGE = -4.15, LIFT = -4.3, HL = -1.75, FRONT = -0.3, END = -6.6, SL = -3.82, SR = -0.92, SA = -2.27, SB = -2.47;
+/** Pieces of this size are never left out. */
+const BACKING = 50;
 /** The opening of the street door. */
 export const DOORWAY = { x0: 0.145, x1: 1.1, top: 2.49 };
 /** Middles of the panes in the wall over the half landings, and their heights above a floor. */
 const PANES = [-2.24, -3.48], PANE_Y: [number, number] = [0.18, 1.02];
-const PAINT = 0, LIME = 1, TILE = 2, STONE = 3, ENAMEL = 4, DARK = 5, GLOW = 6, WORN = 7, OLD = 8, RISER = 9;
+export const PAINT = 0, LIME = 1, TILE = 2, STONE = 3, ENAMEL = 4, DARK = 5, GLOW = 6, WORN = 7, OLD = 8, RISER = 9;
 const TEAL = 0x4cdac4, WHITE = 0xd9dcd8, GREY = 0x9a9d98, STEEL = 0xa9aca9, SAND = 0xb9b3a0, DIM = 0x9a9b95, BLACK = 0x17161a, BROWN = 0x3a211b, FLOOR = 0x8d8578, OCHRE = 0xc08a26;
 
 /** Collects surfaces, what stops light, and lamps of one part of the house. */
-class Part {
+export class Part {
   quads: { a: V; b: V; c: V; d: V; kind: number; color: THREE.Color; size: number; glow: number }[] = [];
   solid: { box: Box; color: THREE.Color }[] = [];
   walls: Box[] = [];
@@ -48,21 +51,24 @@ class Part {
 }
 
 /** Places things on a wall: `u` along it to the right as one looks at it, `y` up, `d` out of it. */
-interface Face { at(u: number, d: number): [number, number] }
-const face = (o: [number, number], u: [number, number], n: [number, number]): Face => ({ at: (a, d) => [o[0] + u[0] * a + n[0] * d, o[1] + u[1] * a + n[1] * d] });
-const on = (p: Part, f: Face, u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, kind: number, color: number, how: '' | 'stop' | 'wall' = '') => {
+export interface Face { at(u: number, d: number): [number, number] }
+export const face = (o: [number, number], u: [number, number], n: [number, number]): Face => ({ at: (a, d) => [o[0] + u[0] * a + n[0] * d, o[1] + u[1] * a + n[1] * d] });
+export const on = (p: Part, f: Face, u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, kind: number, color: number, how: '' | 'stop' | 'wall' = '') => {
   const a = f.at(u0, d0), b = f.at(u1, d1); p.box([Math.min(a[0], b[0]), Math.max(a[0], b[0]), y0, y1, Math.min(a[1], b[1]), Math.max(a[1], b[1])], kind, color, how);
 };
-const spot = (f: Face, u: number, y: number, d: number): V => { const [x, z] = f.at(u, d); return [x, y, z]; };
+export const spot = (f: Face, u: number, y: number, d: number): V => { const [x, z] = f.at(u, d); return [x, y, z]; };
 /** A round thing on a wall: a button, a lock, the head of a screw. */
-const disc = (p: Part, f: Face, u: number, y: number, r: number, d0: number, d1: number, kind: number, color: number, n = 12) => {
+export const disc = (p: Part, f: Face, u: number, y: number, r: number, d0: number, d1: number, kind: number, color: number, n = 12) => {
   const at = (i: number, d: number) => { const a = (i * 2 * Math.PI) / n; return spot(f, u + Math.cos(a) * r, y + Math.sin(a) * r, d); };
   for (let i = 0; i < n; i++) p.quad(at(i, d0), at(i + 1, d0), at(i + 1, d1), at(i, d1), kind, color, 1); for (let i = 1; i < n - 1; i += 2) p.quad(at(0, d1), at(i, d1), at(i + 1, d1), at(i + 2, d1), kind, color, 1);
 };
 /** A wire or a tube along a wall through points [u, y, d]. */
-const wire = (p: Part, f: Face, pts: V[], r: number, color: number, kind = ENAMEL) => { for (let i = 0; i + 1 < pts.length; i++) p.bar(spot(f, ...pts[i]), spot(f, ...pts[i + 1]), r, color, kind); };
+export const wire = (p: Part, f: Face, pts: V[], r: number, color: number, kind = ENAMEL) => { for (let i = 0; i + 1 < pts.length; i++) p.bar(spot(f, ...pts[i]), spot(f, ...pts[i + 1]), r, color, kind); };
 const FAR = face([0, BACK], [1, 0], [0, 1]), LEFT_END = face([END, 0], [0, -1], [1, 0]), RIGHT_END = face([SR, 0], [0, 1], [-1, 0]), LIFT_WALL = face([0, LIFT], [-1, 0], [0, -1]);
 const LOBBY_L = face([LL, 0], [0, -1], [1, 0]), NICHE_R = face([NICHE, 0], [0, 1], [-1, 0]), STAIR_L = face([SL, 0], [0, -1], [1, 0]), STAIR_R = face([SR, 0], [0, 1], [-1, 0]);
+
+/** The lift that stops at the floors and the one that stops half a floor higher. */
+const LIFT_A = { f: LIFT_WALL, u: 5.05, button: 4.12, travel: 0.5 }, LIFT_B = { f: STAIR_L, u: 0.98, button: 1.86, travel: 0.42 };
 
 /** Door of a flat: a stepped frame, hinges, a lever on its plate, two locks and a spyhole; `panels` presses rows of fields into it. */
 function flatDoor(p: Part, f: Face, u: number, y: number, color: number, panels = false) {
@@ -79,7 +85,7 @@ function flatDoor(p: Part, f: Face, u: number, y: number, color: number, panels 
   on(p, f, u + 0.6, u + 0.65, y + 1.3, y + 1.39, 0, 0.018, ENAMEL, 0xe2e0d6); disc(p, f, u + 0.625, y + 1.345, 0.013, 0.018, 0.024, ENAMEL, 0xb8b4a6); wire(p, f, [[u + 0.625, y + 1.39, 0.006], [u + 0.623, y + 1.9, 0.006], [u + 0.61, y + 2.2, 0.006], [u + 0.5, y + 2.22, 0.006]], 0.0035, 0xd8d8cc);
 }
 /** Grey steel portal of a lift with two leaves, the indicator over it, the button beside it. */
-function lift(p: Part, f: Face, u: number, y: number, button: number, reader = false) {
+function lift(p: Part, f: Face, u: number, y: number, button: number, still: boolean, reader = false) {
   const w = 0.52, h = 2.04, D = 0.13, T0 = y + h, screw = (a: number, b: number, d: number) => { disc(p, f, a, b, 0.0055, d, d + 0.002, ENAMEL, 0x8a8d8e, 8); };
   for (const s of [-1, 1]) on(p, f, Math.min(u + s * w, u + s * (w + 0.17)), Math.max(u + s * w, u + s * (w + 0.17)), y, T0 - 0.002, 0, D, ENAMEL, STEEL, 'stop');
   on(p, f, u - w - 0.17, u + w + 0.17, T0, T0 + 0.32, 0, D, ENAMEL, STEEL, 'stop');
@@ -87,8 +93,7 @@ function lift(p: Part, f: Face, u: number, y: number, button: number, reader = f
   on(p, f, u - w - 0.17, u + w + 0.17, T0 - 0.004, T0, 0, D - 0.004, DARK, 0x2a2c2d); for (const s of [-1, 1]) { const a = u + s * (w + 0.006); on(p, f, a - 0.006, a + 0.006, y, T0 - 0.004, D, D + 0.005, ENAMEL, 0xb7bab8); const b = u + s * (w + 0.164); on(p, f, b - 0.006, b + 0.006, y, T0 + 0.32, D, D + 0.005, ENAMEL, 0xb7bab8); }
   // the sill with its grooves
   on(p, f, u - w, u + w, y, y + 0.012, 0, D, ENAMEL, 0x77797a); for (const d of [0.035, 0.06, 0.085]) on(p, f, u - w, u + w, y + 0.012, y + 0.0135, d, d + 0.008, DARK, 0x1c1c1d);
-  on(p, f, u - w, u - 0.004, y + 0.016, T0, 0, 0.022, ENAMEL, 0xa4a9aa); on(p, f, u + 0.004, u + w, y + 0.016, T0, 0, 0.028, ENAMEL, 0xa4a9aa); on(p, f, u - 0.004, u + 0.004, y + 0.012, T0, 0, 0.01, DARK, 0x0c0c0d); on(p, f, u + 0.004, u + 0.012, y + 0.016, T0, 0.028, 0.031, ENAMEL, 0xb4b8b8);
-  on(p, f, u - w, u + w, T0 - 0.03, T0, 0.028, 0.05, DARK, 0x3a3c3d); disc(p, f, u + 0.1, y + 1.86, 0.009, 0.028, 0.03, DARK, 0x0d0d0e);
+  lining(p, f, u, y); if (still) for (const q of [-1, 1]) leaf(p, f, u, y, q); { const [a, , , , c] = stopper({ f, u } as Shaft, y), b = stopper({ f, u } as Shaft, y); p.solid.push({ box: [a, b[1], b[2], b[3], c, b[5]], color: new THREE.Color(0xa4a9aa) }); }
   // the indicator: a brushed plate with four screws, a dark frame, a blue screen with an arrow and a digit
   on(p, f, u - 0.26, u + 0.26, T0 + 0.07, T0 + 0.25, D, D + 0.006, ENAMEL, 0xc2c5c5); for (const a of [-0.24, 0.24]) for (const b of [0.09, 0.23]) screw(u + a, T0 + b, D + 0.006);
   on(p, f, u - 0.075, u + 0.075, T0 + 0.095, T0 + 0.225, D + 0.006, D + 0.013, DARK, 0x101318); on(p, f, u - 0.055, u + 0.055, T0 + 0.112, T0 + 0.208, D + 0.013, D + 0.0145, GLOW, 0x2f6fe0);
@@ -183,18 +188,23 @@ function core(p: Part, y: number, first: boolean, shut: boolean, lid: boolean) {
   p.box([SL, SR, y + HALF, y + HALF + 0.002, FRONT - 0.14, FRONT], STONE, 0xa3a59d);
   // walls: far, end, lift, both sides of the stairs
   p.box([END - 0.2, first ? NICHE + 0.2 : SR, y, first ? up - 0.2 : up, BACK - 0.2, BACK], PAINT, TEAL, 'wall'); p.box([END - 0.2, END, y, up, BACK, LIFT + 0.2], PAINT, TEAL, 'wall');
-  p.box([END, SL, y, up, LIFT, LIFT + 0.18], PAINT, TEAL, 'wall'); p.box([SL - 0.18, SL, y, up, LIFT + 0.18, 0], PAINT, TEAL, 'wall');
+  for (const [a, b, c] of [[END, -LIFT_A.u - GAP, y], [-LIFT_A.u + GAP, SL, y], [-LIFT_A.u - GAP, -LIFT_A.u + GAP, y + DOOR_H]]) p.box([a, b, c, up, LIFT, LIFT + 0.18], PAINT, TEAL, 'wall');
+  { const a = -LIFT_B.u - GAP, b = -LIFT_B.u + GAP; for (const [c, d, e, g] of [[y, up, LIFT + 0.18, a], [y, up, b, 0], [first ? y : y + HALF + DOOR_H - FH, y + HALF, a, b]]) p.box([SL - 0.18, SL, c, d, e, g], PAINT, TEAL, 'wall'); }
   if (first) p.box([SR, LL, FOOT - 0.2, up, -4.55, 0], PAINT, TEAL, 'wall'); else p.box([SR, LL, y, up, BACK, 0], PAINT, TEAL, 'wall');
   // the outer wall with the panes over the half landing below
   const F = (x0: number, x1: number, y0: number, y1: number) => p.box([x0, x1, y0, y1, FRONT, -0.03], PAINT, TEAL, 'wall');
-  if (first) F(SL, SR, y, up); else {
+  // black sheets behind the walls: no daylight through the hairlines between their pieces
+  const sheet = (a: V, b: V, c: V, d: V) => p.quad(a, b, c, d, DARK, 0x050606, BACKING), veil = (x0: number, x1: number, y0: number, y1: number, z: number) => sheet([x1, y0, z], [x0, y0, z], [x0, y1, z], [x1, y1, z]), side = (z0: number, z1: number, y0: number, y1: number) => sheet([SL - 0.19, y0, z1], [SL - 0.19, y0, z0], [SL - 0.19, y1, z0], [SL - 0.19, y1, z1]);
+  { const a = -LIFT_A.u - GAP - 0.04, b = -LIFT_A.u + GAP + 0.04, z = LIFT + 0.19, c = -LIFT_B.u - GAP - 0.04, d = -LIFT_B.u + GAP + 0.04, low = first ? y : y + HALF + DOOR_H - FH + 0.04; veil(END, a, y, up, z); veil(b, SL, y, up, z); veil(a - 0.1, b + 0.1, y + DOOR_H + 0.04, up, z); side(LIFT, c, y, up); side(d, 0, y, up); side(c - 0.1, d + 0.1, low, y + HALF - 0.02); }
+  if (first) { F(SL, SR, y, up); veil(SL, SR, y, up, -0.026); } else {
+    const [a0, b0] = PANE_Y, e = 0.27; veil(SL, SR, y, y + a0 + 0.03, -0.026); veil(SL, SR, y + b0 - 0.03, up, -0.026); veil(SL, PANES[1] - e, y, up, -0.026); veil(PANES[1] + e, PANES[0] - e, y, up, -0.026); veil(PANES[0] + e, SR, y, up, -0.026);
     const [a, b] = PANE_Y, xs = [SL, PANES[1] - 0.3, PANES[1] + 0.3, PANES[0] - 0.3, PANES[0] + 0.3, SR]; F(SL, SR, y, y + a); F(SL, SR, y + b, up); for (const i of [0, 2, 4]) F(xs[i], xs[i + 1], y + a, y + b);
     for (const x of PANES) {
-      p.quad([x + 0.27, y + a + 0.03, -0.14], [x - 0.27, y + a + 0.03, -0.14], [x - 0.27, y + b - 0.03, -0.14], [x + 0.27, y + b - 0.03, -0.14], GLOW, EVENING ? 0xffd9b0 : 0xf4f8ff, 0.4, EVENING ? 0.35 : 0.6);
       for (const [x0, x1, y0, y1] of [[x - 0.3, x - 0.24, a, b], [x + 0.24, x + 0.3, a, b], [x - 0.24, x + 0.24, a, a + 0.06], [x - 0.24, x + 0.24, b - 0.06, b]]) p.box([x0, x1, y + y0, y + y1, -0.19, -0.13], ENAMEL, 0xe8e9e6);
       p.box([x - 0.33, x + 0.33, y + a - 0.03, y + a, FRONT - 0.05, -0.19], ENAMEL, 0xdedfda);
       // rubber round the glass, a handle; one of the two stands open
       for (const [x0, x1, y0, y1] of [[-0.24, -0.232, a + 0.06, b - 0.06], [0.232, 0.24, a + 0.06, b - 0.06], [-0.24, 0.24, a + 0.06, a + 0.068], [-0.24, 0.24, b - 0.068, b - 0.06]]) p.box([x + x0, x + x1, y + y0, y + y1, -0.194, -0.15], DARK, 0x2a2c2d);
+      for (const [x0, x1, y0, y1] of [[-0.3, -0.238, a, b], [0.238, 0.3, a, b], [-0.24, 0.24, a, a + 0.058], [-0.24, 0.24, b - 0.058, b]]) p.box([x + x0, x + x1, y + y0, y + y1, -0.14, 0.004], ENAMEL, 0xe8e9e6);
       if (x === PANES[0]) {
         const X = x + 0.262, z0 = -0.72, z1 = -0.2, C = 0xe8e9e6; for (const [y0, y1, a0, a1] of [[a + 0.02, a + 0.08, z0, z1], [b - 0.08, b - 0.02, z0, z1], [a + 0.08, b - 0.08, z0, z0 + 0.06], [a + 0.08, b - 0.08, z1 - 0.06, z1]]) p.box([X - 0.025, X + 0.025, y + y0, y + y1, a0, a1], ENAMEL, C);
         p.box([X - 0.036, X - 0.025, y + 0.53, y + 0.59, z0 + 0.018, z0 + 0.042], ENAMEL, 0xd5d6d2); p.box([X - 0.05, X - 0.036, y + 0.45, y + 0.575, z0 + 0.021, z0 + 0.039], ENAMEL, 0xdfe0dc); p.bar([x - 0.12, y + a, -0.25], [x - 0.12, y + a + 0.1, -0.25], 0.036, 0x8d6a3c); p.bar([x - 0.12, y + a + 0.095, -0.25], [x - 0.12, y + a + 0.102, -0.25], 0.031, 0x26221e, STONE);
@@ -214,7 +224,7 @@ function core(p: Part, y: number, first: boolean, shut: boolean, lid: boolean) {
   // doors, lifts, meters, light
   flatDoor(p, LEFT_END, 5.03, y, first ? BLACK : BROWN); flatDoor(p, FAR, -5.92, y, 0x1b1d26, true);
   if (!first) { flatDoor(p, RIGHT_END, -5.03, y, 0x141318); flatDoor(p, FAR, -1.62, y, 0x1d2130); }
-  lift(p, LIFT_WALL, 5.05, y, 4.12, first); lift(p, STAIR_L, 0.98, y + HALF, 1.86);
+  lift(p, LIFT_WALL, LIFT_A.u, y, LIFT_A.button, lid, first); lift(p, STAIR_L, LIFT_B.u, y + HALF, LIFT_B.button, lid || shut);
   meters(p, -3.55, y); wallLamp(p, -4.72, y, true); deadLamp(p, FAR, -2.4, y + 2.27); deadLamp(p, STAIR_L, 2.35, y + HALF + 2.15);
   // on the half landing: a cabinet, a tall steel locker, pipes in the corner
   const M = y + HALF; on(p, STAIR_R, -1.7, -1.2, M + 1.05, M + 1.75, 0, 0.16, ENAMEL, 0x8f9a90, 'stop'); on(p, STAIR_R, -1.71, -1.19, M + 1.75, M + 1.765, 0, 0.175, ENAMEL, 0xa0aaa0);
@@ -304,9 +314,9 @@ function lobby(p: Part) {
 }
 
 /** Splits every surface into small pieces, leaves out what is buried in walls, and lists the corners for the light. */
-function build(p: Part, extents: Box, neighbours: Part['solid']) {
+function build(p: Part, extents: Box, neighbours: Part['solid'], shaft = true) {
   const position: number[] = [], normal: number[] = [], color: number[] = [], kind: number[] = [], origin: number[] = [], index: number[] = [], all = [...p.solid.map((s) => s.box)];
-  const buried = (x: number, y: number, z: number) => x < extents[0] || x > extents[1] || y < extents[2] || y > extents[3] || z < extents[4] || z > extents[5] || (x < SL - 0.02 && z > LIFT + 0.02) || all.some((b) => x > b[0] && x < b[1] && y > b[2] && y < b[3] && z > b[4] && z < b[5]);
+  const buried = (x: number, y: number, z: number) => x < extents[0] || x > extents[1] || y < extents[2] || y > extents[3] || z < extents[4] || z > extents[5] || (shaft && x < SL - 0.172 && z > LIFT + 0.172) || all.some((b) => x > b[0] && x < b[1] && y > b[2] && y < b[3] && z > b[4] && z < b[5]);
   const A = new THREE.Vector3(), B = new THREE.Vector3(), N = new THREE.Vector3();
   for (const q of p.quads) {
     N.crossVectors(A.set(q.c[0] - q.a[0], q.c[1] - q.a[1], q.c[2] - q.a[2]), B.set(q.d[0] - q.b[0], q.d[1] - q.b[1], q.d[2] - q.b[2])); if (N.lengthSq() < 1e-14) continue; N.normalize();
@@ -317,7 +327,7 @@ function build(p: Part, extents: Box, neighbours: Part['solid']) {
       const v = at(i / nu, j / nv), o = at(Math.min(Math.max(i / nu, 0.012), 0.988), Math.min(Math.max(j / nv, 0.012), 0.988)), n = position.length / 3; ids.set(k, n);
       position.push(...v); normal.push(N.x, N.y, N.z); color.push(q.color.r * q.glow, q.color.g * q.glow, q.color.b * q.glow); kind.push(q.kind); origin.push(o[0] + N.x * 0.012, o[1] + N.y * 0.012, o[2] + N.z * 0.012); return n;
     };
-    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { if ([[0.5, 0.5], [0.02, 0.02], [0.98, 0.02], [0.98, 0.98], [0.02, 0.98]].every(([s, t]) => { const m = at((i + s) / nu, (j + t) / nv); return buried(m[0] + N.x * 0.005, m[1] + N.y * 0.005, m[2] + N.z * 0.005); })) continue; const [a, b, c, d] = [id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)]; index.push(a, b, c, a, c, d); }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { if (q.size !== BACKING && [[0.5, 0.5], [0.02, 0.02], [0.98, 0.02], [0.98, 0.98], [0.02, 0.98]].every(([s, t]) => { const m = at((i + s) / nu, (j + t) / nv); return buried(m[0] + N.x * 0.005, m[1] + N.y * 0.005, m[2] + N.z * 0.005); })) continue; const [a, b, c, d] = [id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)]; index.push(a, b, c, a, c, d); }
   }
   const n = kind.length, g = new THREE.BufferGeometry(), aim = new Float32Array(n * 4), light = new Float32Array(n * 3).fill(0.12); for (let i = 0; i < n; i++) aim[i * 4 + 3] = kind[i];
   for (const [name, a, s] of [['position', new Float32Array(position), 3], ['normal', new Float32Array(normal), 3], ['color', new Float32Array(color), 3], ['light', light, 3], ['aim', aim, 4]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, s));
@@ -329,10 +339,10 @@ function build(p: Part, extents: Box, neighbours: Part['solid']) {
 const raise = (p: Part, dy: number) => ({ solid: p.solid.map(({ box: b, color }) => ({ box: [b[0], b[1], b[2] + dy, b[3] + dy, b[4], b[5]] as Box, color })), lamps: p.lamps.map((v, i) => (i % 10 === 1 ? v + dy : v)) });
 
 /** Paint, tiles, trodden stone and enamel, lit by what the worker found. Neither the sun nor the sky reaches in here. */
-function coat() {
+function coat(travels = false) {
   const m = new THREE.MeshBasicNodeMaterial(), { attribute, varying, positionGeometry: p, normalGeometry: n, positionWorld, cameraPosition, modelWorldMatrix, modelWorldMatrixInverse, vec2, vec3, vec4, float, mix, step, smoothstep, abs, fract, floor, min, max, sin, texture, fwidth } = T;
   const raw = attribute('light', 'vec3'), E = raw.div(raw.mul(0.16).add(1)), aim = attribute('aim', 'vec4'), kind = varying(aim.w).add(0.5).floor(), is = (k: number) => step(abs(kind.sub(k)), 0.1), base = attribute('color', 'vec3');
-  const y = varying(modelWorldMatrix.mul(vec4(p, 1)).y), up = step(0.6, abs(n.y)), side = p.x.add(p.z.mul(0.93)), q = mix(vec2(side, y), p.xz, up), away = positionWorld.distance(cameraPosition), near = smoothstep(9, 1.5, away), nearby_ = smoothstep(7, 1, away);
+  const y = travels ? p.y : varying(modelWorldMatrix.mul(vec4(p, 1)).y), up = step(0.6, abs(n.y)), side = p.x.add(p.z.mul(0.93)), q = mix(vec2(side, y), p.xz, up), away = positionWorld.distance(cameraPosition), near = smoothstep(9, 1.5, away), nearby_ = smoothstep(7, 1, away);
   const a = texture(noiseTexture(), q.mul(0.21)), b = texture(noiseTexture(), q.mul(0.83)), fine = texture(noiseTexture(64), q.mul(0.9)), P = surfaceAt(float(layer('plaster')), q.mul(vec2(1, -1)).div(1.1)), C = surfaceAt(float(layer('concrete')), q.mul(vec2(1, -1)).div(1.4));
   // rollered oil paint: soft patches, runs, dirt along the floor, scuffs, a few places where it has come off
   const wall = base.mul(a.r.mul(0.2).add(0.9)).mul(b.g.mul(0.1).add(0.95)).mul(mix(vec3(1), P.ratio, AMOUNT.mul(0.35))), chip = texture(noiseTexture(), q.mul(1.7)), flake = chip.b.mul(0.62).add(a.a.mul(0.38)), gone = smoothstep(0.822, 0.826, flake), lift_ = smoothstep(0.806, 0.822, flake).mul(gone.oneMinus()), crack = smoothstep(0.007, 0.002, abs(chip.r.mul(0.5).add(a.g.mul(0.5)).sub(0.47))).mul(smoothstep(0.56, 0.7, a.b)).mul(near), scuff = smoothstep(0.7, 0.78, texture(noiseTexture(), q.mul(vec2(0.37, 1.9))).g).mul(0.05);
@@ -390,16 +400,13 @@ function prints(floors: number) {
   // a tear in the plaster, a scribble, a scratch on the lift, dirt from hands
   const tear = sheet.add(90, 170, (c) => { const P = [[58, 6], [66, 30], [60, 62], [68, 92], [50, 120], [30, 158], [16, 162], [30, 128], [34, 96], [28, 84], [44, 58], [48, 30]]; c.fillStyle = '#b9c6b6'; c.beginPath(); P.forEach(([x, y], i) => c.lineTo(x + (i < 5 ? 5 : -5), y)); c.fill(); c.fillStyle = '#12110f'; c.beginPath(); P.forEach(([x, y]) => c.lineTo(x, y)); c.fill(); });
   const scribble = sheet.add(120, 90, (c) => { c.strokeStyle = 'rgba(28,48,56,0.85)'; c.lineWidth = 3.2; c.lineCap = 'round'; c.beginPath(); c.moveTo(12, 54); c.bezierCurveTo(30, 10, 44, 14, 40, 60); c.bezierCurveTo(38, 82, 60, 60, 66, 34); c.bezierCurveTo(72, 14, 82, 40, 70, 66); c.moveTo(52, 46); c.lineTo(110, 34); c.moveTo(84, 26); c.lineTo(98, 70); c.stroke(); });
-  const scratch = sheet.add(80, 90, (c) => { c.strokeStyle = 'rgba(40,42,46,0.8)'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(20, 20); c.lineTo(34, 64); c.moveTo(46, 14); c.lineTo(28, 52); c.lineTo(58, 46); c.moveTo(52, 30); c.lineTo(50, 74); c.stroke(); });
   const smudge = sheet.add(200, 200, (c) => { const q = c.createRadialGradient(100, 100, 6, 100, 100, 98); q.addColorStop(0, 'rgba(52,50,40,0.42)'); q.addColorStop(0.55, 'rgba(52,50,40,0.17)'); q.addColorStop(1, 'rgba(52,50,40,0)'); c.fillStyle = q; c.fillRect(0, 0, 200, 200); });
   const spill = sheet.add(200, 150, (c) => { for (let i = 0; i < 16; i++) { const x = 40 + R(i) * 120, y = 35 + R(i + 0.4) * 80, r = 12 + R(i + 0.8) * 26, q = c.createRadialGradient(x, y, 1, x, y, r); q.addColorStop(0, 'rgba(38,33,25,0.09)'); q.addColorStop(1, 'rgba(30,26,20,0)'); c.fillStyle = q; c.fillRect(0, 0, 200, 150); } });
-  const arrow = sheet.add(80, 70, (c) => { mid(c); c.fillStyle = '#e6f1ff'; c.font = '700 46px Arial, sans-serif'; c.fillText('1', 52, 37); c.beginPath(); c.moveTo(20, 14); c.lineTo(34, 34); c.lineTo(25, 34); c.lineTo(25, 56); c.lineTo(15, 56); c.lineTo(15, 34); c.lineTo(6, 34); c.fill(); });
   const plate_ = sheet.add(60, 40, (c) => { c.fillStyle = '#e4e4de'; c.fillRect(0, 0, 60, 40); lines(c, 12, 12, 36, 2, 10, '#77797a'); });
 
   for (let k = 1; k <= floors; k++) {
     const y = FIRST + FH * (k - 1), M = y + HALF, first = k === 1;
     put(digit(k), FAR, -4.72 + 0.44, y + 1.76, 0.17, 0.2, 0.002, -0.05 + R(k) * 0.12); put(volt, FAR, -3.74, y + 1.86, 0.07, 0.07, 0.0545); put(torn, FAR, -3.5 + R(k + 5) * 0.1, y + 1.245, 0.13, 0.07, 0.0745, R(k) * 0.4 - 0.2); if (k % 2) put(paper, FAR, -3.2, y + 1.62, 0.16, 0.225, 0.0545, 0.03);
-    put(arrow, LIFT_WALL, 5.05, y + 2.04 + 0.16, 0.1, 0.0875, 0.1455 + 0.001); put(scratch, STAIR_L, 0.98 + 0.12, M + 1.1 + R(k) * 0.3, 0.1, 0.11, 0.0295); put(scratch, LIFT_WALL, 5.05 - 0.2, y + 1.25, 0.08, 0.09, 0.0235, 1.2);
     // hands: round the buttons, the handles, the corner of the stair; feet: before the doors
     put(smudge, LIFT_WALL, 4.12, y + 1.02, 0.5, 0.7, 0.0015); put(smudge, STAIR_L, 1.86, M + 1.05, 0.5, 0.7, 0.0015); put(smudge, STAIR_R, -3.1, y + 1.45, 0.9, 0.5, 0.0015); if (k > 1) put(smudge, FAR, -0.98, y + 1.12, 0.3, 0.55, 0.0015); put(smudge, FAR, -5.25, y + 1.1, 0.34, 0.6, 0.0015);
     lay(spill, -5.0, y + 0.0035, -5.0, 1.5, 0.9, k); lay(spill, -2.6, M + 0.0035, -1.0, 1.3, 1.0, k * 2); lay(spill, -1.9, y + 0.0035, -4.9, 1.2, 0.8, k * 3);
@@ -425,6 +432,7 @@ function prints(floors: number) {
 }
 function panes(floors: number) {
   const z = -1.8, L = FOOT + 2.17, TOP = FIRST + FH - 0.26, g = new THREE.BufferGeometry(), pos: number[] = []; for (const [a, b, c, d] of [[LL + 0.05, 0.05, FOOT + 0.92, FOOT + 2.08], [1.15, LR - 0.05, FOOT + 0.92, FOOT + 2.08], [LL + 0.05, 0.05, FOOT + 0.56, FOOT + 0.86], [1.15, LR - 0.05, FOOT + 0.56, FOOT + 0.86], [LL + 0.05, 0.56, L, TOP], [0.63, LR - 0.05, L, TOP]]) pos.push(a, c, z, b, c, z, b, d, z, a, c, z, b, d, z, a, d, z);
+  for (let k = 2; k <= floors + 1; k++) for (const x of PANES) { const y = FIRST + FH * (k - 1), a = y + PANE_Y[0] + 0.05, b = y + PANE_Y[1] - 0.05, c = x - 0.25, d = x + 0.25, e = -0.15; pos.push(d, a, e, c, a, e, c, b, e, d, a, e, c, b, e, d, b, e); }
   for (let k = 2; k <= floors; k++) { const y = FIRST + FH * (k - 1), X = PANES[0] + 0.262, a = y + PANE_Y[0] + 0.08, b = y + PANE_Y[1] - 0.08; pos.push(X, a, -0.66, X, a, -0.26, X, b, -0.26, X, a, -0.66, X, b, -0.26, X, b, -0.66); } // the open windows
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), { positionGeometry: p, texture, vec2, vec3, normalView, positionViewDirection, smoothstep } = T, n = texture(noiseTexture(), p.xy.mul(vec2(0.5, 0.35))), rim = normalView.dot(positionViewDirection).abs().oneMinus().pow(4);
@@ -436,7 +444,10 @@ export class Stairwell implements Room {
   open = false;
   private swing = 0; private leaf: THREE.Matrix4; private parts: { mesh: THREE.Mesh; floor: number }[] = []; private extra: THREE.Mesh[] = [];
   private back: THREE.Matrix4; private own: Part; private each: Part; private v = new THREE.Vector3();
-  constructor(scene: THREE.Scene, readonly at: THREE.Matrix4, readonly leaves: THREE.Object3D[], readonly floors: number, private gate: { h: number }, private side: { h: number }) {
+  readonly lifts: Lift[]; private moving: { mesh: THREE.Mesh; lift: Lift; side: number; y: number | null; floor: number }[] = [];
+  /** What has happened since it was last asked: words for the sounds, and where. */
+  heard: string[] = [];
+  constructor(scene: THREE.Scene, readonly at: THREE.Matrix4, readonly leaves: THREE.Object3D[], readonly floors: number, levels: number, private gate: { h: number }, private side: { h: number }) {
     this.back = at.clone().invert(); this.leaf = new THREE.Matrix4();
     const first = new Part(), each = new Part(), last = new Part(), lid = new Part(); lobby(first); core(first, FIRST, true, false, false); core(each, 0, false, false, false); core(last, 0, false, true, false); core(lid, 0, false, false, true); this.own = first; this.each = each;
     first.walls.push([-3, DOORWAY.x0, 0, 4, -0.03, 0], [DOORWAY.x1, 4, 0, 4, -0.03, 0]);
@@ -445,6 +456,17 @@ export class Stairwell implements Room {
     const wide: Box = [END - 0.01, SR + 0.01, -0.21, FH + 1.2, BACK - 0.01, 0.01], g1 = make(first, [END - 0.01, NICHE + 0.01, FOOT - 0.01, FIRST + FH + 1.2, BACK - 0.01, 0.03], [over]), g2 = make(each, wide, [below, above]), g3 = make(last, wide, [below, above]), g4 = make(lid, wide, [below]);
     const add = (g: THREE.BufferGeometry, y: number, floor: number) => { const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; o.matrix.copy(at).multiply(new THREE.Matrix4().makeTranslation(0, y, 0)); o.matrixWorldNeedsUpdate = true; o.castShadow = o.receiveShadow = false; scene.add(o); this.parts.push({ mesh: o, floor }); };
     add(g1, 0, 1); for (let k = 2; k <= floors + 1; k++) add(k > floors ? g4 : k === floors ? g3 : g2, FIRST + FH * (k - 1), k);
+    // the lifts: a cabin each, and a pair of leaves on every floor
+    const heights = (n: number, h: number) => Array.from({ length: n }, (_, i) => FIRST + h + FH * i), M2 = coat(true), free: Box = [-1e3, 1e3, -1e3, 1e3, -1e3, 1e3];
+    this.lifts = [new Lift({ ...LIFT_A, stops: heights(floors, 0) }, 2, levels, heights(floors + 1, 0)), new Lift({ ...LIFT_B, stops: heights(floors - 1, HALF) }, 0, levels, heights(floors + 1, HALF))];
+    const piece = (p: Part, near: ReturnType<typeof raise>[]) => { const b = build(p, free, near.flatMap((q) => q.solid), false); b.bake.lamps = new Float32Array([...p.lamps, ...near.flatMap((q) => q.lamps)]); jobs.push(b); return b.g; };
+    const hang = (g: THREE.BufferGeometry | THREE.Mesh, lift: Lift, side: number, y: number | null, floor: number) => { const o = g instanceof THREE.Mesh ? g : new THREE.Mesh(g, M2), own = new THREE.Group(); own.matrixAutoUpdate = false; o.castShadow = o.receiveShadow = false; own.add(o); scene.add(own); this.moving.push({ mesh: own as unknown as THREE.Mesh, lift, side, y, floor }); };
+    for (const [n, lift] of this.lifts.entries()) {
+      const { f, u } = lift.s, h = n ? HALF : 0, sets: [Part, number, Part[], number[]][] = [[first, FIRST, [over], [1]], [each, 0, [below, above], Array.from({ length: floors - 2 }, (_, i) => i + 2)], [last, 0, [below, above], n ? [] : [floors]]].map((q) => [q[0], q[1], (q[2] as any[]), q[3]] as any);
+      for (const [core_, base, near, at_] of sets) if (at_.length) for (const side of [-1, 1]) { const p = new Part(); leaf(p, f, u, base + h, side); const g = piece(p, [raise(core_, 0), ...(near as any)]); for (const k of at_) hang(g, lift, side, base ? 0 : FIRST + FH * (k - 1), k); }
+      hang(piece(lift.cabin, []), lift, 0, null, 0); lift.leaves.forEach((p, i) => hang(piece(p, [raise(lift.cabin, 0)]), lift, i ? 1 : -1, null, 0)); for (const o of lift.travelling) hang(o, lift, 0, null, 0);
+      for (const o of [lift.fixed, lift.calls]) { const own = new THREE.Group(); own.matrixAutoUpdate = false; own.matrix.copy(at); own.matrixWorldNeedsUpdate = true; own.add(o); scene.add(own); this.extra.push(own as unknown as THREE.Mesh); }
+    }
     const marks = prints(floors); for (const o of [marks.mesh, panes(floors)]) { o.matrixAutoUpdate = false; o.matrix.copy(at); o.matrixWorldNeedsUpdate = true; scene.add(o); this.extra.push(o); }
     const worker = new Worker(new URL('./bakeworker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = (e: MessageEvent<Baked[]>) => { e.data.forEach(({ light, aim }, i) => { const g = jobs[i].g, a = g.attributes.aim as THREE.BufferAttribute; (g.attributes.light as THREE.BufferAttribute).copyArray(light).needsUpdate = true; for (let v = 0; v < a.count; v++) a.setXYZ(v, aim[v * 3], aim[v * 3 + 1], aim[v * 3 + 2]); a.needsUpdate = true; }); marks.lit([{ g: g1, y: 0 }, ...Array.from({ length: floors - 1 }, (_, i) => ({ g: i + 2 === floors ? g3 : g2, y: FIRST + FH * (i + 1) }))]); worker.terminate(); this.lit = true; };
@@ -452,6 +474,18 @@ export class Stairwell implements Room {
   }
   lit = false;
   private local(x: number, z: number) { return this.v.set(x, 0, z).applyMatrix4(this.back); }
+  /** Puts cabins and leaves where they are now. */
+  private hoist() { for (const { mesh, lift, side, y, floor } of this.moving) { const o = lift.s.f.at(0, 0), a = lift.s.f.at(1, 0), s = side * lift.slide * (!floor || Math.abs(FIRST + FH * (floor - 1) + (lift === this.lifts[1] ? HALF : 0) - lift.y) < 0.1 ? 1 : 0); mesh.matrix.copy(this.at).multiply(this.shift.makeTranslation((a[0] - o[0]) * s, y ?? lift.y, (a[1] - o[1]) * s)); mesh.matrixWorldNeedsUpdate = true; } for (const l of this.lifts) if (l.goal !== undefined) l.calls.position.y = l.s.stops[l.goal]; }
+  private shift = new THREE.Matrix4();
+  /** The lift that carries whoever stands here. */
+  aboard(x: number, z: number, y: number) { const p = this.local(x, z); return this.lifts.find((l) => l.holds(p.x, p.z, y)); }
+  /** What `E` or a number does here, or null. */
+  offer(x: number, z: number, y: number): { text: string; press(n?: number): void } | null {
+    if (!this.has(x, z)) return null; const lift = this.aboard(x, z, y), p = this.local(x, z);
+    if (lift) { const n = lift.s.stops.length; return { text: lift.busy ? 'Лифт едет' : `1–${n} — выбрать этаж, E — следующий`, press: (k) => { if (k !== undefined && k >= n) return; if (k === undefined && lift.busy) return; lift.call(k ?? (lift.at + 1) % n); } }; }
+    for (const l of this.lifts) { const i = l.before(p.x, p.z, y); if (i >= 0) return { text: l.at === i && l.open > 0.5 ? 'Лифт здесь — заходите' : l.waits(i) ? 'Лифт едет' : 'E — вызвать лифт', press: (k) => { if (k === undefined) l.call(i); } }; }
+    return null;
+  }
   has(x: number, z: number) { const p = this.local(x, z); return (p.x > END && p.x < NICHE && p.z > BACK && p.z < -0.01) || (p.x > DOORWAY.x0 && p.x < DOORWAY.x1 && p.z > -0.02 && p.z < 0.5); }
   /** Deep enough inside for the rain to stay out. */
   deep(x: number, z: number) { return this.has(x, z) && this.local(x, z).z < -0.1; }
@@ -459,6 +493,7 @@ export class Stairwell implements Room {
   away(x: number, z: number) { const p = this.local(x, z); return Math.hypot(p.x - 0.6, p.z - 0.1); }
   near(x: number, z: number, y: number) { const p = this.local(x, z); return y < 0.9 && Math.hypot(p.x - 0.6, p.z - 0.1) < 1.7; }
   height(x: number, z: number, y: number) {
+    const ride = this.aboard(x, z, y); if (ride) return ride.y;
     const p = this.local(x, z), k = Math.max(0, Math.floor((y + 0.3 - FIRST) / FH)); let best = -1;
     const floor = (h: number) => { if (h <= y + 0.45 && h > best) best = h; }, slope = (a: number, b: number, v: number) => Math.max(0, Math.min(1, (v - a) / (b - a)));
     if (p.x > LL - 0.001) floor(p.z > -4.25 ? FOOT + (FIRST - FOOT) * slope(-2.45, -4.1, p.z) : FIRST);
@@ -472,26 +507,33 @@ export class Stairwell implements Room {
   }
   resolve(x: number, z: number, r: number, y: number) {
     const p = this.local(x, z); let px = p.x, pz = p.z, hit = false, nx = 0, nz = 0; const k = Math.floor((y + 0.05 - FIRST) / FH), dy = k >= 1 ? FIRST + k * FH : 0, walls = k >= 1 ? this.each.walls : this.own.walls;
-    const push = (b: Box) => {
-      if (y - dy + 1.5 < b[2] || y - dy + 0.35 > b[3]) return; const cx = Math.max(b[0], Math.min(b[1], px)), cz = Math.max(b[4], Math.min(b[5], pz)), dx = px - cx, dz = pz - cz, d = Math.hypot(dx, dz); if (d >= r) return;
+    const push = (b: Box, any = false) => {
+      if (!any && (y - dy + 1.5 < b[2] || y - dy + 0.35 > b[3])) return; const cx = Math.max(b[0], Math.min(b[1], px)), cz = Math.max(b[4], Math.min(b[5], pz)), dx = px - cx, dz = pz - cz, d = Math.hypot(dx, dz); if (d >= r) return;
       if (d > 1e-5) { px = cx + (dx / d) * r; pz = cz + (dz / d) * r; nx += dx / d; nz += dz / d; } else { const o = [px - b[0], b[1] - px, pz - b[4], b[5] - pz], i = o.indexOf(Math.min(...o)); if (i === 0) px = b[0] - r; else if (i === 1) px = b[1] + r; else if (i === 2) pz = b[4] - r; else pz = b[5] + r; }
       hit = true;
     };
-    for (let pass = 0; pass < 3; pass++) { for (const b of walls) push(b); if (k === this.floors - 1) push([SA, SR, 0, FH, EDGE, EDGE + 0.05]); if (this.swing < 0.7) push([DOORWAY.x0 - 0.1, DOORWAY.x1 + 0.1, 0, 3, 0.02, 0.16]); }
+    for (let pass = 0; pass < 3; pass++) { for (const b of walls) push(b); for (const l of this.lifts) for (const b of l.boxes(y)) push(b, true); if (k === this.floors - 1) push([SA, SR, 0, FH, EDGE, EDGE + 0.05]); if (this.swing < 0.7) push([DOORWAY.x0 - 0.1, DOORWAY.x1 + 0.1, 0, 3, 0.02, 0.16]); }
     const o = this.v.set(px, 0, pz).applyMatrix4(this.at), l = Math.hypot(nx, nz) || 1; return { x: o.x, z: o.z, nx: nx / l, nz: nz / l, hit };
   }
   /** Returns false while somebody stands in the doorway. */
-  toggle(x: number, z: number) { const p = this.local(x, z); if (this.open && p.z > -0.35 && p.z < 1.3 && p.x > DOORWAY.x0 - 0.3 && p.x < DOORWAY.x1 + 0.4) return false; this.open = !this.open; return true; }
+  toggle(x: number, z: number) { const p = this.local(x, z); if (this.open && p.z > -0.35 && p.z < 1.3 && p.x > DOORWAY.x0 - 0.3 && p.x < DOORWAY.x1 + 0.4) return false; this.open = !this.open; this.heard.push(this.open ? 'open' : ''); return true; }
   /** The leaf turns outwards on its right-hand hinges. */
   private pose() { const a = this.swing * 1.75, X = DOORWAY.x1 + 0.004, Z = 0.165; this.leaf.copy(this.at).multiply(new THREE.Matrix4().makeTranslation(X, 0, Z)).multiply(new THREE.Matrix4().makeRotationY(a)).multiply(new THREE.Matrix4().makeTranslation(-X, 0, -Z)); for (const o of this.leaves) { o.matrixAutoUpdate = false; o.matrix.copy(this.leaf); o.matrixWorldNeedsUpdate = true; } this.gate.h = this.swing > 0.7 ? 0 : 3; this.side.h = this.swing > 0.7 ? 3 : 0; }
   /** Ends of the open leaf in the world, for those outside. */
   static leafLine(at: THREE.Matrix4): [number, number, number, number] { const a = new THREE.Vector3(DOORWAY.x1, 0, 0.17).applyMatrix4(at), b = new THREE.Vector3(DOORWAY.x1 + 0.17, 0, 1.1).applyMatrix4(at); return [a.x, a.z, b.x, b.z]; }
-  turn(dt: number) {
-    const to = this.open ? 1 : 0; if (this.swing !== to) { const s = Math.sign(to - this.swing); this.swing = Math.max(0, Math.min(1, this.swing + s * dt * 1.1)); if ((to - this.swing) * s < 0) this.swing = to; this.pose(); }
+  /** Moves the door and the lifts, and whoever rides. */
+  turn(dt: number, who: { x: number; y: number; z: number; soft: number } | null = null) {
+    const p = who && this.has(who.x, who.z) ? this.local(who.x, who.z) : null, px = p?.x ?? 0, pz = p?.z ?? 0;
+    for (const l of this.lifts) {
+      const was = l.y, rides = !!p && l.holds(px, pz, who!.y), [u, d] = p ? l.frame(px, pz) : [9, 9], sound = l.update(dt, !!p && Math.abs(who!.y - l.y) < 0.8 && Math.abs(u) < 0.62 && d > -0.42 && d < 0.2);
+      if (rides) { who!.y += l.y - was; who!.soft += l.y - was; } if (sound) this.heard.push(`${sound} ${this.lifts.indexOf(l)}`);
+    }
+    this.hoist();
+    const to = this.open ? 1 : 0; if (this.swing !== to) { const s = Math.sign(to - this.swing); this.swing = Math.max(0, Math.min(1, this.swing + s * dt * 1.1)); if ((to - this.swing) * s <= 0) { this.swing = to; if (!to) this.heard.push('slam'); } this.pose(); }
   }
   /** Shows the floors that can be seen from (x, y, z), y being the feet. */
   look(x: number, y: number, z: number) {
     const p = this.local(x, z), inside = p.x > END && p.x < NICHE && p.z > BACK - 0.2 && p.z < 0, k = inside ? Math.max(1, Math.floor((y - FIRST) / FH) + 1) : 1, close = inside || (this.swing > 0 && p.lengthSq() < 45 * 45 && p.z > 0);
-    for (const o of this.parts) o.mesh.visible = close && Math.abs(o.floor - k) <= (inside ? 2 : 1); for (const o of this.extra) o.visible = close;
+    for (const o of this.parts) o.mesh.visible = close && Math.abs(o.floor - k) <= (inside ? 2 : 1); for (const o of this.extra) o.visible = close; for (const o of this.moving) o.mesh.visible = close && (!o.floor || Math.abs(o.floor - k) <= (inside ? 2 : 1));
   }
 }

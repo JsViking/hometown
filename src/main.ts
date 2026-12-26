@@ -219,6 +219,7 @@ async function boot() {
   const look = { yaw: driving.yaw + Math.PI + 0.5, pitch: 0.16 };
   /** Is the cat closer than the door? */
   const byCat = () => cat.near(player.x, player.z, player.y) && (!stairs.near(player.x, player.z, player.y) || cat.away(player.x, player.z) < stairs.away(player.x, player.z));
+  const indoors = () => stairs.deep(player.x, player.z);
   const enter = () => {
     if (driving) {
       const c = driving, s = Math.sin(c.yaw), k = Math.cos(c.yaw);
@@ -230,6 +231,8 @@ async function boot() {
     } else {
       if (byCat()) { cat.stroke(); sound.purr(); return; }
       if (stairs.near(player.x, player.z, player.y)) { if (!stairs.toggle(player.x, player.z)) hud.toast('Отойдите от двери'); return; }
+      const lift = stairs.offer(player.x, player.z, player.y); if (lift) { sound.indoors('press', 1); lift.press(); return; }
+      if (indoors()) return;
       const c = cars.nearest(player.x, player.z, 2.6);
       if (!c) { const toy = life.near(player.x, player.z); return toy ? toy.push() : hud.toast('Рядом нет машины'); }
       driving = c; look.yaw = c.yaw + Math.PI; look.pitch = 0.16; idle = 9;
@@ -240,6 +243,7 @@ async function boot() {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
     if (!e.repeat) {
       if (e.code === 'KeyE') enter();
+      const floor = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (floor && !driving && stairs.aboard(player.x, player.z, player.y)) { sound.indoors('press', 1); stairs.offer(player.x, player.z, player.y)?.press(+floor[1] - 1); }
       if (e.code === 'KeyV' && driving) { first = (first + 1) % 3; if (first === 2) look.yaw = driving.yaw + Math.PI; hud.toast(['Вид снаружи', 'Вид с капота', 'Вид с места водителя'][first]); }
       if (e.code === 'KeyM') hud.toggleMap();
       if (e.code === 'KeyN') hud.toast(sound.toggle() ? 'Звук выключен' : 'Звук включён');
@@ -334,12 +338,21 @@ async function boot() {
   let wiped = 0, last = performance.now(), acc = 0, frames = 0, fpsAt = last, fps = 0;
   const frame = (dt: number) => {
     acc = Math.min(acc + dt, 0.1);
+    const fromX = player.x, fromZ = player.z;
     while (acc >= 1 / 120) { step(1 / 120); acc -= 1 / 120; }
+    stairs.turn(dt, driving ? null : player);
+    const inside = !driving && indoors();
+    if (playing) {
+      const far = stairs.away(player.x, player.z), heard = stairs.heard.splice(0), hear = (y: number) => 1 / (1 + (Math.abs(player.y - y) / 3) ** 2) * (inside ? 1 : stairs.open ? 0.25 / (1 + far * far / 9) : 0);
+      for (const h of heard) { const [what, n] = h.split(' '); sound.indoors(what, n ? hear(stairs.lifts[+n].y) : inside ? 1 : 0.7 / (1 + (far / 5) ** 2)); }
+      const lift = stairs.lifts.reduce((a, b) => (a.v * hear(a.y) >= b.v * hear(b.y) ? a : b));
+      sound.stairwell(inside ? Math.hypot(player.x - fromX, player.z - fromZ) : 0, keys.has('ShiftLeft') || keys.has('ShiftRight'), !!stairs.aboard(player.x, player.z, player.y), lift.v, hear(lift.y));
+    }
     view(dt);
     const c = driving;
-    if (playing) sound.update(c, c ? cars.speed(c) : 0, !!c && under.grass(c.x, c.z), first > 0, keys.has('KeyH'), FALL.value);
+    if (playing) sound.update(c, c ? cars.speed(c) : 0, !!c && under.grass(c.x, c.z), first > 0, keys.has('KeyH'), FALL.value * (inside ? 0.3 : 1));
     for (const q of cars.list) q.jolt = q.hit = 0; // heard and seen once
-    weather.update(dt); stairs.turn(dt);
+    weather.update(dt);
     wiped = FALL.value > 0.05 && c ? (wiped + dt / 1.5) % 1 : 0;
     cars.wipe(FALL.value > 0.05 ? c : null, wiped);
     SHELTER.value = c && first ? (first === 2 ? 2 : 1) : 0.5; SEATED.value = c && first === 2 ? 1 : 0;
@@ -355,7 +368,7 @@ async function boot() {
     place(c ?? lit); if (lights) aim(c ?? lit, cars.list, col);
     if (cat.update(dt, camera.position, !c) && playing) sound.meow();
     const wings = life.update(dt, camera.position, { x: at.x, z: at.z, far: c ? (pace > 0.8 ? 5 + pace * 0.45 : 0) : keys.has('ShiftLeft') || keys.has('ShiftRight') ? 5.5 : 3 }), wet = spray.update(dt, c);
-    if (playing) { sound.wings(wings * (c ? 0.5 : 1)); sound.splash(wet); sound.birdsong(dt, (1 - FALL.value) * (c ? 0.35 : 1)); }
+    if (playing) { sound.wings(wings * (c ? 0.5 : 1)); sound.splash(wet); sound.birdsong(dt, (1 - FALL.value) * (c ? 0.35 : inside ? 0.12 : 1)); }
     LEAN.value.set(0.1 - (c?.vx ?? 0) * 0.07, 0, 0.05 - (c?.vz ?? 0) * 0.07);
     draw();
   };
@@ -396,7 +409,7 @@ async function boot() {
   const refreshHud = () => {
     const at = driving ?? player;
     hud.update({ x: at.x, z: at.z, yaw: driving ? driving.yaw : look.yaw + Math.PI, look: look.yaw + Math.PI, kmh: driving ? Math.abs(cars.speed(driving)) * 3.6 : null,
-      hint: driving ? (Math.abs(cars.speed(driving)) < 3 ? 'E — выйти' : '') : byCat() ? 'E — погладить котика' : stairs.near(player.x, player.z, player.y) ? (stairs.open ? 'E — закрыть дверь' : 'E — открыть дверь') : cars.nearest(player.x, player.z, 2.6) ? 'E — сесть в машину' : life.near(player.x, player.z)?.text ?? '', fps, gpu: isGPU });
+      hint: driving ? (Math.abs(cars.speed(driving)) < 3 ? 'E — выйти' : '') : byCat() ? 'E — погладить котика' : stairs.near(player.x, player.z, player.y) ? (stairs.open ? 'E — закрыть дверь' : 'E — открыть дверь') : stairs.offer(player.x, player.z, player.y)?.text ?? (indoors() ? '' : undefined) ?? (cars.nearest(player.x, player.z, 2.6) ? 'E — сесть в машину' : undefined) ?? life.near(player.x, player.z)?.text ?? '', fps, gpu: isGPU });
   };
   // finish compiling before showing the start button, so the first steps do not stutter
   counting = true; compile(); report();
