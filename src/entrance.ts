@@ -1,6 +1,7 @@
 // Entrances of 2 к2 after close photos: a wide steel door set with a teal transom, an intercom and stickers, a notice board on the white cross wall,
 // ochre plaster, a lamp on its conduit under the canopy, paved landing and steps, and a ramp of expanded metal.
 import * as THREE from 'three/webgpu';
+import { DOORWAY } from './stairwell';
 import { T, box, cyl, merge, paint, painted, instanced, noiseTexture } from './util';
 import { AMOUNT, layer, nearby, onBox, toView } from './textures';
 import { plate, Sheet, fit, pill, type Cell, type Pen } from './busstop';
@@ -19,18 +20,21 @@ const tube = (pts: [number, number, number][], r: number, c: number, seg = 40, r
 
 function walls() {
   const g: G[] = [], roof = (w: number, h: number, y: number) => { const s = new THREE.Shape(([[-2.5, 0], [2.8, 0], [w + 0.3, 2.3], [w + 0.3, 3], [-w, 3], [-w, 2.3]] as const).map(([x, z]) => new THREE.Vector2(x, z))); return new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, y + h, 0); };
-  g.push(paint(roof(3.02, 0.06, TOP), WHITE), box(R - L, TOP, 0.1, (L + R) / 2, TOP / 2, 0.03, OCHRE), box(WALL[1] - WALL[0], TOP - F + 0.02, DEEP, (WALL[0] + WALL[1]) / 2, (TOP + F) / 2, DEEP / 2, WHITE));
+  g.push(paint(roof(3.02, 0.06, TOP), WHITE), box(WALL[1] - WALL[0], TOP - F + 0.02, DEEP, (WALL[0] + WALL[1]) / 2, (TOP + F) / 2, DEEP / 2, WHITE));
   g.push(box(X(940) - X(28) + 0.04, 0.05, 0.03, (X(28) + X(940)) / 2, TOP - 0.022, 0.09, WHITE)); // the white strip over the door
   const fascia = [paint(roof(3.1, 0.36, TOP + 0.06), 0x7d848a), paint(roof(3.14, 0.035, TOP + 0.42), 0x62686d), paint(roof(3.115, 0.02, TOP + 0.07), 0x666d72)];
   for (const x of [-1.6, -0.1, 1.4, 2.9]) fascia.push(box(0.012, 0.34, 0.01, x, TOP + 0.24, 3.0, 0x5d6469));
-  return { plaster: merge(g), fascia: merge(fascia) };
+  // the sheet of plaster round the doors: whole, or open behind the leaf of entrance 4
+  const sheet = (x0: number, x1: number, y0: number, y1: number) => box(x1 - x0, y1 - y0, 0.1, (x0 + x1) / 2, (y0 + y1) / 2, 0.03, OCHRE), D = DOORWAY;
+  return { plaster: merge(g), fascia: merge(fascia), whole: sheet(L, R, 0, TOP), open: merge([sheet(L, D.x0, 0, TOP), sheet(D.x1, R, 0, TOP), sheet(D.x0, D.x1, 0, F), sheet(D.x0, D.x1, D.top, TOP)]) };
 }
 
 /** Everything of painted steel on the wall; what is not grey paint goes to `rest`. */
 function doors() {
-  const g: G[] = [], rest: G[] = [], glass: G[] = [], PAINT = 0xffffff;
-  const flat = (x0: number, x1: number, y0: number, y1: number, z: number, d: number, bevel = 0.003) => g.push(paint(plate(x1 - x0, y1 - y0, d, 0.003, bevel).translate((x0 + x1) / 2, (y0 + y1) / 2, z - d / 2), PAINT));
-  rest.push(box(X(938) - X(30), Y(30) - F, 0.03, (X(28) + X(940)) / 2, (Y(30) + F) / 2, 0.085, 0x101112));
+  const g: G[] = [], leaf: G[] = [], locks: G[] = [], rest: G[] = [], glass: G[] = [], PAINT = 0xffffff;
+  const flat = (x0: number, x1: number, y0: number, y1: number, z: number, d: number, bevel = 0.003, to = g) => to.push(paint(plate(x1 - x0, y1 - y0, d, 0.003, bevel).translate((x0 + x1) / 2, (y0 + y1) / 2, z - d / 2), PAINT));
+  const dark = (x0: number, x1: number, y0: number, y1: number) => box(x1 - x0, y1 - y0, 0.03, (x0 + x1) / 2, (y0 + y1) / 2, 0.085, 0x101112), D = DOORWAY;
+  const whole = dark(X(30), X(938), F, Y(30)), open = merge([dark(X(30), D.x0, F, Y(30)), dark(D.x1, X(938), F, Y(30)), dark(D.x0, D.x1, D.top, Y(30))]);
   // frame, the band between the leaves and the transom, the transom's bars
   flat(X(28), X(56), F, Y(28), 0.165, 0.09); flat(X(908), X(940), F, Y(28), 0.165, 0.09); flat(X(56), X(908), Y(97), Y(28), 0.165, 0.09); flat(X(56), X(908), Y(249), Y(243), 0.165, 0.09, 0.002);
   flat(X(57), X(77), Y(242), Y(97), 0.16, 0.06); flat(X(471), X(509), Y(242), Y(97), 0.16, 0.06); flat(X(894), X(907), Y(242), Y(97), 0.16, 0.06);
@@ -39,12 +43,12 @@ function doors() {
     flat(X(a), X(b), Y(105), Y(97), 0.142, 0.03, 0.002); flat(X(a), X(b), Y(242), Y(234), 0.142, 0.03, 0.002); flat(X(a), X(a + 7), Y(234), Y(105), 0.142, 0.03, 0.002); flat(X(b - 7), X(b), Y(234), Y(105), 0.142, 0.03, 0.002);
   }
   // the left panel, the leaf, the right panel; a rusty sill
-  flat(X(57.5), X(271.5), F + 0.012, Y(251), 0.153, 0.05); flat(X(275), X(696), F + 0.028, Y(253), 0.158, 0.05); flat(X(699.5), X(906.5), F + 0.012, Y(251), 0.153, 0.05);
+  flat(X(57.5), X(271.5), F + 0.012, Y(251), 0.153, 0.05); flat(X(275), X(696), F + 0.028, Y(253), 0.158, 0.05, 0.003, leaf); flat(X(699.5), X(906.5), F + 0.012, Y(251), 0.153, 0.05);
   rest.push(box(X(938) - X(30), 0.022, 0.12, (X(28) + X(940)) / 2, F + 0.008, 0.12, 0x6b4a38));
   // the cover of the lock and the pull bent from a strip; a keyhole
-  flat(X(243), X(300), Y(783), Y(652), 0.17, 0.012, 0.002); flat(X(222), X(243), Y(790), Y(651), 0.232, 0.008, 0.002);
-  for (const x of [X(222), X(243)]) g.push(paint(plate(0.075, Y(651) - Y(790), 0.005, 0.02, 0.001).rotateY(Math.PI / 2).translate(x, (Y(651) + Y(790)) / 2, 0.195), PAINT));
-  rest.push(paint(new THREE.CylinderGeometry(0.008, 0.008, 0.006, 14).rotateX(Math.PI / 2).translate(X(257), Y(709), 0.172), 0x0b0b0c), paint(new THREE.CylinderGeometry(0.004, 0.004, 0.006, 10).rotateX(Math.PI / 2).translate(X(257), Y(738), 0.172), 0x0b0b0c));
+  flat(X(243), X(300), Y(783), Y(652), 0.17, 0.012, 0.002, leaf); flat(X(222), X(243), Y(790), Y(651), 0.232, 0.008, 0.002, leaf);
+  for (const x of [X(222), X(243)]) leaf.push(paint(plate(0.075, Y(651) - Y(790), 0.005, 0.02, 0.001).rotateY(Math.PI / 2).translate(x, (Y(651) + Y(790)) / 2, 0.195), PAINT));
+  locks.push(paint(new THREE.CylinderGeometry(0.008, 0.008, 0.006, 14).rotateX(Math.PI / 2).translate(X(257), Y(709), 0.172), 0x0b0b0c), paint(new THREE.CylinderGeometry(0.004, 0.004, 0.006, 10).rotateX(Math.PI / 2).translate(X(257), Y(738), 0.172), 0x0b0b0c));
   for (const [a, b] of [[345, 405], [515, 573], [980, 1037]]) { const m = (Y(a) + Y(b)) / 2, h = (Y(a) - Y(b)) / 2 - 0.002; g.push(cyl(0.0115, 0.0115, h, X(698), m + h / 2 + 0.001, 0.168, PAINT, 16), cyl(0.0115, 0.0115, h, X(698), m - h / 2 - 0.001, 0.168, PAINT, 16)); rest.push(cyl(0.0075, 0.0075, 2 * h + 0.008, X(698), m, 0.168, 0x33363a, 12)); }
   // the side door behind the lattice
   flat(-2.12, -2.05, F, F + 2.1, 0.13, 0.05); flat(-1.13, -1.06, F, F + 2.1, 0.13, 0.05); flat(-2.05, -1.13, F + 2.03, F + 2.1, 0.13, 0.05); flat(-2.045, -1.135, F + 0.015, F + 2.025, 0.118, 0.035); rest.push(box(1.0, 2.05, 0.02, -1.59, F + 1.04, 0.083, 0x101112));
@@ -55,7 +59,7 @@ function doors() {
   for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) rest.push(paint(new THREE.CylinderGeometry(0.0072, 0.0078, 0.007, 16).rotateX(Math.PI / 2).translate(X(160 + c * 11.5), Y(572 + r * 8.2), 0.18), (r + c) % 4 === 2 ? 0xc6cbd6 : 0x5a78c4));
   rest.push(paint(new THREE.CylinderGeometry(0.0075, 0.0075, 0.005, 18).rotateX(Math.PI / 2).translate(X(172), Y(605), 0.179), 0xb0b2b3)); for (const [a, b] of [[150, 531], [194, 531], [150, 616], [194, 616]]) rest.push(paint(new THREE.CylinderGeometry(0.003, 0.003, 0.004, 10).rotateX(Math.PI / 2).translate(X(a), Y(b), 0.178), 0xd0d2d2));
   rest.push(paint(plate(X(122) - X(87), Y(443) - Y(514), 0.03, 0.008, 0.003).translate(X(104.5), Y(478.5), 0.168), 0x0d0e10), paint(plate(0.05, 0.1, 0.006, 0.006, 0.002).translate(X(104.5), Y(474), 0.186), 0x1c1e21), paint(new THREE.SphereGeometry(0.0095, 18, 10).scale(1, 1, 0.4).translate(X(104.5), Y(466), 0.189), 0x05070c), paint(new THREE.CylinderGeometry(0.008, 0.008, 0.004, 18).rotateX(Math.PI / 2).translate(X(104.5), Y(483), 0.189), 0xf1f3f2));
-  return { steel: merge(g), rest, glass: merge(glass) };
+  return { steel: merge(g), leaf: merge(leaf), locks: merge(locks), whole, open, rest, glass: merge(glass) };
 }
 
 /** Lamp, wires, lattice, handrail, frame of the notice board and of the ramp. */
@@ -173,12 +177,17 @@ function meshSheet(width: number, long: number) {
 }
 
 export function buildEntrances(scene: THREE.Scene, at: THREE.Matrix4[], numbers: ({ ref: number; flats: string } | undefined)[]) {
-  const { plaster: skin, fascia } = walls(), { steel, rest, glass } = doors(), { plain, metal, mesh } = fittings(), add = (o: THREE.Object3D) => scene.add(o);
+  const { plaster: skin, fascia, whole: wall, open: gap } = walls(), { steel, leaf, locks, whole, open, rest, glass } = doors(), { plain, metal, mesh } = fittings(), add = (o: THREE.Object3D) => scene.add(o);
   // entrance 4 is painted in two colours, 1 in one; the others are not in the photos and take turns
   const two = at.filter((_, i) => numbers[i] && [3, 4, 6].includes(numbers[i]!.ref)), one = at.filter((m) => !two.includes(m)), dull = painted(0.5, 0.1);
   dull.emissiveNode = lampLight(colourOf());
-  add(instanced(skin, plaster(), at)); add(instanced(fascia, painted(0.5, 0.15), at)); add(instanced(stairs(), paving(), at));
-  for (const [list, m] of [[one, false], [two, true]] as const) if (list.length) add(instanced(steel, enamel(m), list));
+  const render = plaster(), four = at.filter((_, i) => numbers[i]?.ref === 4), others = at.filter((m) => !four.includes(m)), leaves: THREE.Object3D[] = [];
+  add(instanced(skin, render, at)); add(instanced(wall, render, others)); add(instanced(gap, render, four)); add(instanced(merge([whole, locks]), dull, others)); add(instanced(open, dull, four)); add(instanced(fascia, painted(0.5, 0.15), at)); add(instanced(stairs(), paving(), at));
+  for (const [list, m] of [[one, false], [two, true]] as const) if (list.length) {
+    const skin = enamel(m), shut = list.filter((x) => others.includes(x)); add(instanced(steel, skin, list)); if (shut.length) add(instanced(leaf, skin, shut));
+    // the leaf of entrance 4 turns
+    if (shut.length < list.length) for (const o of [new THREE.Mesh(leaf, skin), new THREE.Mesh(locks, dull)]) { o.castShadow = o.receiveShadow = true; add(o); leaves.push(o); }
+  }
   add(instanced(merge([...rest, ...plain]), dull, at)); add(instanced(metal, painted(0.34, 0.7), at)); add(instanced(mesh, meshSheet(RAMP[1] - RAMP[0], Math.hypot(F, RUN)), at));
   // the transom: greenish walls of the lobby behind dusty glass
   const pane = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.09, color: 0x1c2c2a }), { positionGeometry: p, mix, vec3, smoothstep, texture } = T, up = smoothstep(Y(241), Y(98), p.y), n = texture(noiseTexture(), p.xy.mul(T.vec2(0.35, 0.8)));
@@ -195,4 +204,5 @@ export function buildEntrances(scene: THREE.Scene, at: THREE.Matrix4[], numbers:
   const t = new THREE.CanvasTexture(sheet.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;
   const print = new THREE.MeshStandardNodeMaterial({ map: t, roughness: 0.32 }); print.emissiveNode = lampLight(T.texture(t).rgb);
   add(instanced(merge(paper), print, at, false)); names.forEach((g, i) => { if (g) add(instanced(g, print, [at[i]], false)); });
+  return leaves;
 }

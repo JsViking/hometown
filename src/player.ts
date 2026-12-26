@@ -18,10 +18,11 @@ export class Player {
     this.vx += (mx * top - this.vx) * k; this.vz += (mz * top - this.vz) * k;
     if (jump && this.onFloor) { this.vy = 4.6; this.onFloor = false; }
     this.vy -= 13 * dt; this.y += this.vy * dt;
-    const h = col.resolve(this.x + this.vx * dt, this.z + this.vz * dt, 0.32, Math.max(this.y, STRIDE));
+    const room = (x: number, z: number) => (col.room?.has(x, z) ? col.room : null), to = room(this.x + this.vx * dt, this.z + this.vz * dt) ?? col;
+    const h = to.resolve(this.x + this.vx * dt, this.z + this.vz * dt, 0.32, Math.max(this.y, STRIDE));
     [this.x, this.z] = cars.pushOut(h.x, h.z, 0.3, this.y);
     // stay on the floor when it slopes down, fall when it ends
-    const y = col.height(this.x, this.z);
+    const y = room(this.x, this.z)?.height(this.x, this.z, this.y) ?? col.height(this.x, this.z);
     if (this.y <= y || (this.onFloor && this.y - y < 0.3)) { this.y = y; this.vy = 0; this.onFloor = true; } else this.onFloor = false;
     this.soft += (this.y - this.soft) * Math.min(1, dt * (this.onFloor ? 13 : 60));
   }

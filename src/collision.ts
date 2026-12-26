@@ -2,6 +2,8 @@ interface Seg { ax: number; az: number; bx: number; bz: number; h: number }
 interface Disc { x: number; z: number; r: number }
 /** Something to walk on: from `a` to `b` along its middle, `w` metres to each side, rising from ya to yb. */
 interface Floor { ax: number; az: number; ux: number; uz: number; l: number; w: number; ya: number; yb: number }
+/** A place with floors above each other, walked by its own rules. */
+export interface Room { has(x: number, z: number): boolean; height(x: number, z: number, y: number): number; resolve(x: number, z: number, r: number, y: number): Hit }
 export interface Hit { x: number; z: number; nx: number; nz: number; hit: boolean }
 
 const CELL = 8;
@@ -11,6 +13,8 @@ export class Collision {
   private segs = new Map<number, Seg[]>();
   private discs = new Map<number, Disc[]>();
   private floors: Floor[] = [];
+  /** The stairwell one can go into. */
+  room: Room | null = null;
   /** Height of the bare ground; set once the roads are known. */
   ground: (x: number, z: number) => number = () => 0;
   private key(cx: number, cz: number) { return (cx + 512) * 4096 + (cz + 512); }
@@ -25,6 +29,7 @@ export class Collision {
       seen.add(k);
       (this.segs.get(k) ?? this.segs.set(k, []).get(k)!).push(s);
     }
+    return s;
   }
   ring(pts: [number, number][], h: number) {
     pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; this.segment(p[0], p[1], q[0], q[1], h); });

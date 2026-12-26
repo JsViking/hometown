@@ -10,6 +10,7 @@ import { walls10, LOBBY_DEPTH, OFFICE_10 } from './house10';
 import { walls7, boxLoggia, roundBalcony, taken7, foot7, DEEP_7, ROUND_FROM } from './house7';
 import { SIDE_DOORS, entranceAt } from './yard';
 import { buildEntrances } from './entrance';
+import { DOORWAY, Stairwell } from './stairwell';
 import { shopAt } from './frontshops';
 import { flatGlass } from './rooms';
 import { buildEndCorner, buildEnds, type End } from './endwall';
@@ -290,6 +291,15 @@ function sideDoor(color: number) {
   return merge(g);
 }
 
+/** Where the doorway of entrance 4 of 2 к2 cuts a piece of wall that starts at (x, z) and runs along d: metres along it. */
+function doorOf4(x: number, z: number, dx: number, dz: number, w: number): [number, number] | undefined {
+  // the middle of the stairwell of entrance 4; the axis of the entrance looks against the run of the wall
+  const door = STAIR_4.at; if (!door) return;
+  const s = (door[0] - x) * dx + (door[1] - z) * dz, a = Math.max(0, s - DOORWAY.x1), b = Math.min(w, s - DOORWAY.x0); return b > a ? [a, b] : undefined;
+}
+/** The foot of entrance 4, worked out before the walls are put together. */
+const STAIR_4: { at?: P2 } = {};
+
 /** Drops points that lie on a straight line, so a facade split into sections becomes one wall. */
 function simplify(ring: P2[]) {
   return ring.filter((p, i) => {
@@ -371,12 +381,22 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
 
     const rings = [simplify(b.outer), ...b.holes.map(simplify)];
     const own = b.style === 'campus' || b.style === 'garden'; // their walls are made by hand in school.ts and garden.ts
-    if (!own && inPlay(cx, cz, 120)) rings.forEach((r) => col.ring(st !== STYLES.ribbed ? r : r.flatMap((p, i): P2[] => {
+    if (!own && b.num !== '2 к2' && inPlay(cx, cz, 120)) rings.forEach((r) => col.ring(st !== STYLES.ribbed ? r : r.flatMap((p, i): P2[] => {
       // the entrance of house 6 lies in a recess
       const q = r[(i + 1) % r.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / l, uz = (q[1] - p[1]) / l;
       if (l < 30 || ux < 0) return [p];
       return [p, ...([[5, 0], [5, RECESS], [7, RECESS], [7, 0]] as const).map(([k, d]): P2 => [p[0] + (ux * l * k) / 12 - uz * d, p[1] + (uz * l * k) / 12 + ux * d])];
     }), H));
+    if (b.num === '2 к2') {
+      // one side has the doorway of entrance 4 in it
+      const foot = rings[0];
+      foot.forEach((p, i) => {
+        const q = foot[(i + 1) % foot.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), dx = (q[0] - p[0]) / L, dz = (q[1] - p[1]) / L, n = Math.max(1, Math.round(Math.round(L / st.bay) / st.yard.length)) * st.yard.length;
+        if (L > 20 && dz < 0) for (let k = 0; k < n; k++) { const s = ((k + 0.5) * L) / n; if (st.yard[k % st.yard.length] === 'S' && entranceAt(p[0] + dx * s, p[1] + dz * s)?.ref === 4) STAIR_4.at = [p[0] + dx * (s - PORCH_SHIFT), p[1] + dz * (s - PORCH_SHIFT)]; }
+        const gap = L > 20 && dz < 0 ? doorOf4(p[0], p[1], dx, dz, L) : undefined;
+        for (const [a, c] of gap ? [[0, gap[0]], [gap[1], L]] : [[0, L]]) col.segment(p[0] + dx * a, p[1] + dz * a, p[0] + dx * c, p[1] + dz * c, H);
+      });
+    }
     let labelled = 0, flats: Balconies | undefined;
     if (!own) rings.forEach((ring, ri) => ring.forEach((p, i) => {
       const q = ring[(i + 1) % ring.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -410,7 +430,10 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
         const open = ch === 'O', deep = open ? RECESS : 0, x0 = p[0] + dx * from - nx * deep, z0 = p[1] + dz * from - nz * deep, x1 = x0 + dx * w, z1 = z0 + dz * w;
         const belt = H - (ten ? st.top : 0);
         const rows: Row[] = st.free ? rowsOf(st, b.levels, H, ch) : ten ? [[0, belt, kind], [belt, H, WHITE_TILES]] : [[0, H, kind]];
-        for (const [Y0, Y1, look, tone] of rows) for (const [X, Y, Z, U] of [[x0, Y0, z0, 0], [x0, Y1, z0, 0], [x1, Y1, z1, w], [x0, Y0, z0, 0], [x1, Y1, z1, w], [x1, Y0, z1, w]]) {
+        // the wall is open behind the door of entrance 4, into which one can go
+        const hole = b.num === '2 к2' && yard && long ? doorOf4(x0, z0, dx, dz, w) : undefined;
+        const pieces = hole ? [[0, hole[0], 0, H], [hole[1], w, 0, H], [hole[0], hole[1], 0, 0.48], [hole[0], hole[1], DOORWAY.top, H]].filter(([a, c]) => c - a > 0.001) : undefined;
+        for (const [u0, u1, Y0, Y1, look, tone] of pieces ? pieces.map(([a, c, d, e]) => [a, c, d, e, kind, undefined] as const) : rows.map(([a, c, k, t]) => [0, w, a, c, k, t] as const)) for (const [X, Y, Z, U] of [[x0 + dx * u0, Y0, z0 + dz * u0, u0], [x0 + dx * u0, Y1, z0 + dz * u0, u0], [x0 + dx * u1, Y1, z0 + dz * u1, u1], [x0 + dx * u0, Y0, z0 + dz * u0, u0], [x0 + dx * u1, Y1, z0 + dz * u1, u1], [x0 + dx * u1, Y0, z0 + dz * u1, u1]]) {
           out.position.push(X, Y, Z); out.normal.push(nx, 0, nz); out.face.push(U, Y, w, look);
           out.grid.push(st.fh, open ? 0 : st.plinth, open ? 0 : st.seams, !near && ch !== '_' && !(blue && ch === 'S') ? 1 : b.num === '2 к2' && yard && long ? -1 : 0);
           out.base.push(...(open ? [0.76, 0.78, 0.79] : tone ?? base)); out.accent.push(...accent); out.plinthC.push(...plinthC);
@@ -613,6 +636,10 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
     const west = Math.atan2(-0.9527, 0.304), front = (x: number, z: number, side: number) => (s: number, o: number): P2 => [x + 0.304 * s - side * 0.9527 * o, z + 0.9527 * s + side * 0.304 * o];
     buildEndCorner(scene, col, front(-20.4, -64.25, 1), west, front(-10.72, -67.35, -1), west + Math.PI);
   }
-  buildEntrances(scene, porches, porches.map((m) => entranceAt(m.elements[12], m.elements[14])));
+  const leaves = buildEntrances(scene, porches, porches.map((m) => entranceAt(m.elements[12], m.elements[14])));
+  const at = porches.find((m) => entranceAt(m.elements[12], m.elements[14])?.ref === 4)!, away = (x: number) => { const v = new THREE.Vector3(x, 0, 0).applyMatrix4(at); return [v.x, v.z] as const; };
+  const stairs = new Stairwell(scene, at, leaves, 4, col.segment(...away(DOORWAY.x0), ...away(DOORWAY.x1), 3), col.segment(...Stairwell.leafLine(at), 0));
+  col.room = stairs;
   scene.add(instanced(porchBlue.solid, stoneMat, porchesBlue), instanced(porchBlue.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesBlue, false), instanced(porchTen.solid, stoneMat, porchesTen), instanced(porchTen.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesTen, false), instanced(yardBench(), benchMat, benches), instanced(slatBench(), benchMat, benchesWhite));
+  return stairs;
 }

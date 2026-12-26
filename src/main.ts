@@ -95,7 +95,7 @@ async function boot() {
   const col = new Collision();
   const tick = () => new Promise((r) => setTimeout(r, 0));
   hud.progress('Строю дома…'); await tick();
-  buildBuildings(scene, col); buildProps(scene, col); mergeSigns(scene); drape(scene); buildHorizon(scene, { color: hazy, amount: FOG.amount });
+  const stairs = buildBuildings(scene, col); buildProps(scene, col); mergeSigns(scene); drape(scene); buildHorizon(scene, { color: hazy, amount: FOG.amount });
 
   // ---- rendering: normals + depth first, then ambient occlusion feeds the lit pass
   let quality = Number(localStorage.getItem('quality') ?? 1);
@@ -224,6 +224,7 @@ async function boot() {
       player.x = c.x + k * side * 1.5; player.z = c.z - s * side * 1.5; player.yaw = c.yaw; player.y = player.soft = col.height(player.x, player.z);
       c.steer = 0; driving = null; look.yaw = c.yaw + Math.PI; look.pitch = 0;
     } else {
+      if (stairs.near(player.x, player.z, player.y)) { if (!stairs.toggle(player.x, player.z)) hud.toast('Отойдите от двери'); return; }
       const c = cars.nearest(player.x, player.z, 2.6);
       if (!c) { const toy = life.near(player.x, player.z); return toy ? toy.push() : hud.toast('Рядом нет машины'); }
       driving = c; look.yaw = c.yaw + Math.PI; look.pitch = 0.16; idle = 9;
@@ -333,7 +334,7 @@ async function boot() {
     const c = driving;
     if (playing) sound.update(c, c ? cars.speed(c) : 0, !!c && under.grass(c.x, c.z), first > 0, keys.has('KeyH'), FALL.value);
     for (const q of cars.list) q.jolt = q.hit = 0; // heard and seen once
-    weather.update(dt);
+    weather.update(dt); stairs.turn(dt);
     wiped = FALL.value > 0.05 && c ? (wiped + dt / 1.5) % 1 : 0;
     cars.wipe(FALL.value > 0.05 ? c : null, wiped);
     SHELTER.value = c && first ? (first === 2 ? 2 : 1) : 0.5; SEATED.value = c && first === 2 ? 1 : 0;
@@ -364,7 +365,12 @@ async function boot() {
     csm.lights.forEach((l, i) => ((l as any).shadow.autoUpdate = auto[i]));
     rear.position.y -= up;
   };
+  const BEAMS = AIR.sun.value;
   const draw = () => {
+    stairs.look(camera.position.x, camera.position.y - 1, camera.position.z);
+    // neither rain nor sunbeams reach in there
+    const indoors = stairs.deep(camera.position.x, camera.position.z); AIR.sun.value = indoors ? 0 : BEAMS;
+    if (indoors) for (const m of drops) m.visible = false;
     const up = relief(camera.position.x, camera.position.z);
     camera.position.y += up; // everything else is raised by its material
     const { cockpit } = cars, mirrors = cockpit.on;
@@ -384,7 +390,7 @@ async function boot() {
   const refreshHud = () => {
     const at = driving ?? player;
     hud.update({ x: at.x, z: at.z, yaw: driving ? driving.yaw : look.yaw + Math.PI, look: look.yaw + Math.PI, kmh: driving ? Math.abs(cars.speed(driving)) * 3.6 : null,
-      hint: driving ? (Math.abs(cars.speed(driving)) < 3 ? 'E — выйти' : '') : cars.nearest(player.x, player.z, 2.6) ? 'E — сесть в машину' : life.near(player.x, player.z)?.text ?? '', fps, gpu: isGPU });
+      hint: driving ? (Math.abs(cars.speed(driving)) < 3 ? 'E — выйти' : '') : stairs.near(player.x, player.z, player.y) ? (stairs.open ? 'E — закрыть дверь' : 'E — открыть дверь') : cars.nearest(player.x, player.z, 2.6) ? 'E — сесть в машину' : life.near(player.x, player.z)?.text ?? '', fps, gpu: isGPU });
   };
   // finish compiling before showing the start button, so the first steps do not stutter
   counting = true; compile(); report();
@@ -410,7 +416,7 @@ async function boot() {
   void import('./ownmodels').then((m) => m.loadOwnModels(cars));
   if (import.meta.env.DEV) {
     const { attachDev } = await import('./dev');
-    attachDev({ weather, life, spray, BEAM, AIR, WET, MIST, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
+    attachDev({ stairs, weather, life, spray, BEAM, AIR, WET, MIST, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
       get driving() { return driving; }, get fps() { return fps; }, get res() { return res; }, set dist(v: number) { dist = v; },
       renderFrom(p: [number, number, number], t: [number, number, number]) { camera.position.set(...p); camera.lookAt(...t); draw(); } });
   }
