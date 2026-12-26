@@ -4,7 +4,7 @@ import { town, rng, inside, isCarRoad, type P2 } from './map';
 import { patchy } from './textures';
 import { box, cyl, merge, painted, instanced, place, sign, noiseTexture, T } from './util';
 import type { Collision } from './collision';
-import { CORNER_WALKS, FORECOURTS } from './places';
+import { CORNER_WALKS, FORECOURTS, NORTH_GROUND } from './places';
 import { MAGNIT_GROUND } from './magnit';
 import { SCHOOL_GROUND } from './school';
 import { GROUND_10 } from './house10';
@@ -205,7 +205,7 @@ const nearOwn = (x: number, z: number) => BLUE_YARD.has(x, z, -13, 126, 3, 32) |
 
 const between = [-12, ...ISLANDS.flat(), 131];
 export const YARD = {
-  asphalt: [HOUSE.quad(-12, 134, KERB, BAY), ...[0, 2, 4, 6, 8].map((i) => HOUSE.quad(between[i], between[i + 1], KERB, BACK)), SOUTH.quad(7, 65, 1, 8.6), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, ...MAGNIT_GROUND.asphalt],
+  asphalt: [HOUSE.quad(-12, 134, KERB, BAY), ...[0, 2, 4, 6, 8].map((i) => HOUSE.quad(between[i], between[i + 1], KERB, BACK)), SOUTH.quad(7, 65, 1, 8.6), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, NORTH_GROUND.court, ...MAGNIT_GROUND.asphalt],
   /** Paths of slabs. */
   paved: PAVED_121,
   /** Drives painted over the pavements they cross. */
@@ -214,7 +214,7 @@ export const YARD = {
   lawns: [...GATE_GROUND.lawns, ...MAGNIT_GROUND.lawns],
   /** Asphalt pavement along the kerb and the paths to the entrances, behind a kerb. */
   walks: [...GATE_GROUND.walks, HOUSE.quad(55.6, 57.6, BAY, FENCE + 0.6), ...GARDEN_GROUND.walks, NORTH_WALK, LANE_WALK, ...PASS_WALKS, HOUSE.quad(-6.2, 129, 8.4, KERB + 0.1), ...ENTRANCES.map((e) => HOUSE.quad(e.s - 3.1, e.s + 3.1, 1, KERB)),
-    BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.6, s + 4.3, 1, 6.2)), ...WING_DOORS.map((s) => BLUE_WING.quad(s - 2.6, s + 4.3, 1, 8.7)), ...SIDE_DOORS.map((d) => BLUE_YARD.quad(d.s - 0.9, d.s + 0.9, 1, 4)), BLUE_BACK.quad(0, 134, 0.6, 2.2), CORNER.quad(-1.4, 7.9, 0.3, 5), ...FORECOURTS.walks, ...CORNER_WALKS, ...WALKS_12, ...WALKS_121, ...WALKS_BACK_121, ...MAGNIT_GROUND.walks, ...SCHOOL_GROUND.walks, ...GROUND_10.walks, ...SHOP_GROUND.walks],
+    BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.6, s + 4.3, 1, 6.2)), ...WING_DOORS.map((s) => BLUE_WING.quad(s - 2.6, s + 4.3, 1, 8.7)), ...SIDE_DOORS.map((d) => BLUE_YARD.quad(d.s - 0.9, d.s + 0.9, 1, 4)), BLUE_BACK.quad(0, 134, 0.6, 2.2), CORNER.quad(-1.4, 7.9, 0.3, 5), ...FORECOURTS.walks, ...CORNER_WALKS, ...WALKS_12, ...WALKS_121, ...WALKS_BACK_121, ...NORTH_GROUND.walks, ...MAGNIT_GROUND.walks, ...SCHOOL_GROUND.walks, ...GROUND_10.walks, ...SHOP_GROUND.walks],
   /** No kerbs here: paths and drives go through on the level. */
   flush: [HOUSE.quad(55.7, 57.5, BAY, FENCE + 1), ...GARDEN_GROUND.flush, ...MAGNIT_GROUND.flush],
   /** Kept free of random trees; the lawn and the islands are planted by hand. */

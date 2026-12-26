@@ -96,13 +96,16 @@ Object.assign(STYLES, {
   panelCream: S({ free: true, fh: 2.8, bay: 3.3, base: 0xebe2cd, plinthColor: 0xd2b67a, plinth: 1.2, top: 1.4, win: [2.1, 1.45], street: 'W', yard: 'W',
     skins: { W: [0xebe2cd, PLAIN], F: [0xf0dfb8, SMOOTH], R: [0xeddfbf, SMOOTH] }, bands: [[0, 2, 0xe8cd93, BLOCKS, 'WNE'], [0, 2, 0xe6c78a, SMOOTH, 'R']] }),
   // school 11: cream plaster, wide windows
-  schoolCream: S({ free: true, base: 0xe0d2b0, fh: 3.7, bay: 3.8, win: [2.7, 1.95], seams: 0, plinth: 0.7, top: 1.3, street: 'W', yard: 'W', skins: { W: [0xe0d2b0, SMOOTH], _: [0xe0d2b0, BLANK] } }),
+  schoolCream: S({ free: true, base: 0xd9d2c2, fh: 3.7, bay: 3.8, win: [2.7, 1.95], seams: 0, plinth: 0.7, top: 1.3, street: 'W', yard: 'W', skins: { W: [0xd9d2c2, SMOOTH], _: [0xd9d2c2, BLANK] } }),
+  schoolHall: S({ free: true, base: 0xd9d2c2, fh: 3.7, bay: 3.8, seams: 0, plinth: 0.7, top: 2.7, street: '_', yard: '_', end: '_', skins: { W: [0xd9d2c2, SMOOTH], _: [0xd9d2c2, BLANK] } }),
+  schoolGym: S({ free: true, base: 0xd9d2c2, fh: 3.7, bay: 3.8, seams: 0, plinth: 0.7, top: 2.2, street: '_', yard: '_', end: '_', skins: { W: [0xd9d2c2, SMOOTH], _: [0xd9d2c2, BLANK] } }),
+  schoolLink: S({ free: true, base: 0xd9d2c2, fh: 3.7, bay: 3.8, seams: 0, plinth: 0.7, top: 0.2, street: '_', yard: '_', end: '_', skins: { W: [0xd9d2c2, SMOOTH], _: [0xd9d2c2, BLANK] } }),
   // 11 к2: grey tiles, blue strips between the parts and a blue ground floor
   clinicGrey: S({ free: true, base: 0xaaa69d, fh: 3.5, bay: 3.9, win: [3, 1.75], seams: 0, plinth: 0.5, top: 1.5, street: 'WWAWWWAWW', yard: 'WWAWWWAWW', skins: { W: [0xaaa69d, SLABS], A: [0x5c7f9f, SMOOTH] }, bands: [[0, 0.95, 0x5c7f9f, SMOOTH]] }),
   // 13: a car dealer in dark cladding
   dealer: S({ free: true, base: 0x3b3f44, fh: 4.6, bay: 6, seams: 0, plinth: 0.3, top: 0.6, street: '_', yard: '_', skins: { W: [0x3b3f44, SLABS] } }),
   // the shop at the foot of 9 к1
-  cafe: S({ free: true, base: 0xcfc3aa, plinthColor: 0x8a4a34, fh: 4, bay: 4, seams: 0, plinth: 0.7, top: 0.6, street: '_', yard: '_', skins: { W: [0xcfc3aa, SLABS] } }),
+  cafe: S({ free: true, base: 0xc9a880, plinthColor: 0x8a4a34, fh: 4, bay: 4, seams: 0, plinth: 0.7, top: 0.6, street: '_', yard: '_', skins: { W: [0xc9a880, SLABS] } }),
   // Зональная, 8 с1: white with brick between the pilasters
   manor: S({ free: true, base: 0xe0ded7, plinthColor: 0x8b867c, fh: 3, bay: 1.9, win: [1.25, 1.5], seams: 0, plinth: 1, top: 0.2, street: '_W', yard: '_W', skins: { W: [0xc3ad86, BRICK], _: [0xe0ded7, BLANK] }, bands: [[0, 1, 0xe0ded7, SMOOTH]] }),
 });
@@ -327,7 +330,9 @@ function rowsOf(st: Style, levels: number, H: number, ch: string): Row[] {
   return rows;
 }
 /** School 11: the gym and the round corner in the north-east have blank walls. */
-const schoolRow = (p: P2, q: P2) => { const x = (p[0] + q[0]) / 2, z = (p[1] + q[1]) / 2; return (x > -161 && z < -448 && z > -513) || Math.hypot(x + 127.15, z + 445.85) < 1 ? '_' : 'W'; };
+const schoolRow = (p: P2, q: P2) => { const x = (p[0] + q[0]) / 2, z = (p[1] + q[1]) / 2; return (x > -161 && z < -448 && z > -513) || Math.hypot(x + 127.15, z + 445.85) < 1 || (x > -140 && z > -435.5) ? '_' : 'W'; };
+/** Where its windows are, for the frames put on them in school1573.ts. */
+export const classrooms: { m: THREE.Matrix4; w: number }[] = [];
 
 function hipRoof(b: Building, y: number, color: number, over = 0.5) {
   const ring = simplify(b.outer);
@@ -516,6 +521,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
           const ww = ch === 'D' ? 2.4 : ch === 'N' ? (blue ? 0.7 : 1.3) : Math.min(st.win[0], w - 0.7);
           if (ww < 0.5) continue;
           put(wins, `${ww.toFixed(1)}x${st.win[1]}`, place(mx + nx * 0.02, y + st.fh * 0.55, mz + nz * 0.02, yaw));
+          if (b.style === 'schoolCream') classrooms.push({ m: place(mx + nx * 0.02, y + st.fh * 0.55, mz + nz * 0.02, yaw), w: ww });
           if (seven && f > 0) flats!.cooler(mx, y, mz, yaw);
           if (balconies && ch === 'A') balconies.cooler(mx, y, mz, yaw, f > 1 || !shopAt(mx, mz)); // none where the roofs over the shop doors are
         }

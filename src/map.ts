@@ -4,6 +4,8 @@ export type P2 = [number, number];
 export interface Building { id: number; addr: string; num: string; levels: number; style: string; outer: P2[]; holes: P2[][]; north?: boolean }
 export interface Road { /** Added with the northern part of the ring. */ north?: boolean; kind: string; width: number; name: string; pts: P2[]; /** The line before it was corrected by hand. */ was?: P2[]; tunnel: boolean; /** Grass right behind the kerb: the pavement runs apart, as a footway of its own. */ verge?: boolean; /** A path of asphalt, not of tiles. */ asphalt?: boolean }
 export interface Barrier { style: string; pts: P2[]; north?: boolean }
+/** The outline of school 1573 as the map has it, and its gym. */
+export const SCHOOL_11: P2[] = [], SCHOOL_GYM: P2[] = [[-201.75, -487.21], [-205.26, -504.66], [-166.43, -514.7], [-161.3, -497.4]];
 export interface Area { kind: string; sport: string; pts: P2[]; holes: P2[][]; north?: boolean }
 export interface TownMap { buildings: Building[]; roads: Road[]; rails: P2[][]; barriers: Barrier[]; areas: Area[]; trees: P2[]; stops: P2[] }
 
@@ -21,11 +23,20 @@ export const town = data as unknown as TownMap;
   town.buildings.find((b) => b.addr === 'Псковская улица, 2 к2 с1')!.style = 'gashouse';
   town.barriers = town.barriers.filter((b) => !(b.pts[0][0] === 31.61 && b.pts[0][1] === -10.35));
   // the north: styles from panoramas; the shop at the foot of 9 к1 has one floor only
-  const tower = own('9 к1'), foot: P2[] = [[-203.5, -364.4], [-203.5, -351.6], [-217.9, -335.2], [-235.5, -350.6], [-222.1, -365.8]];
+  const tower = own('9 к1'), foot: P2[] = [[-203.5, -364.4], [-203.5, -351.6], [-215.79, -337.6], [-222.56, -343.53], [-224.67, -341.13], [-235.5, -350.6], [-222.1, -365.8]]; // its corner is an open porch, see vkusvill.ts
   town.buildings.push({ ...tower, id: tower.id + 1, num: '', levels: 1, style: 'cafe', holes: [], outer: foot });
   tower.outer = [[-203.7, -406.1], [-203.5, -364.4], [-222.1, -365.8], [-222.1, -381.8], [-227.1, -381.8], [-227.2, -392.2], [-222.6, -392.3], [-222.6, -406.1]];
   tower.style = 'brickTower'; own('5 к4').style = 'brickRed'; own('9 к2').style = own('5 к3').style = 'brickWhite'; own('7 к1').style = 'panelCream'; own('13').style = 'dealer';
-  Object.assign(own('11'), { style: 'schoolCream', levels: 3 }); Object.assign(own('11 к2'), { style: 'clinicGrey', levels: 4 });
+  {
+    // school 1573: a ring of classrooms, a higher hall, a lower gym and a passage between them
+    const b = own('11'), o = b.outer, more = (id: number, style: string, levels: number, outer: P2[]) => town.buildings.push({ ...b, id: b.id + id, num: '', style, levels, holes: [], outer });
+    SCHOOL_11.push(...o); const M1: P2 = [-201.36, -485.28], M2: P2 = [-157, -496], [G1, , , G2] = SCHOOL_GYM;
+    more(1, 'schoolHall', 3, [...o.slice(5, 11), o[11]]); more(2, 'schoolGym', 2, SCHOOL_GYM); more(3, 'schoolLink', 1, [M1, G1, G2, M2]);
+    // one corner stands open on a pier
+    Object.assign(b, { style: 'schoolCream', levels: 3, outer: [...o.slice(0, 3), M1, M2, ...o.slice(11, 18), [-127.44, -434.73], [-129.38, -434.25], [-128.87, -432.31], ...o.slice(19)] });
+    town.barriers.find((f) => f.style === 'school' && f.pts[0][0] === -161.78)!.style = 'gem';
+  }
+  Object.assign(own('11 к2'), { style: 'clinicGrey', levels: 4 });
   Object.assign(town.buildings.find((b) => b.addr === 'Зональная улица, 8 с1')!, { style: 'manor', levels: 3 });
   for (const b of town.buildings) if (b.style === 'retail' && Math.hypot(b.outer[0][0] + 173, b.outer[0][1] - 116) < 9) b.style = 'kiosk';
   for (const b of town.barriers) if (b.style === 'school' && b.pts[0][0] === -197.55) b.style = 'sheet';

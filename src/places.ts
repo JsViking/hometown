@@ -40,14 +40,27 @@ town.barriers.push(
 /** Asphalt at the drive end of 2А and along the front of 2Б. */
 export const CORNER_WALKS = [BAKERY.quad(31, 35.3, -6, 11.4), LODGE.quad(-1, 18.5, 0.3, 3.4)] as P2[][];
 /** Ground around the shops, added to the hand-made yards. */
+/** The shop at the foot of 9 к1: towards the drive, the street and the car park. */
+export const SHOP_SW = new Face([-217.9, -335.2], [-235.5, -350.6]), SHOP_SE = new Face([-203.5, -351.6], [-217.9, -335.2]), SHOP_NW = new Face([-235.5, -350.6], [-222.1, -365.8]);
+/** Ground by the shop and before the entrance of school 1573; trees are cleared from it after they are scattered. */
+export const NORTH_GROUND = {
+  walks: [[SHOP_SW.at(-1, 0.3), SHOP_SW.at(-1, 3.4), SHOP_SW.at(33.6, 5.3), SHOP_SW.at(33.6, -4.8), SHOP_SW.at(29.5, -4.8), SHOP_SW.at(23, 0.3)], SHOP_NW.quad(SHOP_NW.L - 6, SHOP_NW.L + 0.5, 0.3, 3.4)] as P2[][],
+  court: [[-150.69, -469.51], [-130.79, -474.39], [-122.8, -476.6], [-129.4, -499.6], [-141.32, -494.28], [-153.37, -481.56]] as P2[],
+};
+/** Thujas and pines round school 1573, a maple and low bushes before the shop. */
+const NORTH_TREES: [number, number, number, number][] = [
+  ...[[-124.6, -426.6], [-126.6, -425.9], [-128.8, -425.3], [-131, -424.7], [-133.2, -424.1], [-135.4, -423.5], [-150.5, -434], [-154, -433.2], [-162, -431], [-122.6, -441], [-122.2, -447.5], [-120.8, -456], [-122.4, -463]].map(([x, z], i) => [x, z, 10, 2 + (i % 3) * 0.35] as [number, number, number, number]),
+  [-120.2, -433.6, 6, 0.8], [-121.4, -451.5, 6, 0.85], [-124.5, -468, 6, 0.55], [...SHOP_SE.at(16.2, 4.4), 3, 1.05],
+  ...[6, 7.6, 9.2, 10.8, 12.6].map((s, i) => [...SHOP_SE.at(s, 1.7 + (i % 2) * 0.2), 5, 0.42] as [number, number, number, number]),
+];
 export const FORECOURTS = {
   asphalt: [FOUR_YARD.quad(-15, 62, 5.2, 8.8), TWELVE.quad(17, 26.2, 5.5, 24.5)] as P2[][],
   /** Maples on the lawn before 2Б: [x, z, species, size]. */
-  trees: [[1.4, 5.6, 2, 0.95], [5.9, 6.2, 3, 0.9], [13.4, 6, 2, 0.85]].map(([s, o, kind, k]) => [...LODGE.at(s, o), kind, k]) as [number, number, number, number][],
+  trees: [...NORTH_TREES, ...[[1.4, 5.6, 2, 0.95], [5.9, 6.2, 3, 0.9], [13.4, 6, 2, 0.85]].map(([s, o, kind, k]) => [...LODGE.at(s, o), kind, k])] as [number, number, number, number][],
   /** Short cuts trodden across the lawns. */
   trails: [[LODGE.at(9.2, 3), LODGE.at(10.6, 6.2), LODGE.at(12.4, 10)], [BAKERY.at(-1.5, 7.5), BAKERY.at(-4, 10.4), BAKERY.at(-7.5, 12)], [BAKERY.at(20, 11), BAKERY.at(20.8, 14), BAKERY.at(22.5, 17)]] as P2[][],
   /** Cleared after the trees are scattered, so that the ones elsewhere stay where they are. */
-  clear: [LODGE.quad(-2, 18, 0, 8), LODGE.quad(3, 10, 8, 16), ...CORNER_WALKS] as P2[][],
+  clear: [...NORTH_GROUND.walks, NORTH_GROUND.court, SHOP_SW.quad(-2, 31, -6, 4), LODGE.quad(-2, 18, 0, 8), LODGE.quad(3, 10, 8, 16), ...CORNER_WALKS] as P2[][],
   noTrees: [TWELVE.quad(15, 28, 0, 24), [[-152, -482], [-140, -496], [-118, -488], [-128, -474]]] as P2[][],
   walks: [BAKERY.quad(-1, 31.5, 0.4, 11.4), LODGE.quad(4.5, 11.5, 0.4, 5), TOWER_NE.quad(14.7, 22, 0.4, 7.4),
     ...[FOUR_YARD, EIGHT_YARD].flatMap((f) => [0, 1, 2, 3].map((i) => f.quad((f.L * (i + 0.5)) / 4 - 1.1, (f.L * (i + 0.5)) / 4 + 1.1, 0.4, 5.3)))] as P2[][],
@@ -321,9 +334,9 @@ export function buildPlaces(scene: THREE.Scene, col: Collision) {
     });
   }
 
-  // ------------------------------------------------ 9 к1: shop windows under a blue fascia; the shop at its foot
+  // ------------------------------------------------ 9 к1: shop windows under a blue fascia; the shop at its foot is in vkusvill.ts
   {
-    const b = find('9 к1'), BLUE = 0x2c5aa0, foot = town.buildings.find((h) => h.style === 'cafe')!;
+    const b = find('9 к1'), BLUE = 0x2c5aa0;
     b.outer.forEach((p, i) => {
       const f = new Face(p, b.outer[(i + 1) % b.outer.length]);
       if (f.L < 4 || i === 1) return;
@@ -333,34 +346,6 @@ export function buildPlaces(scene: THREE.Scene, col: Collision) {
     });
     const east = new Face(b.outer[0], b.outer[1]);
     text(east, 'СТОМАТОЛОГИЯ', 5, 0.55, '#2c5aa0', '#ffffff', east.L * 0.3, 3.95, 0.32); text(east, 'ПАРИКМАХЕРСКАЯ', 5.4, 0.55, '#2c5aa0', '#ffffff', east.L * 0.72, 3.95, 0.32);
-    outline(foot, 0.5, 5.05, 0x4a4d50, 0.12);
-    foot.outer.forEach((p, i) => {
-      if (i === 4) return; // the wall towards the tower
-      const f = new Face(p, foot.outer[(i + 1) % foot.outer.length]), n = Math.max(1, Math.floor(f.L / 3.6));
-      for (let k = 0; k < n; k++) window(f, (f.L * (k + 0.5)) / n, 2.45, 3.1, 2.5, 0.06, 0x2d3033);
-    });
-    const front = new Face(foot.outer[1], foot.outer[2]), side = new Face(foot.outer[2], foot.outer[3]);
-    text(front, 'ВкусВилл', 5.2, 0.95, '#2f9a4b', '#ffffff', front.L / 2, 4.35, 0.2); text(side, 'ВкусВилл · Кафе', 7, 0.95, '#2f9a4b', '#ffffff', side.L / 2, 4.35, 0.2);
-    door(front, front.L / 2, 0.15, 1.8, 2.4, 0x2d3033, 0.14); slab(front, 3.4, 0.15, 1.6, front.L / 2, 0.075, 0.8, 0x8f908e);
-  }
-
-  // ------------------------------------------------ school 11: the portico, the number on the gym, strips of glass over the stairs
-  {
-    const o = find('11').outer, f = (i: number) => new Face(o[i], o[(i + 1) % o.length]), H = 13.1, PALE = 0xe6dabd, TEAL = 0x2f9c94;
-    outline(find('11'), 0.22, H - 0.1, 0x6d6f6c, 0.1);
-    const south = f(26), gym = f(10), round = f(13), corner = f(9);
-    for (const s of [south.L * 0.27, south.L * 0.73]) { put(south, box(2.3, 9.6, 0.05, 0, 6.2, 0, 0x4e6f8a), s, 0.12, glass); for (const x of [-1.15, -0.38, 0.38, 1.15]) slab(south, 0.08, 9.6, 0.1, s + x, 6.2, 0.14, 0xe9eae8); for (let y = 1.4; y < 11.2; y += 1.4) slab(south, 2.3, 0.07, 0.1, s, y, 0.14, 0xe9eae8); }
-    // the portico: a tall frame of plaster with the glazed entrance in its depth
-    const P = f(15), s = P.L / 2, d = 2.6;
-    slab(P, P.L + 0.6, 2, d, s, H + 0.2, d / 2, PALE); for (const x of [0.25, P.L - 0.25]) { slab(P, 0.7, H, 0.7, x, H / 2, d - 0.35, PALE); wall(P, x, d - 0.35, 0.7, 0.7, 3); }
-    put(P, box(4.4, 10, 0.05, 0, 5.6, 0, 0x4e6f8a), s, 0.12, glass); for (const x of [-2.2, -0.75, 0.75, 2.2]) slab(P, 0.09, 10, 0.1, s + x, 5.6, 0.14, 0xe9eae8); for (const y of [3, 5.4, 7.8, 10.6]) slab(P, 4.4, 0.09, 0.1, s, y, 0.14, 0xe9eae8);
-    door(P, s, 0.35, 1.7, 2.3, 0xdcdedd, 0.16); slab(P, 6, 0.3, d, s, 0.15, d / 2, 0x9b9c99);
-    // a round emblem on the blank wall
-    for (const [r, c, q] of [[1.5, TEAL, 0.05], [1.05, PALE, 0.07], [0.7, TEAL, 0.09]] as const) put(round, cyl(r, r, 0.05, 0, 0, 0, c, 28).rotateX(Math.PI / 2).translate(0, 7.6, 0), round.L * 0.35, q);
-    text(gym, '1573', 4.6, 1.5, '#e0d2b0', '#2f9c94', gym.L * 0.3, 9.4, 0.06);
-    window(gym, gym.L / 2, 2, gym.L - 3, 1.6);
-    for (const x of [3, 5.4, 7.8]) { slab(corner, 0.55, 7.4, 0.06, x, 6.6, 0.03, 0x8fa9b5); slab(corner, 0.3, 0.3, 0.06, x, 11.3, 0.03, 0xa5583e); }
-    slab(corner, 1.3, H - 1.6, 0.5, corner.L - 1.2, (H - 1.6) / 2, 0.25, 0x9aa0a0);
   }
 
   // ------------------------------------------------ 11 к2: a sign and a canopy; 13: show windows under a dark ledge

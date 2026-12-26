@@ -5,6 +5,8 @@ import type { Collision } from './collision';
 import { YARD, buildYard, front12, own121, own122, LAMPS_121, LAMPS_122 } from './yard';
 import { buildYard12 } from './yard12';
 import { buildYard122 } from './yard122';
+import { buildVkusVill } from './vkusvill';
+import { buildSchool1573 } from './school1573';
 import { moving } from './life';
 import { CAR, HORSE, equipment, goal, hoop, sandbox, seesaw, slideTower, springer, swings, workout, yardBench } from './play';
 import { buildPlaces } from './places';
@@ -26,6 +28,14 @@ function panelGeo(style: string, yellow: boolean) {
   const g: THREE.BufferGeometry[] = [], c = style === 'school' ? (yellow ? 0xd9a21c : 0x1f5a40) : style === 'bars' ? 0x2c2f31 : 0x1f9440;
   if (style === 'concrete') return merge([box(PANEL, 2.3, 0.14, 0, 1.15, 0, 0xa8a69f), box(PANEL * 0.8, 1.5, 0.2, 0, 1.2, 0, 0x9b9992)]);
   if (style === 'sheet') return merge([box(PANEL, 1.95, 0.03, 0, 1.05, 0, 0x0f6f42), ...Array.from({ length: 10 }, (_, i) => box(0.06, 1.95, 0.05, -PANEL / 2 + (PANEL * (i + 0.5)) / 10, 1.05, 0.02, 0x138350)), box(PANEL, 0.06, 0.08, 0, 2.03, 0, 0x0c5a36), box(0.09, 2.1, 0.09, -PANEL / 2, 1.05, 0, 0x0c5a36)]);
+  if (style === 'gem') {
+    // round school 1573: panels in two colours by turns, rows of diamonds and of flat hexagons below plain bars
+    const K = yellow ? 0xd39a1c : 0x1f7f6e, P = PANEL, stick = (x0: number, y0: number, x1: number, y1: number, t = 0.022) => g.push(box(Math.hypot(x1 - x0, y1 - y0), t, 0.022, 0, 0, 0, K).rotateZ(Math.atan2(y1 - y0, x1 - x0)).translate((x0 + x1) / 2, (y0 + y1) / 2, 0));
+    g.push(box(0.09, 2.1, 0.09, -P / 2, 1.05, 0, 0x1a6f60)); for (const y of [0.22, 0.72, 1.14, 1.96]) g.push(box(P, 0.035, 0.03, 0, y, 0, K));
+    for (let i = 1; i < 18; i++) { const x = -P / 2 + (P * i) / 18; g.push(box(0.02, 0.84, 0.02, x, 1.55, 0, K)); }
+    for (let i = 0; i < 8; i++) { const x = -P / 2 + (P * (i + 0.5)) / 8, a = 0.115; stick(x - a, 0.93, x, 1.12); stick(x, 1.12, x + a, 0.93); stick(x - a, 0.93, x, 0.74); stick(x, 0.74, x + a, 0.93); g.push(box(0.02, 0.4, 0.02, x + P / 16, 0.93, 0, K)); g.push(box(0.02, 0.62, 0.02, x + P / 16, 0.4, 0, K)); if (i % 2) { stick(x - 0.2, 0.47, x - 0.1, 0.57); stick(x - 0.1, 0.57, x + 0.1, 0.57); stick(x + 0.1, 0.57, x + 0.2, 0.47); stick(x - 0.2, 0.47, x - 0.1, 0.37); stick(x - 0.1, 0.37, x + 0.1, 0.37); stick(x + 0.1, 0.37, x + 0.2, 0.47); } }
+    return merge(g);
+  }
   // the mesh behind the green bars is seen from both sides
   const deep = style === 'solid' ? 0.08 : 0.025;
   if (style === 'spears') {
@@ -55,7 +65,7 @@ function fences(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
         if (!inPlay(x, z, 90)) continue;
         // leave a gap where a road or a path goes through
         if (town.roads.some((r) => { const lim = r.width / 2 + (isCarRoad(r) ? 1.4 : 0.5); return crossing(r.pts, ax, az, bx, bz) && lineDist(x, z, r.pts) < lim; })) continue;
-        const key = b.style + (b.style === 'school' && k[inCore(x, z, 90) && !b.north ? 0 : 1]++ % 5 === 2 ? '-y' : '');
+        const key = b.style + (b.style === 'school' && k[inCore(x, z, 90) && !b.north ? 0 : 1]++ % 5 === 2 ? '-y' : b.style === 'gem' && s % 2 ? '-y' : '');
         // no panel stands on the carriageway itself, whatever the map says
         if (town.roads.some((r) => isCarRoad(r) && !r.tunnel && [-0.5, 0, 0.5].some((e) => lineDist(x + dx * w * e, z + dz * w * e, r.pts) < r.width / 2 + 0.2))) continue;
         (sets.get(key) ?? sets.set(key, []).get(key)!).push(place(x, 0, z, yaw, w / PANEL, 1, 1));
@@ -147,6 +157,6 @@ function playgrounds(scene: THREE.Scene, col: Collision) {
 
 export function buildProps(scene: THREE.Scene, col: Collision) {
   const mat = painted();
-  fences(scene, col, mat); const posts = lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col); buildBusStops(scene, col); buildGasHouse(scene, col); buildGatehouse(scene, col); buildSportsGround(scene, col); buildYard(scene, col); buildYard12(scene, col); buildYard122(scene, col); buildPlaces(scene, col); buildCorner(scene, col); buildMagnit(scene, col); buildFrontShops(scene, col); buildHouse7(scene, col); buildSchool(scene, col); buildGarden(scene, col);
+  fences(scene, col, mat); const posts = lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col); buildBusStops(scene, col); buildGasHouse(scene, col); buildGatehouse(scene, col); buildSportsGround(scene, col); buildYard(scene, col); buildYard12(scene, col); buildYard122(scene, col); buildVkusVill(scene, col); buildSchool1573(scene, col); buildPlaces(scene, col); buildCorner(scene, col); buildMagnit(scene, col); buildFrontShops(scene, col); buildHouse7(scene, col); buildSchool(scene, col); buildGarden(scene, col);
   buildStreet(scene, col, posts.rows, posts.others);
 }
