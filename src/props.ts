@@ -12,6 +12,7 @@ import { buildFrontShops } from './frontshops';
 import { buildHouse7 } from './house7';
 import { buildSchool } from './school';
 import { buildGarden } from './garden';
+import { buildBusStops } from './busstop';
 import { buildStreet, type Post } from './street';
 
 const PANEL = 2.5;
@@ -131,42 +132,8 @@ function playgrounds(scene: THREE.Scene, col: Collision) {
   for (const [k, m] of sets) if (m.length) scene.add(instanced(kits[k], kitMat, m));
 }
 
-function stops(scene: THREE.Scene, col: Collision, mat: THREE.Material) {
-  const shelter = merge([box(4.2, 0.12, 1.7, 0, 2.5, 0, 0x4a4f53), box(0.1, 2.5, 0.1, -2, 1.25, -0.7, 0x4a4f53), box(0.1, 2.5, 0.1, 2, 1.25, -0.7, 0x4a4f53), box(4, 0.1, 0.06, 0, 0.3, -0.7, 0x4a4f53), box(2.4, 0.08, 0.4, -0.5, 0.5, -0.45, 0x9a7a4a), box(0.12, 2.1, 1.3, 2, 1.25, 0, 0xe9e9e9)]);
-  const glass = new THREE.MeshStandardNodeMaterial({ color: 0xbfd4dc, transparent: true, opacity: 0.28, roughness: 0.05 });
-  const m: THREE.Matrix4[] = [];
-  for (const [x, z] of town.stops) {
-    if (!inPlay(x, z, 30)) continue;
-    let best = Infinity, dir: P2 = [1, 0], q: P2 = [x, z];
-    for (const r of town.roads) if (isStreet(r)) for (let i = 0; i + 1 < r.pts.length; i++) {
-      const a = r.pts[i], b = r.pts[i + 1], d = segDist(x, z, a, b);
-      if (d < best) { best = d; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); dir = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; const t = (x - a[0]) * dir[0] + (z - a[1]) * dir[1]; q = [a[0] + dir[0] * t, a[1] + dir[1] * t]; }
-    }
-    if (best > 25) continue;
-    let nx = -dir[1], nz = dir[0];
-    if ((x - q[0]) * nx + (z - q[1]) * nz < 0) { nx = -nx; nz = -nz; }
-    const X = q[0] + nx * 7.4, Z = q[1] + nz * 7.4, yaw = Math.atan2(-nx, -nz);
-    if (m.some((k) => Math.hypot(k.elements[12] - X, k.elements[14] - Z) < 8)) continue;
-    m.push(place(X, 0, Z, yaw));
-    const pane = new THREE.Mesh(new THREE.BoxGeometry(3.9, 1.9, 0.02), glass);
-    pane.position.set(X + nx * 0.7, 1.35, Z + nz * 0.7); pane.rotation.y = yaw; scene.add(pane);
-    col.box(X + nx * 0.6, Z + nz * 0.6, 2.05, 0.15, yaw, 2.5);
-    const s = sign('А', 0.5, 0.5, '#1c57b5', '#ffffff', true);
-    s.position.set(X - nx * 1.9 + dir[0] * 3.2, 2.5, Z - nz * 1.9 + dir[1] * 3.2); s.rotation.y = Math.atan2(dir[0], dir[1]);
-    scene.add(s);
-    // a poster on both sides of the end wall
-    const [bg, fg, accent, ...lines] = [['#1f5f4a', '#f6f1df', '#e9b23c', 'ЛЕТО', 'В ПАРКЕ', 'каждый день'], ['#5a2f1f', '#f8ead2', '#d9793a', 'КОФЕ', 'С СОБОЙ', 'за углом'], ['#23477f', '#ffffff', '#c8332b', 'ЧИТАЙТЕ', 'КНИГИ', 'библиотека рядом']][m.length % 3];
-    for (const k of [1, -1]) lines.forEach((t, i) => {
-      const o = 2 + k * 0.066, h = [0.75, 0.75, 0.4][i], b = sign(t, 1.16, h, i === 2 ? accent : bg, fg);
-      b.userData.board.matt = true; b.position.set(X + Math.cos(yaw) * o, [1.875, 1.125, 0.55][i], Z - Math.sin(yaw) * o); b.rotation.y = yaw + (k * Math.PI) / 2; scene.add(b);
-    });
-    const pole = new THREE.Mesh(cyl(0.035, 0.035, 2.26, 0, 1.13, 0, 0x9a9ea0), mat); pole.position.set(s.position.x, 0, s.position.z); scene.add(pole);
-  }
-  scene.add(instanced(shelter, mat, m));
-}
-
 export function buildProps(scene: THREE.Scene, col: Collision) {
   const mat = painted();
-  fences(scene, col, mat); const posts = lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col); stops(scene, col, mat); buildYard(scene, col); buildPlaces(scene, col); buildCorner(scene, col); buildMagnit(scene, col); buildFrontShops(scene, col); buildHouse7(scene, col); buildSchool(scene, col); buildGarden(scene, col);
+  fences(scene, col, mat); const posts = lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col); buildBusStops(scene, col); buildYard(scene, col); buildPlaces(scene, col); buildCorner(scene, col); buildMagnit(scene, col); buildFrontShops(scene, col); buildHouse7(scene, col); buildSchool(scene, col); buildGarden(scene, col);
   buildStreet(scene, col, posts.rows, posts.others);
 }

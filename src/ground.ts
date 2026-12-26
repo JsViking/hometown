@@ -4,6 +4,7 @@ import { town, REGION, PLAY, isCarRoad, isStreet, along, inside, rng, segDist, t
 import { AMOUNT, nearby, asphaltAt, surfaceAt, groundNormal, onBox, layer } from './textures';
 import { T, noiseTexture, paint, painted } from './util';
 import { YARD } from './yard';
+import { stopPads } from './busstop';
 import { FORECOURTS } from './places';
 import { CELL, relief } from './relief';
 import { WEAR, trodden, type KerbLine } from './wear';
@@ -63,13 +64,9 @@ export function buildGround(scene: THREE.Scene): Ground {
   for (const p of YARD.walks) { trace(g, p, true); g.fill(); }
   g.fillStyle = '#f00';
   for (const p of YARD.drives) { trace(g, p, true); g.fill(); }
-  g.fillStyle = '#ff0';
-  // paved places at the bus stops on the grass strip
-  for (const r of town.roads) if (r.verge) for (const [x, z] of town.stops) for (let i = 0; i + 1 < r.pts.length; i++) {
-    const [a, b] = [r.pts[i], r.pts[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L, t = (x - a[0]) * dx + (z - a[1]) * dz, o = (z - a[1]) * dx - (x - a[0]) * dz, k = Math.sign(o);
-    if (t < 0 || t > L || Math.abs(o) > 25) continue;
-    trace(g, [[-6, 4.4], [6, 4.4], [6, 9.9], [-6, 9.9]].map(([u, v]): P2 => [a[0] + dx * (t + u) - dz * v * k, a[1] + dz * (t + u) + dx * v * k]), true); g.fill();
-  }
+  // paved places at the bus stops
+  g.fillStyle = '#0f0';
+  for (const p of stopPads()) { trace(g, p, true); g.fill(); }
   // a paved apron under and around every building
   g.fillStyle = g.strokeStyle = '#0f0'; g.lineJoin = 'miter';
   g.globalCompositeOperation = 'lighten';
