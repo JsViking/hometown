@@ -5,6 +5,7 @@ import { AMOUNT, nearby, asphaltAt, surfaceAt, groundNormal, onBox, layer } from
 import { T, noiseTexture, paint, painted } from './util';
 import { YARD } from './yard';
 import { stopPads } from './busstop';
+import { layout, slabs, survey, SPOTS } from './paving';
 import { FORECOURTS } from './places';
 import { CELL, relief } from './relief';
 import { WEAR, trodden, type KerbLine } from './wear';
@@ -24,7 +25,7 @@ function trace(g: CanvasRenderingContext2D, pts: P2[], close = false) {
 export interface Ground {
   mask: THREE.CanvasTexture;
   /** Where feet and roots have worn the lawns down to the soil. */
-  trod: THREE.CanvasTexture;
+  trod: THREE.Texture;
   /** Bare soil round trunks: [x, z, radius]. */
   tread(spots: [number, number, number][]): void;
   /** The kerb stones, for the dust in front of them. */
@@ -81,7 +82,7 @@ export function buildGround(scene: THREE.Scene): Ground {
   mask.flipY = false; mask.anisotropy = 8; mask.generateMipmaps = true; mask.minFilter = THREE.LinearMipmapLinearFilter;
   mask.wrapS = mask.wrapT = THREE.ClampToEdgeWrapping;
 
-  const lawnWear = wornLawns();
+  const paths = survey(), lawnWear = wornLawns(paths.index);
   const { texture, positionWorld, vec2, vec3, float, mix, smoothstep, fract, abs, min, max } = T;
   const mat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.95, specularIntensity: 0.15 });
   const w = positionWorld.xz;
@@ -111,16 +112,17 @@ export function buildGround(scene: THREE.Scene): Ground {
   const ballast = mix(vec3(0.16, 0.145, 0.13), vec3(0.34, 0.31, 0.28), n(1.3).r);
   const rubber = mix(vec3(0.3, 0.095, 0.06), vec3(0.36, 0.13, 0.08), mid.r).mul(fine.r.mul(0.3).add(0.85));
   const bare = T.step(0.72, poor), paved = T.step(0.5, pave);
-  const near = surfaceAt(mix(mix(float(layer('grass')), float(layer('soil')), bare), float(layer('tile')), paved).add(0.5).floor(), w.div(mix(float(2.4), float(1.6), paved)));
+  const near = surfaceAt(mix(mix(float(layer('grass')), float(layer('soil')), bare), float(layer('concrete')), paved).add(0.5).floor(), w.div(mix(float(2.4), float(1.6), paved)));
   const close = AMOUNT.mul(nearby(40, 0));
   grass = grass.mul(mix(one, near.ratio, close));
+  const slab = slabs(layout(w, pave.mul(blue.oneMinus()), lawnWear.map, paths.table), w);
   let col = mix(grass, rubber, blue);
-  col = mix(col, mix(vec3(0.25, 0.245, 0.235), vec3(0.33, 0.32, 0.305), mid.a).mul(smoothstep(0.5, 0.8, mid.r.mul(0.55).add(fine.g.mul(0.45))).mul(0.45).mul(WEAR).oneMinus()).mul(mix(one, near.ratio, AMOUNT)), pave);
+  col = mix(col, slab.color.mul(smoothstep(0.5, 0.8, mid.r.mul(0.55).add(fine.g.mul(0.45))).mul(0.25).mul(WEAR).oneMinus()).mul(mix(one, near.ratio, close.mul(0.35))), pave);
   col = mix(col, ballast, min(pave, blue));
   col = mix(col, path, asphaltK);
   // water stands in the hollows, on the road mostly along the kerb
   const hollow = n(0.05).a.mul(0.62).add(mid.g.mul(0.38)).add(tar.ratio.g.oneMinus().mul(0.05)), hard = max(asphaltK, max(pave, blue).mul(0.6));
-  const top = soaked({ color: col, rough: mix(near.rough, tar.rough, asphaltK), slope: mix(near.slope.mul(blue.oneMinus()).mul(mix(close, float(1), pave)), tar.slope.mul(lean), asphaltK) }, w, hollow, hard);
+  const top = soaked({ color: col, rough: mix(near.rough, tar.rough, asphaltK), slope: mix(near.slope.mul(blue.oneMinus()).mul(mix(close, close.mul(0.4), pave)), tar.slope.mul(lean), asphaltK) }, w, hollow, hard);
   mat.colorNode = top.color; mat.roughnessNode = top.rough; mat.specularIntensityNode = top.shine;
   mat.normalNode = groundNormal(top.slope, AMOUNT);
   // lawns and pavements are cut out where the road lies; the road shows below them
@@ -160,8 +162,8 @@ export function buildGround(scene: THREE.Scene): Ground {
 }
 
 /** A coarse picture of worn lawns: corners cut where footways meet, trails laid by hand, and later the ground under the trees. */
-function wornLawns() {
-  const M = 2048, k = M / REGION.size, c = document.createElement('canvas'), r = rng(77);
+function wornLawns(paths: Uint16Array) {
+  const M = SPOTS, k = M / REGION.size, c = document.createElement('canvas'), r = rng(77);
   c.width = c.height = M;
   const g = c.getContext('2d')!, X = (x: number) => (x - REGION.x) * k, Z = (z: number) => (z - REGION.z) * k;
   g.fillStyle = '#000'; g.fillRect(0, 0, M, M); g.lineCap = 'round';
@@ -178,11 +180,14 @@ function wornLawns() {
     trail(a, [(a[0] + b[0]) / 4 + at[0] / 2, (a[1] + b[1]) / 4 + at[1] / 2], b);
   }
   for (const [a, b, d] of FORECOURTS.trails) trail(a, b, d);
-  const map = new THREE.CanvasTexture(c);
-  map.flipY = false; map.anisotropy = 4;
+  // red: how worn; green and blue: the number of the stretch of paving, read without filtering
+  const data = new Uint8Array(M * M * 4), copy = () => { const d = g.getImageData(0, 0, M, M).data; for (let i = 0; i < paths.length; i++) data[i * 4] = d[i * 4]; map.needsUpdate = true; };
+  for (let i = 0; i < paths.length; i++) { data[i * 4 + 1] = paths[i] & 255; data[i * 4 + 2] = paths[i] >> 8; data[i * 4 + 3] = 255; }
+  const map = new THREE.DataTexture(data, M, M);
+  map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.generateMipmaps = true; map.anisotropy = 4; copy();
   return { map, tread(spots: [number, number, number][]) {
     for (const [x, z, s] of spots) { const f = g.createRadialGradient(X(x), Z(z), 0, X(x), Z(z), s * k); f.addColorStop(0, 'rgba(255,255,255,0.85)'); f.addColorStop(0.45, 'rgba(255,255,255,0.5)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(X(x - s), Z(z - s), 2 * s * k, 2 * s * k); }
-    map.needsUpdate = true;
+    copy();
   } };
 }
 

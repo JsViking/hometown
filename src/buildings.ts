@@ -12,6 +12,7 @@ import { SIDE_DOORS, entranceAt } from './yard';
 import { buildEntrances } from './entrance';
 import { shopAt } from './frontshops';
 import { flatGlass } from './rooms';
+import { buildEndCorner, buildEnds, type End } from './endwall';
 import { Balconies } from './balcony';
 import { equipment, slatBench, yardBench } from './play';
 
@@ -59,6 +60,7 @@ const STYLES: Record<string, Style> = {
   tower: S({ endMax: 20, base: 0xc9ccca, accent: 0xa8adae, loggia: 0xb8b2a6, street: 'LWWL', yard: 'LWWL', end: 'W_LW', top: 1.6 }),
   brickYellow: S({ base: 0xe2d2a4, accent: 0xe0c48e, plinthColor: 0x7e2f27, fh: 3.2, bay: 3, seams: 0, win: [1.3, 1.75], plinth: 0.8, top: 0.5, end: 'W' }),
   school: S({ base: 0xe4e6e6, accent: 0x9dbccb, fh: 3.4, bay: 3.6, win: [2.7, 1.9], street: 'WAAW', yard: 'WAAW', end: 'WA', plinth: 0.6 }),
+  gatehouse: S({ base: 0x6b4a30, fh: 2.5, plinth: 0.1, top: 0.6 }),
   gashouse: S({ base: 0xe9e8e3, fh: 3.4, plinth: 0.25, top: 0.35 }),
   campus: S({ fh: 3.3, plinth: 0.9, top: 1.7 }),
   clinic: S({ base: 0x44658c, plinthColor: 0xc4b396, fh: 3.4, bay: 3.3, seams: 0, plinth: 0.8, top: 0.9, street: '_', yard: '_', end: '_' }),
@@ -343,6 +345,7 @@ const BLUE_STREET: [number, number, string][] = [[-38.77, 168.23, 'AAA' + 'LLLLA
 const COTTAGES: Record<string, [number, number]> = { 'Зональная улица, 5': [0xe4e1d8, 0x8c2434], 'Зональная улица, 3': [0xe4e1d8, 0x8c2434], 'Зональная улица, 10 с1': [0xa3a09a, 0x55585a], 'Зональная улица, 8 с1': [0xe0ded7, 0x3a302c] };
 
 export function buildBuildings(scene: THREE.Scene, col: Collision) {
+  const ends: End[] = [];
   const wallMat = wallMaterial(), glassMat = flatGlass(-1.62), loggiaMat = flatGlass(0.1, true), solidMat = painted(), benchMat = equipment(), stoneMat = masonry();
   const roofs: THREE.BufferGeometry[][] = [[], []], lifts: THREE.BufferGeometry[][] = [[], []]; // near the player, far away
   const felt = surfaceAt(T.uniform(layer('concrete')), T.positionWorld.xz.div(2.4)), roofMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 });
@@ -354,7 +357,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
   const C = new THREE.Color(), ribs: THREE.BufferGeometry[] = [];
 
   for (const b of town.buildings) {
-    if (b.style === 'gashouse') continue; // made by hand in gashouse.ts
+    if (b.style === 'gashouse' || b.style === 'gatehouse') continue; // made by hand
     const st = styleOf(b), [cx, cz] = centroid(b.outer), near = inPlay(cx, cz, st.free && b.levels > 9 ? 75 : st.free || b.addr.startsWith('Зональная') ? 110 : 40), H = heightOf(b), rand = rng(b.id);
     const out = near ? attrs : farAttrs;
     let baseHex = st.base;
@@ -384,6 +387,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
       const yard = b.num === '2 к2' ? nx < 0 : (-120 - (p[0] + q[0]) / 2) * nx + (-20 - (p[1] + q[1]) / 2) * nz > 0;
       const step = b.num === '2 к1' ? [...BLUE_CORNER, ...BLUE_STREET].find(([x, z]) => Math.hypot(p[0] - x, p[1] - z) < 0.5)?.[2] : undefined;
       const ten = isTen(b) ? walls10(p, L) : undefined, seven = b.style === 'panelCream' && L >= 1.6 ? walls7(p, L) : undefined;
+      if (b.num === '2 к2' && Math.abs(L - 10.16) < 0.1) { ends.push({ x: (p[0] + q[0]) / 2, z: (p[1] + q[1]) / 2, yaw, width: L, height: H, plinth: st.plinth, fh: st.fh, levels: b.levels, north: nz < 0 }); return; }
       let pat = seven?.pat ?? ten?.pat ?? step ?? (L <= st.endMax ? st.end : yard ? st.yard : st.street);
       let n = seven?.pat.length ?? ten?.pat.length ?? step?.length ?? Math.max(1, Math.round(L / st.bay));
       if (st.free && !seven) {
@@ -543,7 +547,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
       // a white pier where two sections meet between the recesses
       if (ten && pat === 'AAAA') ribs.push(box(0.3, H - 0.9, 0.2, 0, (H + 0.9) / 2 + 0.1, 0.06, 0xc9c9c4).applyMatrix4(place((p[0] + q[0]) / 2, 0, (p[1] + q[1]) / 2, yaw)));
       // house number plates near the corners
-      if (near && ri === 0 && b.num && b.style !== 'lodge' && b.style !== 'pavilion' && L > 12 && labelled < 4) {
+      if (near && ri === 0 && b.num && b.style !== 'lodge' && b.style !== 'pavilion' && L > 12 && labelled < 4 && b.num !== '2 к2') {
         labelled++;
         const plate = sign(`Псковская ул., ${b.num}`, 2.6, 0.5, '#14408c', '#ffffff');
         plate.position.set(p[0] + dx * 1.7 + nx * 0.06, Math.min(3.6, H - 0.7), p[1] + dz * 1.7 + nz * 0.06);
@@ -603,6 +607,12 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
     scene.add(m);
   }
   if (ribs.length) { const m = new THREE.Mesh(merge(ribs), stoneMat); m.castShadow = m.receiveShadow = true; scene.add(m); }
+  buildEnds(scene, ends);
+  {
+    // both long fronts of 2 к2 from their northern corners
+    const west = Math.atan2(-0.9527, 0.304), front = (x: number, z: number, side: number) => (s: number, o: number): P2 => [x + 0.304 * s - side * 0.9527 * o, z + 0.9527 * s + side * 0.304 * o];
+    buildEndCorner(scene, col, front(-20.4, -64.25, 1), west, front(-10.72, -67.35, -1), west + Math.PI);
+  }
   buildEntrances(scene, porches, porches.map((m) => entranceAt(m.elements[12], m.elements[14])));
   scene.add(instanced(porchBlue.solid, stoneMat, porchesBlue), instanced(porchBlue.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesBlue, false), instanced(porchTen.solid, stoneMat, porchesTen), instanced(porchTen.glass, new THREE.MeshStandardNodeMaterial({ color: 0x5c6a72, roughness: 0.07, metalness: 0.65 }), porchesTen, false), instanced(yardBench(), benchMat, benches), instanced(slatBench(), benchMat, benchesWhite));
 }

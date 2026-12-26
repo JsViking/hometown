@@ -2,10 +2,8 @@
 // a light box with a poster, a post with the coming buses, the blue sign, bins, and beige slabs from the kerb to the lawn.
 import * as THREE from 'three/webgpu';
 import { town, inPlay, isStreet, segDist, type P2 } from './map';
-import { T, box, cyl, merge, paint, painted, instanced, place, noiseTexture } from './util';
+import { T, box, cyl, merge, paint, painted, instanced, place } from './util';
 import { EVENING } from './hour';
-import { soaked } from './weather';
-import { groundNormal } from './textures';
 import type { Collision } from './collision';
 
 /** Names by the place of the stop on the map. */
@@ -191,22 +189,6 @@ function busSign(g: Pen, w: number, h: number) {
   const y = h / 2 - 34; pill(g, 36, y - 34, w - 72, 72, 10, '#111'); g.fillStyle = '#fff'; for (let i = 0; i < 4; i++) g.fillRect(44 + i * 28, y - 25, 22, 26); g.fillStyle = '#111'; for (const x of [66, w - 66]) { g.beginPath(); g.arc(x, y + 40, 13, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y + 40, 5, 0, 7); g.fill(); g.fillStyle = '#111'; }
 }
 
-/** Beige slabs laid in rows, their seams running across to the kerb; wet and dry like the rest of the ground. */
-function slabs() {
-  const { uv, positionWorld, texture, fract, floor, min, mix, smoothstep, vec2, vec3, float, sin } = T, m = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.8, specularIntensity: 0.3 });
-  const p = uv(), row = floor(p.y.div(0.4)), u = p.x.div(0.6).add(fract(sin(row.mul(12.99)).mul(43.7))), id = floor(u), f = vec2(fract(u), fract(p.y.div(0.4)));
-  const edge = min(min(f.x, f.x.oneMinus()).mul(0.6), min(f.y, f.y.oneMinus()).mul(0.4)), far = smoothstep(45, 12, positionWorld.distance(T.cameraPosition)), seam = smoothstep(0.0025, 0.0065, edge).oneMinus().mul(far.mul(0.75).add(0.1));
-  const w = positionWorld.xz, n = (s: number) => texture(noiseTexture(), w.mul(s)), tone = fract(sin(id.mul(78.23).add(row.mul(37.7))).mul(437.5)), grain = texture(noiseTexture(64), p.mul(2.9));
-  let c = mix(vec3(0.4, 0.362, 0.295), vec3(0.51, 0.468, 0.392), tone.mul(0.6).add(n(0.21).r.mul(0.4)));
-  // dark and light chips in the concrete
-  c = c.mul(mix(float(1), smoothstep(0.2, 0.34, grain.r).mul(0.3).add(0.7), far)).add(smoothstep(0.7, 0.8, grain.g).mul(0.12).mul(far)).mul(smoothstep(0.45, 0.8, n(0.09).b).mul(0.2).oneMinus());
-  c = mix(c, vec3(0.075, 0.068, 0.058), seam);
-  const top = soaked({ color: c, rough: float(0.78), slope: vec2(0, 0) }, w, n(0.05).a.mul(0.6).add(n(0.07).g.mul(0.4)).add(seam.mul(0.04)), float(0.8));
-  m.colorNode = top.color; m.roughnessNode = top.rough; m.specularIntensityNode = top.shine; m.normalNode = groundNormal(top.slope, float(1));
-  m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
-  return m;
-}
-
 export function buildBusStops(scene: THREE.Scene, col: Collision) {
   const all = stopsHere(), at = all.map((s) => place(s.x, 0, s.z, s.yaw)), { metal, plain } = shelter();
   scene.add(instanced(metal, painted(0.36, 0.75), at), instanced(plain, painted(0.55), at));
@@ -214,7 +196,7 @@ export function buildBusStops(scene: THREE.Scene, col: Collision) {
   clear.receiveShadow = false; scene.add(clear);
 
   const sheet = new Sheet(), posters = [ovenPoster, parkPoster, bookPoster].map((draw) => sheet.add(560, 860, (g) => draw(g, 560, 860))), sign = sheet.add(190, 264, (g) => busSign(g, 190, 264));
-  const glowing: THREE.BufferGeometry[] = [], matt: THREE.BufferGeometry[] = [], paving: THREE.BufferGeometry[] = [];
+  const glowing: THREE.BufferGeometry[] = [], matt: THREE.BufferGeometry[] = [];
   /** A picture w × h metres around a point of the shelter, facing ±x (or the road when `turn` is 0). */
   const show = (list: THREE.BufferGeometry[], i: number, c: Cell, w: number, h: number, x: number, y: number, z: number, turn: number) => {
     const g = new THREE.PlaneGeometry(w, h).rotateY(turn).translate(x, y, z).applyMatrix4(at[i]), uv = g.attributes.uv;
@@ -229,13 +211,10 @@ export function buildBusStops(scene: THREE.Scene, col: Collision) {
     const time = sheet.add(200, 850, (g) => board(g, 200, 850, s)); show(glowing, i, time, 0.45, 1.95, 5.2 - 0.067, 1.49, 0.75, L); show(glowing, i, time, 0.45, 1.95, 5.2 + 0.067, 1.49, 0.75, R);
     const map = sheet.add(330, 690, (g) => plan(g, 330, 690, s.name)); show(glowing, i, map, 0.66, 1.4, -1.45, 1.5, BACK - 0.022, 0);
     show(matt, i, sign, 0.62, 0.86, 6.7 - 0.052, 2.55, 2.35, L);
-    const ground = new THREE.PlaneGeometry(PAD.x1 - PAD.x0, PAD.z1 - PAD.z0, 13, 5).rotateX(-Math.PI / 2).translate((PAD.x0 + PAD.x1) / 2, 0.012, (PAD.z0 + PAD.z1) / 2), uv = ground.attributes.uv, p = ground.attributes.position;
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, p.getX(k), p.getZ(k));
-    paving.push(ground.applyMatrix4(at[i]));
     const c = Math.cos(s.yaw), q = Math.sin(s.yaw), solid = (x: number, z: number, hx: number, hz: number, h: number) => col.box(s.x + x * c + z * q, s.z - x * q + z * c, hx, hz, s.yaw, h);
     solid(0, BACK - 0.05, END + 0.1, 0.2, 2.6); solid(-END, 0.1, 0.14, 0.72, 2.6); solid(END, 0.1, 0.06, 0.72, 2.6); solid(0.3, -0.48, 1.75, 0.22, 0.5); solid(5.2, 0.75, 0.1, 0.26, 2.5); solid(6.7, 2.35, 0.05, 0.05, 2.9); for (const x of [-3.75, 3.3]) solid(x, -0.95, 0.15, 0.28, 0.85);
   });
   const t = new THREE.CanvasTexture(sheet.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const light = new THREE.MeshStandardNodeMaterial({ map: t, roughness: 0.12 }); light.emissiveNode = T.texture(t).rgb.mul(EVENING ? 0.6 : 0.16);
-  for (const [g, m] of [[glowing, light], [matt, new THREE.MeshStandardNodeMaterial({ map: t, roughness: 0.55 })], [paving, slabs()]] as const) { const o = new THREE.Mesh(merge(g), m); o.receiveShadow = true; scene.add(o); }
+  for (const [g, m] of [[glowing, light], [matt, new THREE.MeshStandardNodeMaterial({ map: t, roughness: 0.55 })]] as const) { const o = new THREE.Mesh(merge(g), m); o.receiveShadow = true; scene.add(o); }
 }

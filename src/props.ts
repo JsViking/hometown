@@ -12,6 +12,8 @@ import { buildFrontShops } from './frontshops';
 import { buildHouse7 } from './house7';
 import { buildSchool } from './school';
 import { buildGarden } from './garden';
+import { buildSportsGround } from './sportsground';
+import { buildGatehouse } from './gatehouse';
 import { buildGasHouse } from './gashouse';
 import { buildBusStops } from './busstop';
 import { buildStreet, type Post } from './street';
@@ -24,6 +26,13 @@ function panelGeo(style: string, yellow: boolean) {
   if (style === 'sheet') return merge([box(PANEL, 1.95, 0.03, 0, 1.05, 0, 0x0f6f42), ...Array.from({ length: 10 }, (_, i) => box(0.06, 1.95, 0.05, -PANEL / 2 + (PANEL * (i + 0.5)) / 10, 1.05, 0.02, 0x138350)), box(PANEL, 0.06, 0.08, 0, 2.03, 0, 0x0c5a36), box(0.09, 2.1, 0.09, -PANEL / 2, 1.05, 0, 0x0c5a36)]);
   // the mesh behind the green bars is seen from both sides
   const deep = style === 'solid' ? 0.08 : 0.025;
+  if (style === 'spears') {
+    // tall railings: square bars that run through both rails and end in points
+    const INK = 0x272e37;
+    g.push(box(0.08, 2.15, 0.08, -PANEL / 2, 1.07, 0, 0x2c3743), box(0.1, 0.03, 0.1, -PANEL / 2, 2.16, 0, 0x2c3743), box(PANEL, 0.045, 0.035, 0, 1.68, 0, INK), box(PANEL, 0.045, 0.035, 0, 0.27, 0, INK));
+    for (let i = 1; i < 18; i++) { const x = -PANEL / 2 + (PANEL * i) / 18; g.push(box(0.02, 1.85, 0.02, x, 1.06, 0, INK), paint(new THREE.ConeGeometry(0.018, 0.09, 5).translate(x, 2.03, 0), INK)); }
+    return merge(g);
+  }
   g.push(box(0.09, style === 'solid' ? 2.1 : 1.95, 0.09, -PANEL / 2, 0.97, 0, style === 'school' ? 0x1f5a40 : c), box(PANEL, 0.05, deep + 0.015, 0, 1.75, 0, c), box(PANEL, 0.05, deep + 0.015, 0, 0.25, 0, c));
   for (let i = 1; i < 16; i++) g.push(box(0.025, 1.7, deep, -PANEL / 2 + (PANEL * i) / 16, 0.98, 0, c));
   if (style === 'solid') g.push(box(PANEL, 1.6, 0.02, 0, 1.0, 0, 0x1aa08a));
@@ -135,6 +144,6 @@ function playgrounds(scene: THREE.Scene, col: Collision) {
 
 export function buildProps(scene: THREE.Scene, col: Collision) {
   const mat = painted();
-  fences(scene, col, mat); const posts = lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col); buildBusStops(scene, col); buildGasHouse(scene, col); buildYard(scene, col); buildPlaces(scene, col); buildCorner(scene, col); buildMagnit(scene, col); buildFrontShops(scene, col); buildHouse7(scene, col); buildSchool(scene, col); buildGarden(scene, col);
+  fences(scene, col, mat); const posts = lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col); buildBusStops(scene, col); buildGasHouse(scene, col); buildGatehouse(scene, col); buildSportsGround(scene, col); buildYard(scene, col); buildPlaces(scene, col); buildCorner(scene, col); buildMagnit(scene, col); buildFrontShops(scene, col); buildHouse7(scene, col); buildSchool(scene, col); buildGarden(scene, col);
   buildStreet(scene, col, posts.rows, posts.others);
 }
