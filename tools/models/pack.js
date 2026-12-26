@@ -22,7 +22,7 @@ async function gather(id) {
   const box = new THREE.Box3(), list = [];
   g.traverse((m) => {
     if (!m.isMesh) return;
-    const name = m.material.name, role = car.roles[name] ?? car.rule?.(name); if (role === 'skip' || car.drop?.test(m.name)) return;
+    const name = m.material.name, role = car.roles[name] ?? car.rule?.(name); if (role === 'skip' || car.drop?.test(m.name) || car.inner?.test(m.name)) return; // inner: a hidden panel that pokes through the outer one
     m.geometry.computeBoundingBox(); const b = new THREE.Box3().setFromObject(m, true), s = b.getSize(new V()); if (Math.max(s.x, s.y, s.z) < 1e-6) return;
     list.push([m, role, name]); box.union(b);
   });
@@ -68,12 +68,50 @@ function grounded(f) {
   for (let i = 0; i < n; i += 3) for (const q of [of[i + 1], of[i + 2]]) { const a = root(of[i]), b = root(q); if (a !== b) { up[b] = a; low[a] = Math.min(low[a], low[b]); } }
   return Array.from({ length: n / 3 }, (_, i) => low[root(of[i * 3])] < 0.03);
 }
+/** Paint with dirty normals of its own: they are worked out anew from the shape, large faces count more, edges sharper than `limit` stay; faces lying twice in one place go. */
+function smooth(faces, limit) {
+  const list = faces.filter((f) => f.role === 'paint'), keys = new Map(), seen = new Set(), at = [], all = [], cos = Math.cos(limit); let twice = 0;
+  const spot = (p, i) => { const k = Math.round(p[i] * 5e3) + ',' + Math.round(p[i + 1] * 5e3) + ',' + Math.round(p[i + 2] * 5e3); let j = keys.get(k); if (j === undefined) { keys.set(k, (j = at.length)); at.push([]); } return j; };
+  for (const [n, f] of faces.entries()) {
+    if (!list.includes(f)) continue;
+    const [once] = split(f, (i) => { const s = [0, 3, 6].map((c) => spot(f.pos, i * 9 + c)), k = [...s].sort((a, b) => a - b).join(); if (seen.has(k) || s[0] === s[1] || s[1] === s[2] || s[0] === s[2]) { twice++; return false; } seen.add(k); return true; });
+    faces[n] = once;
+    for (let i = 0; i < once.pos.length; i += 9) {
+      const p = once.pos, a = new V(p[i + 3] - p[i], p[i + 4] - p[i + 1], p[i + 5] - p[i + 2]), b = new V(p[i + 6] - p[i], p[i + 7] - p[i + 1], p[i + 8] - p[i + 2]), area = a.cross(b), size = area.length(), q = { n: area.divideScalar(size || 1), size };
+      const s = [0, 3, 6].map((c) => spot(p, i + c)); s.forEach((j) => at[j].push(q)); all.push([once, i, q, s]);
+    }
+  }
+  const sum = new V();
+  for (const [f, i, q, s] of all) s.forEach((j, c) => { sum.set(0, 0, 0); for (const o of at[j]) if (o.n.dot(q.n) > cos) sum.addScaledVector(o.n, o.size); sum.normalize(); f.nor.set([sum.x, sum.y, sum.z], i + c * 3); });
+  return twice;
+}
+/** Turns the hard edges of a pressed panel into soft bends: normals of its upper side are averaged over a small neighbourhood. */
+function soften(faces, { part, radius }) {
+  for (const f of faces) {
+    if (!part.test(f.part)) continue;
+    const p = f.pos, cells = new Map(), key = (x, z) => Math.floor(x / radius) + ',' + Math.floor(z / radius), up = [], old = f.nor.slice(), n = new V();
+    for (let i = 0; i < p.length; i += 9) {
+      const a = new V(p[i + 3] - p[i], p[i + 4] - p[i + 1], p[i + 5] - p[i + 2]).cross(new V(p[i + 6] - p[i], p[i + 7] - p[i + 1], p[i + 8] - p[i + 2])), size = a.length(); if (size < 1e-10 || a.y / size < 0.8) continue;
+      up.push(i); // samples spread over the face, each with its share of the area
+      const m = Math.min(12, Math.ceil(Math.sqrt(size) / (radius * 0.3)));
+      for (let u = 0; u < m; u++) for (let v = 0; v < m - u; v++) { const s = (u + 1 / 3) / m, t = (v + 1 / 3) / m, r = 1 - s - t, at = [0, 1, 2].map((c) => p[i + c] * r + p[i + 3 + c] * s + p[i + 6 + c] * t), k = key(at[0], at[2]); (cells.get(k) ?? cells.set(k, []).get(k)).push([at, a, 1 / (m * (m + 1) / 2)]); }
+    }
+    for (const i of up) for (let c = 0; c < 9; c += 3) {
+      const x = p[i + c], y = p[i + c + 1], z = p[i + c + 2]; n.set(0, 0, 0);
+      for (let dx = -1; dx < 2; dx++) for (let dz = -1; dz < 2; dz++) for (const [at, a, w] of cells.get(key(x + dx * radius, z + dz * radius)) ?? []) { const d = Math.hypot(at[0] - x, at[1] - y, at[2] - z) / radius; if (d < 1) n.addScaledVector(a, w * (1 - d * d) ** 2); }
+      if (n.lengthSq() > 0) { n.normalize(); f.nor.set([n.x, n.y, n.z], i + c); } else f.nor.set(old.subarray(i + c, i + c + 3), i + c);
+    }
+  }
+}
+
 export async function pack(id) {
   const t0 = performance.now(); let { car, faces } = await gather(id);
   // roles that depend on the place
   faces = faces.flatMap((f) => { if (typeof f.role !== 'function') return [f]; const [a, b] = split(f, (i) => mean(f, i, 2) > 0); return [{ ...a, role: f.role(1) }, { ...b, role: f.role(-1) }]; }).filter((f) => f.pos.length);
   // tyres that share their black with half of the car: the connected pieces that touch the ground
   if (car.loose) faces = faces.flatMap((f) => { if (f.name !== car.loose) return [f]; const down = grounded(f); const [a, b] = split(f, (i) => down[i]); return [{ ...a, name: 'tyre', role: LOOKS.TYRE }, b].filter((q) => q.pos.length); });
+  const twice = car.smooth ? smooth(faces, car.smooth) : 0;
+  if (car.soft) soften(faces, car.soft);
   // wheels: a rear one is kept, all four places are cleared
   let changed; if (car.t31) { const r = toT31(faces, car.t31); faces = r.faces; changed = r.info; }
   let hub = car.scan ? car.hub : null; const wheel = [];
@@ -143,6 +181,6 @@ export async function pack(id) {
   const bin = new Uint8Array(off); let o = 0; for (const b of blobs) { bin.set(new Uint8Array(b.buffer, b.byteOffset, b.byteLength), o); o += b.byteLength; }
   await fetch(`/out/${id}.bin`, { method: 'PUT', body: bin }); await fetch(`/out/${id}.json`, { method: 'PUT', body: JSON.stringify({ hub, parts, pictures: pictures.length, length: car.t31 ? 4.63 : car.length }) });
   pixels.clear();
-  return JSON.stringify({ id, changed, s: ((performance.now() - t0) / 1000).toFixed(1), hub: hub && Object.fromEntries(Object.entries(hub).map(([k, v]) => [k, +v.toFixed(3)])), mb: (off / 1e6).toFixed(1), count });
+  return JSON.stringify({ id, changed, twice, s: ((performance.now() - t0) / 1000).toFixed(1), hub: hub && Object.fromEntries(Object.entries(hub).map(([k, v]) => [k, +v.toFixed(3)])), mb: (off / 1e6).toFixed(1), count });
 }
 window.pack = pack; window.CARS = CARS; window.gather = gather; window.THREE = THREE; window.ready = 1;

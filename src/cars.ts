@@ -197,7 +197,7 @@ export class Cars {
     const blackMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.6, metalness: 0, specularIntensity: 0, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide });
     // Oxfordgrün 324 metallic after a photo of the real paint: a deep green that is nearly black-blue in the shade and flares up teal in the sun, with fine flakes under the lacquer
     const greenMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.36, metalness: 0.78, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide });
-    { const { positionGeometry: p, positionWorld, cameraPosition, vec3, mix, smoothstep, hash, floor } = T, flake = hash(floor(p.mul(1100)).dot(vec3(1, 157, 1193)).add(4e6)), near = smoothstep(3.2, 0.8, positionWorld.distance(cameraPosition)), face = T.normalView.dot(T.positionViewDirection).abs();
+    { const { positionGeometry: p, vec3, mix, smoothstep, hash, floor } = T, flake = hash(floor(p.mul(1100)).dot(vec3(1, 157, 1193)).add(4e6)), near = smoothstep(1.1, 0.45, T.fwidth(p.mul(1100)).length()), face = T.normalView.dot(T.positionViewDirection).abs();
       greenMat.colorNode = mix(vec3(0.4, 0.55, 0.95), vec3(1.1, 1.2, 1.08), smoothstep(0.15, 0.95, face)).mul(mix(1, flake.mul(flake).mul(0.75).add(0.75), near)); }
     const glassMat = painted(0.03, 0.6, THREE.DoubleSide);
     const trimMat = painted(); trimMat.side = THREE.DoubleSide;
