@@ -3,7 +3,7 @@
 import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
-const ROOT = new URL('../../', import.meta.url).pathname, FILES = { xtrail: 'nissan_x-trail', xtrail30: 'nissan_x-trail', uaz: 'uaz_452_classic-bukhanochka', carnival: 'kia_carnival_2011', sorento: 'kia_sorento_2009', e34: 'bmw_5_series_touring_e34_1995' };
+const ROOT = new URL('../../', import.meta.url).pathname, FILES = { xtrail: 'nissan_x-trail', xtrail30: 'nissan_x-trail', uaz: 'uaz_452_classic-bukhanochka', carnival: 'kia_carnival_2011', sorento: 'sorento', e34: 'bmw_5_series_touring_e34_1995' };
 const licence = (file) => { const f = openSync(`${ROOT}models/${file}.glb`, 'r'), head = Buffer.alloc(20); readSync(f, head); const json = Buffer.alloc(head.readUInt32LE(12)); readSync(f, json); closeSync(f); return JSON.parse(json).asset.extras; };
 mkdirSync(ROOT + 'public/cars', { recursive: true });
 for (const [id, file] of Object.entries(FILES)) {

@@ -123,7 +123,7 @@ const PARKED = 0.55;
 /** Factory colours of the real models; the rest take any of COLORS. */
 const LIVERY: Record<number, number[]> = {
   4: [0xf0f0ee, 0xf0f0ee, 0xa9adb1, 0x15161a, 0x1c2c44, 0x8f8676], 5: [0xb3241c, 0xb3241c, 0xe9e8e2, 0x2f5f8f, 0xa9adb1], 6: [0x0b0c0e],
-  7: [0x1b4327], // Oxford Green metallic
+  7: [0x064238], // Oxfordgrün 324 metallic
   8: [0x7b939b],
   9: [0x5b6650, 0x5b6650, 0x8f9896, 0xe6e4da], // khaki green, grey, white
   10: [0xefefec, 0x15161a, 0x3d4247, 0x1c2c44],
@@ -195,6 +195,10 @@ export class Cars {
     const paintMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.42, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide });
     // black paint: lacquer only, with weak reflections, because the sky map has no dark ground and would turn the sides grey
     const blackMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.6, metalness: 0, specularIntensity: 0, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide });
+    // Oxfordgrün 324 metallic after a photo of the real paint: a deep green that is nearly black-blue in the shade and flares up teal in the sun, with fine flakes under the lacquer
+    const greenMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.36, metalness: 0.78, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide });
+    { const { positionGeometry: p, positionWorld, cameraPosition, vec3, mix, smoothstep, hash, floor } = T, flake = hash(floor(p.mul(1100)).dot(vec3(1, 157, 1193)).add(4e6)), near = smoothstep(3.2, 0.8, positionWorld.distance(cameraPosition)), face = T.normalView.dot(T.positionViewDirection).abs();
+      greenMat.colorNode = mix(vec3(0.4, 0.55, 0.95), vec3(1.1, 1.2, 1.08), smoothstep(0.15, 0.95, face)).mul(mix(1, flake.mul(flake).mul(0.75).add(0.75), near)); }
     const glassMat = painted(0.03, 0.6, THREE.DoubleSide);
     const trimMat = painted(); trimMat.side = THREE.DoubleSide;
     trimMat.roughnessNode = T.attribute('finish', 'vec2').x; trimMat.metalnessNode = T.attribute('finish', 'vec2').y;
@@ -207,17 +211,17 @@ export class Cars {
     const drops = glassDrops();
     clearMat.opacityNode = T.mix(0.42, 0.1, T.step(0.4, T.vertexColor().g)).add(T.step(T.vertexColor().g, 0.006).mul(0.42)).add(edge.mul(0.5)).mul(SEATED.mul(T.smoothstep(2.4, 1.6, T.positionWorld.distance(T.cameraPosition))).mul(0.85).oneMinus()).max(drops.x.mul(0.6));
     clearMat.emissiveNode = T.vec3(0.9, 0.96, 1).mul(drops.x.mul(drops.y.mul(0.62).add(0.07)));
-    for (const [m, k] of [[paintMat, 0.42], [blackMat, 0.42], [glassMat, 0.6], [clearMat, 0.7], [trimMat, 0.28]] as const) { m.envMap = scene.environment; m.envMapIntensity = k; }
-    this.shiny = [paintMat, blackMat, glassMat, clearMat].map((m) => [m, m.envMapIntensity]);
+    for (const [m, k] of [[paintMat, 0.42], [blackMat, 0.42], [greenMat, 0.5], [glassMat, 0.6], [clearMat, 0.7], [trimMat, 0.28]] as const) { m.envMap = scene.environment; m.envMapIntensity = k; }
+    this.shiny = [paintMat, blackMat, greenMat, glassMat, clearMat].map((m) => [m, m.envMapIntensity]);
     // light that finds its way into the cabin, seen only from the driver's seat
     const indoors = SEATED.mul(T.smoothstep(2.2, 1.2, T.positionWorld.distance(T.cameraPosition)));
-    trimMat.emissiveNode = T.vertexColor().rgb.mul(0.5).add(0.006).mul(indoors).add(lampGlow()); blackMat.emissiveNode = T.vec3(0.035, 0.036, 0.038).mul(indoors); paintMat.emissiveNode = T.vec3(0.05).mul(indoors);
+    trimMat.emissiveNode = T.vertexColor().rgb.mul(0.5).add(0.006).mul(indoors).add(lampGlow()); blackMat.emissiveNode = T.vec3(0.035, 0.036, 0.038).mul(indoors); paintMat.emissiveNode = T.vec3(0.05).mul(indoors); greenMat.emissiveNode = T.vec3(0.01, 0.03, 0.025).mul(indoors);
     // the sky map has no ground, so surfaces that look down would glow: shade them by hand
-    for (const m of [paintMat, blackMat, trimMat]) m.aoNode = T.smoothstep(-0.75, 0.1, T.normalWorld.y).mul(0.8).add(0.2);
+    for (const m of [paintMat, blackMat, greenMat, trimMat]) m.aoNode = T.smoothstep(-0.75, 0.1, T.normalWorld.y).mul(0.8).add(0.2);
     // at a flat angle a bonnet mirrors the trees and houses along the street, not the bright rim of the sky
     // and a side seen from above mirrors the asphalt: only what looks up over the roofs catches the sky, so the light breaks along the shoulder line
     const sky = T.smoothstep(-0.12, 0.42, T.reflectVector.y).mul(0.92).add(0.08);
-    for (const m of [paintMat, blackMat]) { m.clearcoatNode = T.float(1).sub(edge.mul(0.55)).mul(sky); m.specularIntensityNode = m === blackMat ? T.float(0) : sky; }
+    for (const m of [paintMat, blackMat, greenMat]) { m.clearcoatNode = T.float(1).sub(edge.mul(0.55)).mul(sky); m.specularIntensityNode = m === blackMat ? T.float(0) : sky; }
     for (const m of [glassMat, clearMat]) m.aoNode = sky;
     const r = rng(21);
     for (const c of this.list) c.color.setHex(c === this.list[0] ? 0x0b0c0e : c.type === 3 ? 0xeeeeec : (LIVERY[c.type] ?? COLORS)[(r() * (LIVERY[c.type] ?? COLORS).length) | 0]);
@@ -229,7 +233,7 @@ export class Cars {
     };
     const own = SHAPES.indexOf(XTRAIL), count = SHAPES.map((_, t) => this.list.filter((c) => c.type === t).length);
     const meshes = (t: number, g: { body: THREE.BufferGeometry; glass: THREE.BufferGeometry; trim: THREE.BufferGeometry }, cast: boolean) => {
-      const body = add(g.body, DARK.has(SHAPES[t]) ? blackMat : paintMat, count[t], true);
+      const body = add(g.body, SHAPES[t] === E34 ? greenMat : DARK.has(SHAPES[t]) ? blackMat : paintMat, count[t], true);
       body.setColorAt(0, new THREE.Color());
       return { body, glass: g.glass.hasAttribute('color') ? add(g.glass, clearMat, count[t], true) : add(paint(g.glass, 0x39444c), glassMat, count[t], true), trim: add(g.trim, trimMat, count[t], cast) };
     };
@@ -256,7 +260,7 @@ export class Cars {
     this.adopt = (name, m) => {
       const t = SHAPES.findIndex((s) => s.name === name), sh = SHAPES[t], n = count[t]; if (t < 0 || !n) return;
       for (const p of new Set(this.parts.map((l) => l[t]))) for (const o of [p.body, p.glass, p.trim]) { scene.remove(o); o.geometry.dispose(); o.dispose(); }
-      const more = m.pictures.map(({ geometry, material }) => { material.envMap = scene.environment; material.envMapIntensity = 0.35; material.aoNode = T.smoothstep(-0.75, 0.1, T.normalWorld.y).mul(0.8).add(0.2); material.emissiveNode = T.materialColor.rgb.mul(0.4).mul(indoors); const o = add(geometry, material, n, !material.transparent); if (m.tints && /paint|bump/i.test(material.name)) { o.userData.tinted = true; o.setColorAt(0, new THREE.Color()); } return o; });
+      const more = m.pictures.map(({ geometry, material }) => { material.envMap = scene.environment; material.envMapIntensity = 0.35; material.aoNode = T.smoothstep(-0.75, 0.1, T.normalWorld.y).mul(0.8).add(0.2); material.emissiveNode = T.materialColor.rgb.mul(0.4).mul(indoors); if (material.userData.lacquer) { const q = material as THREE.MeshPhysicalNodeMaterial; q.clearcoatNode = paintMat.clearcoatNode; q.specularIntensityNode = paintMat.specularIntensityNode; q.envMapIntensity = 0.42; } const o = add(geometry, material, n, !material.transparent); if (m.tints && /paint|bump/i.test(material.name)) { o.userData.tinted = true; o.setColorAt(0, new THREE.Color()); } return o; });
       const none = () => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)).setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(9), 3)).setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
       m.lods.forEach((g, lod) => { this.parts[lod][t] = { ...meshes(t, { body: g.body ?? none(), glass: g.glass ?? none(), trim: m.live && lod < 2 ? weld(merge([g.trim.toNonIndexed(), finish(m.live.extras.clone())])) : g.trim }, true), more: lod < 2 ? more : [] }; });
       if (m.tints) { const r = rng(33); for (const c of this.list) if (c.type === t) c.color.setHex(m.tints[(r() * m.tints.length) | 0]); }

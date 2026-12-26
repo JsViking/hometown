@@ -60,10 +60,20 @@ function colours(f, car, z = 0) {
 const split = (f, test) => { const a = [], b = []; for (let i = 0; i < f.pos.length / 9; i++) (test(i) ? a : b).push(i); const take = (l) => { const o = { ...f, pos: new Float32Array(l.length * 9), nor: new Float32Array(l.length * 9), uv: f.uv && new Float32Array(l.length * 6), col: f.col && new Float32Array(l.length * 9), look: f.look && new Float32Array(l.length * 5) }; l.forEach((i, j) => { o.pos.set(f.pos.subarray(i * 9, i * 9 + 9), j * 9); o.nor.set(f.nor.subarray(i * 9, i * 9 + 9), j * 9); if (f.uv) o.uv.set(f.uv.subarray(i * 6, i * 6 + 6), j * 6); if (f.col) o.col.set(f.col.subarray(i * 9, i * 9 + 9), j * 9); if (f.look) o.look.set(f.look.subarray(i * 5, i * 5 + 5), j * 5); }); return o; }; return [take(a), take(b)]; };
 const mean = (f, i, c) => (f.pos[i * 9 + c] + f.pos[i * 9 + 3 + c] + f.pos[i * 9 + 6 + c]) / 3;
 
+/** For every face: does the piece it belongs to reach the ground? */
+function grounded(f) {
+  const n = f.pos.length / 3, keys = new Map(), of = new Int32Array(n), up = [], low = [];
+  for (let i = 0; i < n; i++) { const k = [0, 1, 2].map((c) => Math.round(f.pos[i * 3 + c] * 2e4)).join(); let j = keys.get(k); if (j === undefined) { keys.set(k, (j = up.length)); up.push(j); low.push(f.pos[i * 3 + 1]); } of[i] = j; }
+  const root = (j) => { while (up[j] !== j) j = up[j] = up[up[j]]; return j; };
+  for (let i = 0; i < n; i += 3) for (const q of [of[i + 1], of[i + 2]]) { const a = root(of[i]), b = root(q); if (a !== b) { up[b] = a; low[a] = Math.min(low[a], low[b]); } }
+  return Array.from({ length: n / 3 }, (_, i) => low[root(of[i * 3])] < 0.03);
+}
 export async function pack(id) {
   const t0 = performance.now(); let { car, faces } = await gather(id);
   // roles that depend on the place
   faces = faces.flatMap((f) => { if (typeof f.role !== 'function') return [f]; const [a, b] = split(f, (i) => mean(f, i, 2) > 0); return [{ ...a, role: f.role(1) }, { ...b, role: f.role(-1) }]; }).filter((f) => f.pos.length);
+  // tyres that share their black with half of the car: the connected pieces that touch the ground
+  if (car.loose) faces = faces.flatMap((f) => { if (f.name !== car.loose) return [f]; const down = grounded(f); const [a, b] = split(f, (i) => down[i]); return [{ ...a, name: 'tyre', role: LOOKS.TYRE }, b].filter((q) => q.pos.length); });
   // wheels: a rear one is kept, all four places are cleared
   let changed; if (car.t31) { const r = toT31(faces, car.t31); faces = r.faces; changed = r.info; }
   let hub = car.scan ? car.hub : null; const wheel = [];
