@@ -8,7 +8,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#a9c3d8;color:#1d2529;font:16px/1.45 system-ui,sans-serif}
 canvas{display:block}
 #menu{position:fixed;inset:0;display:flex;align-items:flex-end;padding:clamp(20px,5vw,64px)}
-#card{background:#f7f5ee;padding:28px 30px;border-radius:6px;width:min(430px,100%)}
+#card{max-height:100%;overflow:auto;background:#f7f5ee;padding:28px 30px;border-radius:6px;width:min(430px,100%)}
 h1{font-size:30px;line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}
 #card p{margin:0 0 18px;color:#4b565c}
 dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 22px;font-size:14px}
@@ -18,6 +18,7 @@ dt{font-weight:650}dd{margin:0;color:#4b565c}
 #go:disabled{background:#d9d5c8;color:#6b6a62;cursor:default}#go:not(:disabled):hover{background:#f0b22c}
 #go:focus-visible{outline:3px solid #14408c;outline-offset:2px}
 #status{font-size:13px;color:#4b565c;margin-top:10px;min-height:1.4em}
+#authors{font-size:13px;color:#4b565c;margin-top:8px}#authors summary{cursor:pointer}#authors ul{margin:6px 0;padding-left:18px}#authors a{color:#14408c}
 #hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 1px 3px #0009}
 #place{position:absolute;left:24px;top:20px;font-size:20px;font-weight:650}
 #fps{position:absolute;right:20px;top:20px;font-size:13px;font-variant-numeric:tabular-nums}
@@ -36,6 +37,7 @@ dt{font-weight:650}dd{margin:0;color:#4b565c}
   <div class="pick" role="group" aria-label="Время суток"><button id="day" aria-pressed="true">День</button><button id="evening" aria-pressed="false">Ближе к вечеру</button></div>
   <dl><dt>WASD</dt><dd>газ, тормоз и задний ход, руль</dd><dt>Пробел</dt><dd>ручник</dd><dt>Мышь</dt><dd>смотреть вокруг, колесо — ближе и дальше</dd><dt>E</dt><dd>выйти и пересесть в другую машину, качнуть качели</dd><dt>V, M, Q</dt><dd>вид: снаружи, с капота, за рулём; карта; графика</dd><dt>P, T</dt><dd>дождь; день или вечер</dd><dt>N, H, L</dt><dd>звук, сигнал, фары</dd><dt>R</dt><dd>вытащить машину, если застряла</dd></dl>
   <button id="go" disabled>Загрузка</button><div id="status" role="status">Запускаю графику…</div>
+  <details id="authors"><summary>Авторы моделей машин</summary><ul><li><a href="https://sketchfab.com/3d-models/nissan-x-trail-11073bb28ecf42d3855457d61ea116bd" target="_blank" rel="noopener">Nissan X-Trail</a> — <a href="https://sketchfab.com/romanian_guy_0069" target="_blank" rel="noopener">🇷🇴シRuletăシ🇷🇴</a></li><li><a href="https://sketchfab.com/3d-models/uaz-452-classic-bukhanochka-7d032b2a497d47e9aa3759520c76b8b9" target="_blank" rel="noopener">UAZ 452 (Classic-Bukhanochka)</a> — <a href="https://sketchfab.com/zhe_kan" target="_blank" rel="noopener">zhe_kan</a></li><li><a href="https://sketchfab.com/3d-models/kia-carnival-2011-855c464351f244cbaafa8269a5d472df" target="_blank" rel="noopener">Kia Carnival 2011</a> — <a href="https://sketchfab.com/Doz3" target="_blank" rel="noopener">Doz3</a></li><li><a href="https://sketchfab.com/3d-models/kia-sorento-2009-2f99d72b6bd7412390109be7c9cf7929" target="_blank" rel="noopener">Kia Sorento 2009</a> — <a href="https://sketchfab.com/teenlin3" target="_blank" rel="noopener">teenlin3</a></li><li><a href="https://sketchfab.com/3d-models/bmw-5-series-touring-e34-1995-ffb294ae749d48739b1cbe61a6426863" target="_blank" rel="noopener">Bmw 5 Series Touring E34 1995</a> — <a href="https://sketchfab.com/szymonpasterczyk734" target="_blank" rel="noopener">szymonpasterczyk734</a></li></ul>Sketchfab, лицензия <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Модели изменены: упрощены и перекрашены, номера заменены, у X-Trail переделан салон, у BMW — колёса.</details>
 </div></div>
 <div id="hud" hidden><div id="place"></div><div id="fps"></div><div id="speed"></div><div id="hint"></div><div id="toast" role="status"></div><canvas id="mini"></canvas></div>
 <div id="osm">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">участники OpenStreetMap</a></div>

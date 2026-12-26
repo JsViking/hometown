@@ -406,9 +406,9 @@ async function boot() {
   hud.hour(EVENING, setHour);
   hud.ready(start, isGPU);
   cars.refine();
+  // the real models take the places of ours one by one, whenever they arrive
+  void import('./ownmodels').then((m) => m.loadOwnModels(cars));
   if (import.meta.env.DEV) {
-    // downloaded models lie only on this computer: the site keeps ours
-    void import('./ownmodels').then((m) => m.loadOwnModels(cars));
     const { attachDev } = await import('./dev');
     attachDev({ weather, life, spray, BEAM, AIR, WET, MIST, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
       get driving() { return driving; }, get fps() { return fps; }, get res() { return res; }, set dist(v: number) { dist = v; },
