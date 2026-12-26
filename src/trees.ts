@@ -3,16 +3,18 @@ import * as THREE from 'three/webgpu';
 import { rng } from './map';
 
 export type LeafKind = 'broad' | 'birch' | 'spruce' | 'pine' | 'maple' | 'willow' | 'rowan' | 'shrub' | 'lilac' | 'spiraea' | 'ninebark' | 'thuja';
-export interface Tree { wood: THREE.BufferGeometry; simple: THREE.BufferGeometry; near: THREE.BufferGeometry; far: THREE.BufferGeometry; tiny: THREE.BufferGeometry }
+export interface Tree { wood: THREE.BufferGeometry; simple: THREE.BufferGeometry; /** For the trees next to the player: many small bent sprays. */ close?: THREE.BufferGeometry; near: THREE.BufferGeometry; far: THREE.BufferGeometry; tiny: THREE.BufferGeometry }
 /** Where leaves grow: a point on a twig, the way the twig goes, the middle of its tuft. */
 interface Site { p: THREE.Vector3; d: THREE.Vector3; c: THREE.Vector3 }
 type Rand = () => number;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 
-/** One spray of leaves with its twigs, growing from the middle of the lower edge. The colour runs on under the clear parts, so leaves get no dark rims from afar. */
-export function leafTexture(kind: LeafKind) {
-  const N = 512, r = rng(kind.length * 31 + 2), sheet = () => { const c = document.createElement('canvas'); c.width = c.height = N; return c.getContext('2d', { willReadFrequently: true })!; };
-  const color = sheet(), mask = sheet();
+/** `open`: a few large leaves with clear gaps, for the trees next to the player. */
+/** One spray of leaves with its twigs, growing from the middle of the lower edge. The colour runs on under the clear parts, so leaves get no dark rims from afar. `userData.tilt` holds which way each leaf is turned (red, green) and how smooth it is (blue). */
+export function leafTexture(kind: LeafKind, open = false) {
+  const N = 512, r = rng(kind.length * 31 + 2), r2 = rng(kind.length * 57 + 5), sheet = () => { const c = document.createElement('canvas'); c.width = c.height = N; return c.getContext('2d', { willReadFrequently: true })!; };
+  const color = sheet(), mask = sheet(), tilt = sheet();
+  tilt.fillStyle = 'rgb(128,128,0)'; tilt.fillRect(0, 0, N, N);
   color.fillStyle = 'rgb(176,192,150)'; color.fillRect(0, 0, N, N);
   mask.fillStyle = '#000'; mask.fillRect(0, 0, N, N);
   const both = (f: (g: CanvasRenderingContext2D, solid: boolean) => void) => { f(color, false); f(mask, true); };
@@ -33,6 +35,11 @@ export function leafTexture(kind: LeafKind) {
       if (!solid) { g.strokeStyle = tone(1.12); g.lineWidth = 1.3; g.beginPath(); g.moveTo(0, 0); g.lineTo(len * 0.9, 0); g.stroke(); }
       g.restore();
     });
+    // every leaf hangs its own way and is folded a little along the rib
+    const tx = (r2() - 0.5) * 1.5, tz = (r2() - 0.5) * 1.5, fx = -Math.sin(a) * 0.3, fz = Math.cos(a) * 0.3, g = tilt, code = (v: number) => Math.round(128 + 127 * Math.max(-1, Math.min(1, v)));
+    g.save(); g.translate(x, y); g.rotate(a);
+    for (const s of [1, -1]) { g.fillStyle = `rgb(${code(tx + s * fx)},${code(tz + s * fz)},${120 + r2() * 135 | 0})`; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(len * 0.05, s * wide * 0.95, len * 0.6, s * wide * 0.85, len * 1.04, 0); g.lineTo(0, 0); g.fill(); }
+    g.restore();
   };
   const needles = (x0: number, y0: number, x1: number, y1: number, len: number, step: number, lean: number) => {
     const L = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0);
@@ -65,13 +72,14 @@ export function leafTexture(kind: LeafKind) {
     twig(M, 0, M, N * 0.2, 15); shoot(M, 0, 0, N * 0.95, 13, 0);
   } else if (kind === 'pine') {
     // brushes of long needles at the ends of the shoots
-    for (let i = 0; i < 17; i++) {
+    for (let i = 0; i < (open ? 7 : 17); i++) {
       const a = (r() - 0.5) * 2.3, l = 130 + r() * 300, x1 = Math.max(60, Math.min(N - 60, M + Math.sin(a) * l)), y1 = Math.min(N - 60, 30 + Math.cos(a) * l), k = 0.55;
-      twig(M, 0, x1, y1, 4); needles(x1 + (M - x1) * k * 0.5, y1 - y1 * k * 0.5, x1, y1, 58, 5, 0.85);
-      for (let j = 0; j < 9; j++) needles(x1, y1, x1 + Math.cos(j * 0.7) * 2, y1 + Math.sin(j * 0.7) * 2, 56, 2, 0.3);
+      twig(M, 0, x1, y1, 4); needles(x1 + (M - x1) * k * 0.5, y1 - y1 * k * 0.5, x1, y1, open ? 84 : 58, open ? 9 : 5, 0.85);
+      for (let j = 0; j < (open ? 5 : 9); j++) needles(x1, y1, x1 + Math.cos(j * 0.7) * 2, y1 + Math.sin(j * 0.7) * 2, open ? 80 : 56, 2, 0.3);
     }
   } else {
-    const birch = kind === 'birch', [shoots, len, wide, gap] = ({ birch: [19, 29, 21, 17], maple: [13, 78, 74, 40], willow: [21, 62, 13, 19], rowan: [15, 46, 17, 16], shrub: [21, 50, 33, 21], lilac: [12, 88, 66, 42], spiraea: [23, 44, 15, 14], ninebark: [16, 64, 52, 30] } as Record<string, number[]>)[kind] ?? [15, 45, 34, 25];
+    const birch = kind === 'birch', OPEN: Record<string, number[]> = { birch: [9, 60, 45, 38], broad: [8, 80, 54, 50], maple: [7, 122, 112, 72], willow: [10, 112, 22, 40], rowan: [10, 80, 29, 29], shrub: [10, 82, 50, 42], lilac: [7, 128, 96, 68], spiraea: [12, 68, 23, 26], ninebark: [9, 104, 84, 56] };
+    const [shoots, len, wide, gap] = open ? OPEN[kind] : ({ birch: [19, 29, 21, 17], maple: [13, 78, 74, 40], willow: [21, 62, 13, 19], rowan: [15, 46, 17, 16], shrub: [21, 50, 33, 21], lilac: [12, 88, 66, 42], spiraea: [23, 44, 15, 14], ninebark: [16, 64, 52, 30] } as Record<string, number[]>)[kind] ?? [15, 45, 34, 25];
     twig(M, 0, M, N * 0.55, 6);
     for (let i = 0; i < shoots; i++) {
       const y0 = (i / shoots) * N * 0.55, s = i % 2 ? 1 : -1, a = s * (0.25 + r() * 1.0) * (1 - (i / shoots) * 0.55), l = (birch ? 330 : 300) * (0.65 + r() * 0.45);
@@ -101,6 +109,8 @@ export function leafTexture(kind: LeafKind) {
   for (let i = 0; i < m.length; i += 4) out.data[i + 3] = m[i];
   const t = new THREE.DataTexture(new Uint8Array(out.data.buffer), N, N);
   t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  const turn = new THREE.DataTexture(new Uint8Array(tilt.getImageData(0, 0, N, N).data.buffer), N, N);
+  turn.magFilter = THREE.LinearFilter; turn.minFilter = THREE.LinearMipmapLinearFilter; turn.generateMipmaps = true; turn.anisotropy = 4; turn.needsUpdate = true; t.userData.tilt = turn;
   return t;
 }
 
@@ -137,19 +147,22 @@ function bend(from: THREE.Vector3, turn: number, up: number, end: number, len: n
 }
 const on = (pts: THREE.Vector3[], t: number) => { const f = Math.min(0.9999, t) * (pts.length - 1), i = Math.floor(f); return pts[i].clone().lerp(pts[i + 1], f - i); };
 
+const FLAT = [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 0], [0.5, 1], [-0.5, 1]];
+const BENT = [0, 0.5].flatMap((y) => [-0.5, 0].flatMap((x) => [[x, y], [x + 0.5, y], [x + 0.5, y + 0.5], [x, y], [x + 0.5, y + 0.5], [x, y + 0.5]]));
 /** Leaf cards on the twigs. Normals point out of the tuft and out of the crown, so both show as volumes. `depth` tells how far out a point is, 0..1. */
-function sprays(sites: Site[], cards: number, size: number, o: { back: number; loose: number; droop: number; mid: THREE.Vector3; depth: (p: THREE.Vector3) => number }, r: Rand) {
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], shade: number[] = [], jump = sites.length / cards;
+function sprays(sites: Site[], cards: number, size: number, o: { back: number; loose: number; droop: number; mid: THREE.Vector3; depth: (p: THREE.Vector3) => number; /** How far the tips hang down, as a share of the size; bent cards take twice the triangles. */ bent?: number }, r: Rand) {
+  const hang0 = o.bent ?? 0, pos: number[] = [], nor: number[] = [], uv: number[] = [], shade: number[] = [], jump = sites.length / cards;
   const d = V(0, 0, 0), side = V(0, 0, 0), at = V(0, 0, 0), n = V(0, 0, 0), m = V(0, 0, 0);
   for (let i = 0; i < cards; i++) {
     const q = sites[Math.floor(i * jump + r() * Math.max(1, jump)) % sites.length], s = size * (0.75 + r() * 0.5);
     d.set(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(o.loose * 2).add(q.d); d.y -= o.droop; d.normalize();
     side.set(r() - 0.5, r() - 0.5, r() - 0.5).cross(d).normalize();
     at.copy(q.p).addScaledVector(d, -s * o.back); m.copy(at).addScaledVector(d, s * 0.5);
-    n.copy(m).sub(o.mid); n.y = n.y * 0.7 + 1; n.normalize(); n.addScaledVector(m.clone().sub(q.c).normalize(), 0.55).normalize();
-    const sh = (0.46 + 0.54 * o.depth(m)) * (0.9 + r() * 0.22);
-    for (const [a, b] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 0], [0.5, 1], [-0.5, 1]]) {
-      pos.push(at.x + (side.x * a + d.x * b) * s, at.y + (side.y * a + d.y * b) * s, at.z + (side.z * a + d.z * b) * s); nor.push(n.x, n.y, n.z); uv.push(a + 0.5, b); shade.push(sh);
+    n.copy(m).sub(o.mid); n.y = n.y * 0.7 + 1; n.normalize(); n.addScaledVector(m.clone().sub(q.c).normalize(), 1.05).normalize();
+    const sh = (0.46 + 0.54 * o.depth(m)) * (0.9 + r() * 0.22 + (hang0 ? (r() - 0.5) * 0.34 : 0)) * (0.84 + 0.3 * Math.max(0, Math.min(1, 0.5 + (m.y - q.c.y) * 0.8)));
+    // the underside of each tuft lies in the shade of its top
+    for (const [a, b] of hang0 ? BENT : FLAT) {
+      pos.push(at.x + (side.x * a + d.x * b) * s, at.y + (side.y * a + d.y * b - hang0 * (b * b + a * a)) * s, at.z + (side.z * a + d.z * b) * s); nor.push(n.x, n.y, n.z); uv.push(a + 0.5, b); shade.push(sh);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -189,7 +202,7 @@ export function leafy(o: Habit): Tree {
   // shuffled, so that the simple versions take leaves from all over the crown
   for (let i = sites.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [sites[i], sites[j]] = [sites[j], sites[i]]; }
   const look = { loose: o.weep ? 0.16 : 0.55, droop: o.droop, mid, depth };
-  return { wood: wood.done(), simple: simple.done(), near: sprays(sites, o.cards, o.card, { ...look, back: 0.2 }, r), far: sprays(sites, Math.round(o.cards / 3.4), o.card * 1.5, { ...look, back: 0.45, loose: o.weep ? 0.3 : 0.9 }, r), tiny: sprays(sites, 34, o.card * 3.2, { ...look, back: 0.5 }, r) };
+  return { wood: wood.done(), simple: simple.done(), close: sprays(sites, Math.round(o.cards * 2.15), o.card * 0.6, { ...look, back: 0.15, loose: o.weep ? 0.22 : 0.8, bent: 0.22 }, rng(o.seed + 500)), near: sprays(sites, o.cards, o.card, { ...look, back: 0.2 }, r), far: sprays(sites, Math.round(o.cards / 3.4), o.card * 1.5, { ...look, back: 0.45, loose: o.weep ? 0.3 : 0.9 }, r), tiny: sprays(sites, 34, o.card * 3.2, { ...look, back: 0.5 }, r) };
 }
 
 /** Whorls of fronds, long and hanging at the foot, short and raised at the top. */
@@ -237,7 +250,7 @@ export function pine(): Tree {
     for (let j = 0; j < 7; j++) { const w = bend(on(main, 0.35 + j * 0.09), i * 2.4 + (j % 2 ? 1 : -1) * (0.6 + r() * 0.6), 0.2, 0.7, len * 0.32, 2, r); wood.limb(w, (z) => 0.014 * (1 - z * 0.6), 3); sites.push({ p: w[2], d: w[2].clone().sub(w[1]).normalize(), c }); }
   }
   const mid = V(0, 9.6, 0), look = { loose: 0.4, droop: -0.2, mid, depth: (p: THREE.Vector3) => Math.min(1, 0.35 + Math.hypot(p.x, p.z) * 0.22 + Math.max(0, p.y - 9) * 0.07) };
-  return { wood: wood.done(), simple: simple.done(), near: sprays(sites, 400, 0.95, { ...look, back: 0.3 }, r), far: sprays(sites, 105, 1.6, { ...look, back: 0.4 }, r), tiny: sprays(sites, 20, 2.7, { ...look, back: 0.5 }, r) };
+  return { wood: wood.done(), simple: simple.done(), close: sprays(sites, 1150, 0.58, { ...look, back: 0.25, loose: 0.6, bent: 0.12 }, rng(517)), near: sprays(sites, 400, 0.95, { ...look, back: 0.3 }, r), far: sprays(sites, 105, 1.6, { ...look, back: 0.4 }, r), tiny: sprays(sites, 20, 2.7, { ...look, back: 0.5 }, r) };
 }
 
 export interface Shrub { seed: number; stems: number; /** How flat the outer stems lie and how upright the inner ones stand, radians above level. */ low: number; high: number; /** Where a stem ends up: below zero it hangs over. */ end: number; len: number; cards: number; card: number; loose: number; droop: number }
@@ -258,7 +271,7 @@ export function shrub(o: Shrub): Tree {
   let wide = 0, tall = 0; for (const s of sites) { wide = Math.max(wide, Math.hypot(s.p.x, s.p.z)); tall = Math.max(tall, s.p.y); }
   for (let i = sites.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [sites[i], sites[j]] = [sites[j], sites[i]]; }
   const mid = V(0, tall * 0.3, 0), depth = (p: THREE.Vector3) => Math.min(1, Math.max(0, Math.hypot(p.x / wide, Math.max(0, p.y - tall * 0.15) / tall / 0.9) * 1.15 - 0.12)), look = { loose: o.loose, droop: o.droop, mid, depth };
-  return { wood: wood.done(), simple: simple.done(), near: sprays(sites, o.cards, o.card, { ...look, back: 0.3 }, r), far: sprays(sites, Math.round(o.cards / 5), o.card * 2, { ...look, back: 0.45 }, r), tiny: sprays(sites, 12, o.card * 3.6, { ...look, back: 0.5 }, r) };
+  return { wood: wood.done(), simple: simple.done(), close: sprays(sites, Math.round(o.cards * 1.8), o.card * 0.66, { ...look, back: 0.25, bent: 0.2 }, rng(o.seed + 500)), near: sprays(sites, o.cards, o.card, { ...look, back: 0.3 }, r), far: sprays(sites, Math.round(o.cards / 5), o.card * 2, { ...look, back: 0.45 }, r), tiny: sprays(sites, 12, o.card * 3.6, { ...look, back: 0.5 }, r) };
 }
 
 /** A garden thuja, two metres high: a slim cone of upright fans of scaly shoots round a dark core. */

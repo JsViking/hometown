@@ -44,13 +44,13 @@ function leaves(ground: Ground) {
     pos.push(0, 0, 0, ...at(p), ...at(q));
   }
   // in drifts on the grass and along the kerbs, a few on the open asphalt
-  const kerbside = smoothstep(0.98, 0.6, road).mul(step(0.5, road)), share = smoothstep(0.42, 0.75, noise(0.043).r).mul(0.75).add(0.25).mul(mix(kerbside.mul(0.6).add(0.12), 1, lawn));
+  const kerbside = smoothstep(0.98, 0.6, road).mul(step(0.5, road)), share = smoothstep(0.42, 0.75, noise(0.043).r).mul(0.75).add(0.25).mul(mix(kerbside.mul(0.9).add(0.12), 1, lawn));
   const size = step(h(2), share).mul(fade).mul(h(3).mul(0.024).add(0.026)), a = h(4).mul(6.28), x = g.x.mul(size), z = g.z.mul(size);
   const y = g.y.mul(size).add(mix(0.012, h(5).mul(0.06).add(0.045), lawn)).sub(step(0.5, road).mul(KERB)).add(x.mul(h(6).sub(0.5)).mul(lawn));
   const k = h(7), tone = mix(mix(vec3(0.42, 0.27, 0.05), vec3(0.24, 0.12, 0.04), smoothstep(0.35, 0.5, k)), vec3(0.2, 0.23, 0.05), step(0.78, k));
   const m = lit(tone.mul(h(8).mul(0.5).add(0.7)), base);
   m.positionNode = vec3(base.x.add(x.mul(cos(a))).sub(z.mul(sin(a))), y, base.y.add(x.mul(sin(a))).add(z.mul(cos(a))));
-  return mesh(pos, 9500, m);
+  return mesh(pos, 12500, m);
 }
 
 function flowers(ground: Ground) {

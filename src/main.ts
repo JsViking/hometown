@@ -32,6 +32,7 @@ import { roofOf } from './carbody';
 import { LAYER, View } from './view';
 import { Steady, type Ride } from './temporal';
 import { FILM, develop, sharpen } from './film';
+import { THROUGH } from './leaflight';
 import { PLAY } from './map';
 import { buildMarkings } from './markings';
 import { buildWear, WEAR } from './wear';
@@ -453,7 +454,7 @@ async function boot() {
   void import('./ownmodels').then((m) => m.loadOwnModels(cars));
   if (import.meta.env.DEV) {
     const { attachDev } = await import('./dev');
-    attachDev({ FILM, get steady() { return steady; }, cat, stairs, weather, life, spray, BEAM, AIR, WET, MIST, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
+    attachDev({ FILM, THROUGH, get steady() { return steady; }, cat, stairs, weather, life, spray, BEAM, AIR, WET, MIST, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
       get driving() { return driving; }, get fps() { return fps; }, get res() { return res; }, set dist(v: number) { dist = v; },
       renderFrom(p: [number, number, number], t: [number, number, number]) { camera.position.set(...p); camera.lookAt(...t); draw(); } });
   }

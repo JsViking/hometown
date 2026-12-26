@@ -4,8 +4,8 @@ import { skyOverhead } from './light';
 import { AMOUNT, onTrunk, layer } from './textures';
 import { T, noiseTexture, place } from './util';
 import { openHere } from './sportsground';
-import { leafTexture, leafy, pine, shrub, spruce, thuja, type Tree } from './trees';
-import { OVERCAST } from './weather';
+import { leafTexture, leafy, pine, shrub, spruce, thuja, type LeafKind, type Tree } from './trees';
+import { LeafMaterial } from './leaflight';
 import { EVENING, SUN } from './hour';
 import { SHOP_GROUND } from './frontshops';
 import { byGasHouse } from './gashouse';
@@ -18,7 +18,7 @@ import type { Ground } from './ground';
 import type { Collision } from './collision';
 import { LAYER, type View } from './view';
 
-interface Species extends Tree { woodMat: THREE.Material; leafMat: THREE.Material }
+interface Species extends Tree { woodMat: THREE.Material; leafMat: THREE.Material; closeMat?: THREE.Material }
 
 /** Pine bark is grey-brown below and orange above. */
 function pineMaterial() {
@@ -47,28 +47,30 @@ function woodMaterial(birch: boolean) {
 }
 /** Sky light on matt foliage as two colours, from above and from below, plus a faint sheen: a lookup in the sky map for every leaf costs far more and looks the same. */
 export const SKYLIGHT = { up: T.uniform(EVENING ? new THREE.Color(0.44, 0.5, 0.6) : new THREE.Color(0.46, 0.67, 0.85)), down: T.uniform(EVENING ? new THREE.Color(0.52, 0.55, 0.42) : new THREE.Color(0.47, 0.77, 0.67)), sheen: T.uniform(new THREE.Color(0.007, 0.003, 0.0135)) };
-function leafMaterial(tex: THREE.Texture, a: number, b: number, sway: number) {
-  const { texture, uv, attribute, mix, positionLocal, time, sin, vec3, vec4, float, normalView, positionViewDirection, cameraViewMatrix, uniform } = T;
-  const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
+function leafMaterial(tex: THREE.Texture, a: number, b: number, sway: number, thin = 1) {
+  const { texture, uv, attribute, mix, positionLocal, time, sin, vec3, vec4, normalView, cameraViewMatrix, uniform } = T;
+  const m = new LeafMaterial(), tilt = texture(tex.userData.tilt, uv());
+  m.thin = T.float(thin); m.gloss = tilt.b.mul(0.055);
   const t = texture(tex, uv()), tint = texture(noiseTexture(), positionLocal.xz.mul(0.021)).g;
   const c = mix(uniform(new THREE.Color(a)), uniform(new THREE.Color(b)), tint).mul(t.rgb).mul(attribute('shade', 'float'));
   m.colorNode = vec4(c, 1);
   m.opacityNode = t.a.mul(T.positionView.z.negate().mul(0.013).add(1).min(3)).clamp(0, 1); // mipmaps thin leaves out with distance
   m.alphaTest = 0.42; m.alphaToCoverage = true;
-  // light shining through the crown when looking towards the sun
-  const sunView = cameraViewMatrix.mul(vec4(uniform(SUN_DIR), 0)).xyz;
-  const through = positionViewDirection.negate().dot(sunView).clamp(0, 1).pow(4).mul(0.9).add(0.1);
   const skylight = mix(SKYLIGHT.down, SKYLIGHT.up, attribute('normal', 'vec3').y.mul(0.5).add(0.5));
-  m.emissiveNode = c.mul(vec3(1.0, 1.05, 0.35).mul(through).mul(float(0.55)).mul(OVERCAST.mul(0.93).oneMinus()).add(skylight.mul(skyOverhead(T.positionWorld).mul(0.5).add(0.62)))).add(SKYLIGHT.sheen);
-  m.normalNode = normalView.mul(T.frontFacing.select(1, -1)); // cards share the crown's outward normal on both faces
+  m.emissiveNode = c.mul(skylight.mul(skyOverhead(T.positionWorld).mul(0.55).add(0.6))).add(SKYLIGHT.sheen);
+  // cards share the crown's outward normal on both faces; each leaf in the picture leans its own way from it
+  const turn = tilt.rg.mul(2).sub(1.004);
+  m.normalNode = normalView.mul(T.frontFacing.select(1, -1)).add(cameraViewMatrix.mul(vec4(turn.x, turn.x.mul(turn.y).mul(0.6), turn.y, 0)).xyz.mul(0.95)).normalize();
   const p = positionLocal, ph = p.x.mul(0.31).add(p.z.mul(0.27));
-  m.positionNode = p.add(vec3(sin(time.mul(1.3).add(ph)), sin(time.mul(2.1).add(ph.mul(3))).mul(0.4), sin(time.mul(1.1).add(ph.mul(1.7)))).mul(p.y.mul(0.006).min(0.08)).mul(uniform(sway)));
+  m.positionNode = p.add(vec3(sin(time.mul(1.3).add(ph)), sin(time.mul(2.1).add(ph.mul(3))).mul(0.4), sin(time.mul(1.1).add(ph.mul(1.7)))).mul(p.y.mul(0.006).min(0.08)).mul(uniform(sway)))
+    // sprays tremble on their own, the tips more than the stalks
+    .add(vec3(sin(time.mul(4.3).add(attribute('shade', 'float').mul(97))), sin(time.mul(5.1).add(attribute('shade', 'float').mul(61))), sin(time.mul(3.7).add(attribute('shade', 'float').mul(43)))).mul(uv().y.mul(0.009)).mul(uniform(sway)));
   return m;
 }
 export const SUN_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - SUN.up), THREE.MathUtils.degToRad(SUN.turn));
 
 export interface Plant { s: number; m: THREE.Matrix4; x: number; z: number; h: number; d: number }
-interface Meshes { wood: THREE.InstancedMesh; simple: THREE.InstancedMesh; near: THREE.InstancedMesh; far: THREE.InstancedMesh; tiny: THREE.InstancedMesh; woodShadow: THREE.InstancedMesh; leafShadow: THREE.InstancedMesh }
+interface Meshes { wood: THREE.InstancedMesh; simple: THREE.InstancedMesh; close: THREE.InstancedMesh | null; closeShadow: THREE.InstancedMesh | null; near: THREE.InstancedMesh; far: THREE.InstancedMesh; tiny: THREE.InstancedMesh; woodShadow: THREE.InstancedMesh; leafShadow: THREE.InstancedMesh }
 /** Plant heights by species, for deciding what is in the picture. */
 const HEIGHT = [12, 15, 11, 14, 9, 1.6, 13.8, 16, 12, 6.6, 1.95, 1.7, 1.1, 1.6];
 const BUSH = 5, MAPLE = 7, WILLOW = 8, ROWAN = 9, THUJA = 10, LILAC = 11, SPIRAEA = 12, NINEBARK = 13;
@@ -77,34 +79,40 @@ export const isLow = (s: number) => s === BUSH || s >= THUJA;
 /** Where the tip of a one-metre shadow falls. */
 const CAST = { x: -SUN_DIR.x / SUN_DIR.y, z: -SUN_DIR.z / SUN_DIR.y }, WIDE = Math.max(0.95, 0.35 + Math.hypot(CAST.x, CAST.z) * 0.5);
 
+/** The first share of the leaves, so that spots of sun reach the ground. */
+function part(g: THREE.BufferGeometry, share: number) { const c = g.clone(); c.setDrawRange(0, Math.floor((g.attributes.position.count * share) / 6) * 6); return c; }
+
 export class Foliage {
   private species: Species[] = [];
   readonly lists: Plant[][] = [];
+  /** The thick grass at the feet. */
+  private turf!: THREE.Mesh & { count: number };
   private meshes: Meshes[] = [];
   /** Bushes set by hand keep their kind. */
   private own = new Set<Plant>();
 
   constructor(scene: THREE.Scene, ground: Ground, col: Collision) {
-    const broadT = leafTexture('broad'), birchT = leafTexture('birch'), spruceT = leafTexture('spruce'), pineT = leafTexture('pine');
+    const spruceT = leafTexture('spruce');
     const bark = woodMaterial(false), birchBark = woodMaterial(true);
-    const green = leafMaterial(broadT, 0x587f30, 0x92ad45, 1), birchLeaf = leafMaterial(birchT, 0x6c9139, 0xa5bb52, 1.6), needles = leafMaterial(spruceT, 0x2a4a33, 0x3f6242, 0.3);
+    const foliage = (kind: LeafKind, a: number, b: number, sway: number, thin = 1) => ({ leafMat: leafMaterial(leafTexture(kind), a, b, sway, thin), closeMat: leafMaterial(leafTexture(kind, true), a, b, sway, thin) });
+    const green = foliage('broad', 0x587f30, 0x92ad45, 1), birchLeaf = foliage('birch', 0x739840, 0xaec25a, 1.6), needles = leafMaterial(spruceT, 0x2a4a33, 0x3f6242, 0.3, 0.35);
     this.species = [
-      { ...leafy({ seed: 11, height: 12, spread: 3.3, foot: 0.24, boughs: 19, up: 0.95, end: 0.05, twigs: 5, cards: 1250, card: 0.85, droop: 0.35, lean: 0.3 }), woodMat: birchBark, leafMat: birchLeaf },
-      { ...leafy({ seed: 23, height: 15, spread: 3.7, foot: 0.26, boughs: 22, up: 0.9, end: -0.45, twigs: 5, cards: 1450, card: 0.88, droop: 0.75, lean: 0.5 }), woodMat: birchBark, leafMat: birchLeaf },
-      { ...leafy({ seed: 37, height: 11, spread: 4.3, foot: 0.22, boughs: 17, up: 0.75, end: 0.3, twigs: 6, cards: 1400, card: 0.95, droop: 0.05, lean: 0.35 }), woodMat: bark, leafMat: green },
-      { ...leafy({ seed: 41, height: 14, spread: 5, foot: 0.22, boughs: 20, up: 0.8, end: 0.25, twigs: 6, cards: 1700, card: 1, droop: 0.05, lean: 0.4 }), woodMat: bark, leafMat: green },
+      { ...leafy({ seed: 11, height: 12, spread: 3.3, foot: 0.24, boughs: 19, up: 0.95, end: 0.05, twigs: 5, cards: 1250, card: 0.85, droop: 0.35, lean: 0.3 }), woodMat: birchBark, ...birchLeaf },
+      { ...leafy({ seed: 23, height: 15, spread: 3.7, foot: 0.26, boughs: 22, up: 0.9, end: -0.45, twigs: 5, cards: 1450, card: 0.88, droop: 0.75, lean: 0.5 }), woodMat: birchBark, ...birchLeaf },
+      { ...leafy({ seed: 37, height: 11, spread: 4.3, foot: 0.22, boughs: 17, up: 0.75, end: 0.3, twigs: 6, cards: 1400, card: 0.95, droop: 0.05, lean: 0.35 }), woodMat: bark, ...green },
+      { ...leafy({ seed: 41, height: 14, spread: 5, foot: 0.22, boughs: 20, up: 0.8, end: 0.25, twigs: 6, cards: 1700, card: 1, droop: 0.05, lean: 0.4 }), woodMat: bark, ...green },
       { ...spruce(), woodMat: bark, leafMat: needles },
-      { ...shrub({ seed: 3, stems: 20, low: 0.55, high: 1.4, end: 0.35, len: 1.45, cards: 470, card: 0.37, loose: 0.6, droop: 0 }), woodMat: bark, leafMat: leafMaterial(leafTexture('shrub'), 0x466f2c, 0x7a9c3e, 0.6) },
-      { ...pine(), woodMat: pineMaterial(), leafMat: leafMaterial(pineT, 0x3f5f38, 0x6b8548, 0.6) },
+      { ...shrub({ seed: 3, stems: 20, low: 0.55, high: 1.4, end: 0.35, len: 1.45, cards: 470, card: 0.37, loose: 0.6, droop: 0 }), woodMat: bark, ...foliage('shrub', 0x466f2c, 0x7a9c3e, 0.6) },
+      { ...pine(), woodMat: pineMaterial(), ...foliage('pine', 0x4c6d42, 0x7c9654, 0.6, 0.8) },
       // an old maple with a round dense dome, a willow with hanging shoots, a small rowan full of berries
-      { ...leafy({ seed: 53, height: 16, spread: 5.7, foot: 0.17, boughs: 25, up: 0.78, end: 0.32, twigs: 7, cards: 2300, card: 1.08, droop: 0.18, lean: 0.45, wide: 0.42 }), woodMat: bark, leafMat: leafMaterial(leafTexture('maple'), 0x4a7428, 0x86a03a, 0.9) },
-      { ...leafy({ seed: 67, height: 12, spread: 5.2, foot: 0.2, boughs: 21, up: 1, end: -0.55, twigs: 6, cards: 2300, card: 1.02, droop: 0.9, lean: 0.8, wide: 0.45, weep: true }), woodMat: bark, leafMat: leafMaterial(leafTexture('willow'), 0x6f8f4a, 0xa3b566, 2) },
-      { ...leafy({ seed: 71, height: 6.6, spread: 2.2, foot: 0.2, boughs: 15, up: 0.95, end: 0.2, twigs: 5, cards: 640, card: 0.72, droop: 0.25, lean: 0.25, wide: 0.5 }), woodMat: bark, leafMat: leafMaterial(leafTexture('rowan'), 0xdcdcd0, 0xf6f2dc, 1) },
-      { ...thuja(), woodMat: bark, leafMat: leafMaterial(leafTexture('thuja'), 0x476b36, 0x7d9a4c, 0.25) },
+      { ...leafy({ seed: 53, height: 16, spread: 5.7, foot: 0.17, boughs: 25, up: 0.78, end: 0.32, twigs: 7, cards: 2300, card: 1.08, droop: 0.18, lean: 0.45, wide: 0.42 }), woodMat: bark, ...foliage('maple', 0x4a7428, 0x86a03a, 0.9) },
+      { ...leafy({ seed: 67, height: 12, spread: 5.2, foot: 0.2, boughs: 21, up: 1, end: -0.55, twigs: 6, cards: 2300, card: 1.02, droop: 0.9, lean: 0.8, wide: 0.45, weep: true }), woodMat: bark, ...foliage('willow', 0x6f8f4a, 0xa3b566, 2) },
+      { ...leafy({ seed: 71, height: 6.6, spread: 2.2, foot: 0.2, boughs: 15, up: 0.95, end: 0.2, twigs: 5, cards: 640, card: 0.72, droop: 0.25, lean: 0.25, wide: 0.5 }), woodMat: bark, ...foliage('rowan', 0xdcdcd0, 0xf6f2dc, 1) },
+      { ...thuja(), woodMat: bark, leafMat: leafMaterial(leafTexture('thuja'), 0x476b36, 0x7d9a4c, 0.25, 0.4) },
       // tall lilac with broad dark leaves, low spiraea with pink heads, ninebark with leaves of dark red
-      { ...shrub({ seed: 31, stems: 15, low: 0.85, high: 1.45, end: 0.7, len: 1.62, cards: 360, card: 0.42, loose: 0.6, droop: 0.15 }), woodMat: bark, leafMat: leafMaterial(leafTexture('lilac'), 0x3f6e30, 0x6d9440, 0.8) },
-      { ...shrub({ seed: 47, stems: 24, low: 0.5, high: 1.35, end: 0.15, len: 1.05, cards: 420, card: 0.3, loose: 0.5, droop: -0.35 }), woodMat: bark, leafMat: leafMaterial(leafTexture('spiraea'), 0xd8d8cc, 0xf4f0dc, 0.6) },
-      { ...shrub({ seed: 59, stems: 19, low: 0.6, high: 1.4, end: -0.1, len: 1.6, cards: 430, card: 0.38, loose: 0.55, droop: 0.05 }), woodMat: bark, leafMat: leafMaterial(leafTexture('ninebark'), 0x4a2226, 0x6c342f, 0.8) },
+      { ...shrub({ seed: 31, stems: 15, low: 0.85, high: 1.45, end: 0.7, len: 1.62, cards: 360, card: 0.42, loose: 0.6, droop: 0.15 }), woodMat: bark, ...foliage('lilac', 0x3f6e30, 0x6d9440, 0.8) },
+      { ...shrub({ seed: 47, stems: 24, low: 0.5, high: 1.35, end: 0.15, len: 1.05, cards: 420, card: 0.3, loose: 0.5, droop: -0.35 }), woodMat: bark, ...foliage('spiraea', 0xd8d8cc, 0xf4f0dc, 0.6) },
+      { ...shrub({ seed: 59, stems: 19, low: 0.6, high: 1.4, end: -0.1, len: 1.6, cards: 430, card: 0.38, loose: 0.55, droop: 0.05 }), woodMat: bark, ...foliage('ninebark', 0x4a2226, 0x6c342f, 0.8) },
     ];
     this.lists.push(...this.species.map((): Plant[] => []));
     this.scatter(ground, col); this.vary(ground);
@@ -118,12 +126,12 @@ export class Foliage {
         scene.add(im);
         return im;
       };
-      const set: Meshes = { wood: mk(s.wood, s.woodMat, 0), simple: mk(s.simple, s.woodMat, 0), near: mk(s.near, s.leafMat, 0), far: mk(s.far, s.leafMat, LAYER.detail), tiny: mk(s.tiny, s.leafMat, LAYER.detail), woodShadow: mk(s.simple, s.woodMat, LAYER.shadow), leafShadow: mk(s.far, s.leafMat, LAYER.shadow) };
+      const set: Meshes = { wood: mk(s.wood, s.woodMat, 0), simple: mk(s.simple, s.woodMat, 0), close: s.close ? mk(s.close, s.closeMat ?? s.leafMat, 0) : null, closeShadow: s.closeMat ? mk(part(s.near, 0.75), s.closeMat, LAYER.shadow) : null, near: mk(s.near, s.leafMat, 0), far: mk(s.far, s.leafMat, LAYER.detail), tiny: mk(s.tiny, s.leafMat, LAYER.detail), woodShadow: mk(s.simple, s.woodMat, LAYER.shadow), leafShadow: mk(s.far, s.leafMat, LAYER.shadow) };
       // crowns go last and from near to far, so most hidden leaves fail the depth test before they are shaded
-      set.near.renderOrder = 1; set.far.renderOrder = 2; set.tiny.renderOrder = 3;
+      if (set.close) set.close.renderOrder = 0.5; set.near.renderOrder = 1; set.far.renderOrder = 2; set.tiny.renderOrder = 3;
       this.meshes.push(set);
     });
-    scene.add(grass(ground), ...litter(ground));
+    this.turf = grass(ground, true); scene.add(grass(ground, false), this.turf, ...litter(ground));
   }
 
   get count() { return this.lists.reduce((s, l) => s + l.length, 0); }
@@ -243,25 +251,28 @@ export class Foliage {
   /** Sorts the plants in the picture into detailed and simple versions, nearest first so hidden leaves are skipped cheaply. */
   update(view: View, nearRadius: number) {
     const { x, z } = view.at;
+    this.turf.visible = nearRadius > 40; this.turf.count = nearRadius > 80 ? 80000 : 48000;
     this.lists.forEach((list, i) => {
       const m = this.meshes[i], shown: Plant[] = [];
-      let ls = 0, ws = 0;
+      let ls = 0, ws = 0, cs = 0;
       for (const p of list) {
         p.d = Math.hypot(p.x - x, p.z - z);
         if (isLow(p.s) && p.d > 150) continue;
         if (view.sees(p.x, p.h * 0.55, p.z, p.h * 0.6)) shown.push(p);
         // a tree outside the picture can still throw its shadow into it
         if (p.d < nearRadius + 75 && view.sees(p.x + CAST.x * p.h * 0.5, p.h * 0.4, p.z + CAST.z * p.h * 0.5, p.h * WIDE)) {
-          m.leafShadow.setMatrixAt(ls++, p.m);
+          if (m.closeShadow && nearRadius > 40 && p.d < nearRadius * 0.4) m.closeShadow.setMatrixAt(cs++, p.m); else m.leafShadow.setMatrixAt(ls++, p.m);
           if (!isLow(p.s)) m.woodShadow.setMatrixAt(ws++, p.m);
         }
       }
       shown.sort((a, b) => a.d - b.d);
-      let n = 0, f = 0, w = 0, b = 0, t = 0;
+      let e = 0, n = 0, f = 0, w = 0, b = 0, t = 0;
       for (const p of shown) {
-        if (p.d < nearRadius) m.near.setMatrixAt(n++, p.m); else if (p.d < nearRadius + 75) m.far.setMatrixAt(f++, p.m); else m.tiny.setMatrixAt(t++, p.m);
+        if (m.close && nearRadius > 40 && p.d < nearRadius * 0.4) m.close.setMatrixAt(e++, p.m); else if (p.d < nearRadius) m.near.setMatrixAt(n++, p.m); else if (p.d < nearRadius + 75) m.far.setMatrixAt(f++, p.m); else m.tiny.setMatrixAt(t++, p.m);
         if (p.d < Math.min(45, nearRadius)) m.wood.setMatrixAt(w++, p.m); else if (p.d < 170) m.simple.setMatrixAt(b++, p.m); // twigs show only close by
       }
+      if (m.close) { m.close.count = e; m.close.visible = e > 0; m.close.instanceMatrix.needsUpdate = true; }
+      if (m.closeShadow) { m.closeShadow.count = cs; m.closeShadow.visible = cs > 0; m.closeShadow.instanceMatrix.needsUpdate = true; }
       for (const [k, count] of [[m.near, n], [m.far, f], [m.wood, w], [m.simple, b], [m.tiny, t], [m.leafShadow, ls], [m.woodShadow, ws]] as const) {
         k.count = count; k.visible = count > 0; k.instanceMatrix.needsUpdate = true;
       }
@@ -269,33 +280,45 @@ export class Foliage {
   }
 }
 
-/** Grass blades that follow the camera; a blade shrinks to nothing where the mask says road or paving. */
-function grass(ground: Ground) {
-  const { hash, instanceIndex, positionGeometry, cameraPosition, vec2, vec3, float, mod, texture, smoothstep, time, sin, cos, mix, length, max } = T;
-  const COUNT = 60000, SIZE = 56, pos: number[] = [], r = rng(8);
-  for (let i = 0; i < 6; i++) {
-    const a = r() * 6.3, x = (r() - 0.5) * 0.24, z = (r() - 0.5) * 0.24, h = 0.6 + r() * 0.5, w = 0.013, c = Math.cos(a), s = Math.sin(a), l = (r() - 0.5) * 0.12;
-    pos.push(x - c * w, 0, z - s * w, x + c * w, 0, z + s * w, x + l, h, z + l);
+/** Grass blades that follow the camera; a blade shrinks to nothing where the mask says road or paving. `fine`: thick turf of thin bent blades close by, otherwise coarse tufts further out. */
+function grass(ground: Ground, fine: boolean) {
+  const { hash, instanceIndex, positionGeometry, cameraPosition, vec2, vec3, float, mod, texture, smoothstep, time, sin, cos, mix, length, max, varying } = T;
+  const COUNT = fine ? 80000 : 60000, SIZE = fine ? 17 : 56, pos: number[] = [], lean: number[] = [], r = rng(fine ? 9 : 8), seed = fine ? 500009 : 0;
+  for (let i = 0; i < (fine ? 7 : 6); i++) {
+    const a = r() * 6.3, wide = fine ? 0.13 : 0.24, x = (r() - 0.5) * wide, z = (r() - 0.5) * wide, h = 0.5 + r() * 0.6, w = fine ? 0.0027 + r() * 0.0016 : 0.013, c = Math.cos(a), s = Math.sin(a), l = fine ? 0.2 + r() * 0.75 : (r() - 0.5) * 0.12;
+    if (!fine) { pos.push(x - c * w, 0, z - s * w, x + c * w, 0, z + s * w, x + l, h, z + l); lean.push(...Array(3).fill([-s * 0.3, c * 0.3]).flat()); continue; }
+    // three pieces that bow over to one side; the lean is a share of the height
+    const at = (t: number, e: number) => { const k = w * (1 - t * 0.55) * e, o = l * t * t * 0.09; return [x + c * k - s * o, h * (t - 0.18 * l * t * t), z + s * k + c * o]; };
+    const put = (t: number, e: number) => { pos.push(...at(t, e)); lean.push(-s * (0.25 - l * t), c * (0.25 - l * t)); };
+    for (const [t, u] of [[0, 0.42], [0.42, 0.76]]) for (const [q, e] of [[t, -1], [t, 1], [u, 1], [t, -1], [u, 1], [u, -1]]) put(q, e);
+    put(0.76, -1); put(0.76, 1); put(1, 0);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-  const mat = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
-  const h1 = hash(instanceIndex), h2 = hash(instanceIndex.add(70001)), h3 = hash(instanceIndex.add(140003));
+  geo.setAttribute('lean', new THREE.Float32BufferAttribute(lean, 2));
+  const mat = new LeafMaterial();
+  const h1 = hash(instanceIndex.add(seed)), h2 = hash(instanceIndex.add(70001 + seed)), h3 = hash(instanceIndex.add(140003 + seed));
   const cam = cameraPosition.xz, home = vec2(h1, h2).mul(SIZE);
   const base = mod(home.sub(cam), SIZE).sub(SIZE / 2).add(cam);
   const m = texture(ground.mask, base.sub(vec2(REGION.x, REGION.z)).div(REGION.size)).level(0);
   const free = smoothstep(0.35, 0.05, max(m.r, max(m.g, m.b))).mul(smoothstep(0.42, 0.3, ground.road(base)));
-  const fade = smoothstep(SIZE / 2, SIZE / 2 - 9, length(base.sub(cam)));
+  const fade = smoothstep(SIZE / 2, SIZE / 2 - (fine ? 3.5 : 9), length(base.sub(cam)));
   const patch = texture(noiseTexture(), base.mul(0.07)).level(0);
   // thin on trodden soil, uncut along the kerb and in clumps
   const trod = texture(ground.trod, base.sub(vec2(REGION.x, REGION.z)).div(REGION.size)).level(0).r, clump = smoothstep(0.62, 0.8, texture(noiseTexture(), base.mul(0.31)).level(0).a);
-  const H = free.mul(fade).mul(h3.mul(0.12).add(0.07)).mul(patch.r.mul(0.9).add(0.45)).mul(smoothstep(0.7, 0.2, trod)).mul(clump.mul(0.7).add(smoothstep(0.02, 0.2, ground.road(base)).mul(0.5)).add(1));
-  const g = positionGeometry, a = h3.mul(6.28), bend = sin(time.mul(1.7).add(base.x.mul(0.5)).add(base.y.mul(0.35))).mul(0.18).mul(g.y);
-  mat.positionNode = vec3(base.x.add(g.x.mul(cos(a)).sub(g.z.mul(sin(a))).mul(free)).add(bend.mul(H)), g.y.mul(H).sub(0.005), base.y.add(g.x.mul(sin(a)).add(g.z.mul(cos(a))).mul(free)));
-  const blade = mix(vec3(0.05, 0.1, 0.02), mix(vec3(0.13, 0.22, 0.045), vec3(0.22, 0.28, 0.08), h1), T.varying(g.y));
+  const tall = fine ? h3.mul(0.06).add(0.06) : h3.mul(0.12).add(0.07);
+  const H = free.mul(fade).mul(tall).mul(patch.r.mul(0.9).add(0.45)).mul(smoothstep(0.7, 0.2, trod)).mul(clump.mul(0.7).add(smoothstep(0.02, 0.2, ground.road(base)).mul(0.5)).add(1));
+  const g = positionGeometry, a = h3.mul(628.3), ca = cos(a), sa = sin(a), bend = sin(time.mul(1.7).add(base.x.mul(0.5)).add(base.y.mul(0.35))).mul(0.18).mul(g.y);
+  // without height a blade has no width either
+  const there = smoothstep(0, 0.012, H);
+  mat.positionNode = vec3(base.x.add(g.x.mul(ca).sub(g.z.mul(sa)).mul(there)).add(bend.mul(H)), g.y.mul(H).sub(0.005), base.y.add(g.x.mul(sa).add(g.z.mul(ca)).mul(there)));
+  const old = smoothstep(0.86, 0.95, h2).mul(fine ? 1 : 0.5), up = varying(g.y);
+  const blade = mix(vec3(0.045, 0.085, 0.018), mix(mix(vec3(0.14, 0.25, 0.045), vec3(0.27, 0.34, 0.09), h1.mul(0.6).add(patch.g.mul(0.4))), vec3(0.4, 0.34, 0.16), old), up.clamp(0, 1));
   mat.colorNode = blade; mat.emissiveNode = blade.mul(SKYLIGHT.up).mul(skyOverhead(vec3(base.x, 0.5, base.y))).add(SKYLIGHT.sheen);
-  mat.normalNode = T.transformNormalToView(vec3(0, 1, 0));
+  const q = T.attribute('lean', 'vec2');
+  mat.thin = float(fine ? 0.8 : 0.5).mul(up.clamp(0, 1)); mat.gloss = float(fine ? 0.02 : 0);
+  mat.normalNode = T.transformNormalToView(varying(vec3(q.x.mul(ca).sub(q.y.mul(sa)), 1, q.x.mul(sa).add(q.y.mul(ca)))).normalize());
   const mesh = new THREE.Mesh(geo, mat) as THREE.Mesh & { count: number };
   mesh.count = COUNT;
   mesh.frustumCulled = false; mesh.receiveShadow = true;
