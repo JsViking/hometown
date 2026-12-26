@@ -10,6 +10,7 @@ import { T, box, cyl, merge, paint, painted } from './util';
 import { BLACK, MODEL, SEAT, WIPERS, bow } from './carkit';
 import { DETAILED, RIMS, RIM_OF, finish, rimGeo, weld, type Rim } from './cardetail';
 import type { Fine, Packed } from './carworker';
+import type { OwnModel } from './ownmodels';
 import { XTRAIL, xtrailGeo } from './xtrail';
 import { CARAVAN } from './caravan';
 import { CARNIVAL } from './carnival';
@@ -134,6 +135,7 @@ const POWER = [44, 42, 48, 30, 52, 46, 46, 60, 55, 30, 62, 54], RPM = [540, 310,
 
 /** How far, in metres, the finest and the close models reach. */
 const NEXT = 15, CLOSE = 38;
+const ABOUT = new THREE.Matrix4().makeRotationY(Math.PI);
 const BLADE = 8; // pieces of a moving wiper
 const bladeGeo = () => { const n = 4 * BLADE * 6, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => (i % 3 === 0 ? 0 : i % 3 === 1 ? 0.85 : 0.5)), 3)); return paint(g, BLACK); };
 
@@ -142,11 +144,14 @@ export class Cars {
   /** Starts building the finest models; call once the scene is running. */
   refine = () => {};
   /** Meshes per detail level (0 next to the player, 1 close, 2 far), then per car type. */
-  private parts: { body: THREE.InstancedMesh; glass: THREE.InstancedMesh; trim: THREE.InstancedMesh }[][] = [[], [], []];
+  private parts: { body: THREE.InstancedMesh; glass: THREE.InstancedMesh; trim: THREE.InstancedMesh; more?: THREE.InstancedMesh[] }[][] = [[], [], []];
   /** Finest wheels by rim, close ones by rim, then the distant ones. */
   private wheels: THREE.InstancedMesh[] = [];
   private steering!: THREE.InstancedMesh;
   readonly cockpit: Cockpit;
+  /** Puts a ready model (see ownmodels.ts) in the place of ours. */
+  adopt!: (name: string, m: OwnModel) => void;
+  private adopted = new Map<number, { track: number; wheels: THREE.InstancedMesh[][] }>();
   /** Resting wipers by car type, and the pair that moves on the car being driven. */
   private parked: THREE.InstancedMesh[] = []; private moving!: THREE.InstancedMesh; private wiping: Car | null = null;
 
@@ -244,9 +249,23 @@ export class Cars {
       worker.onmessage = ({ data }: MessageEvent<Fine | null>) => {
         if (!data) worker.terminate();
         else if (data.rim) this.wheels[RIMS.indexOf(data.rim)] = rim(data.rim, unpack(data.wheel));
-        else { const t = SHAPES.findIndex((s) => s.name === data.name); this.parts[0][t] = meshes(t, { body: unpack(data.body), glass: unpack(data.glass), trim: unpack(data.trim) }, true); }
+        else { const t = SHAPES.findIndex((s) => s.name === data.name); if (this.adopted.has(t)) return; this.parts[0][t] = meshes(t, { body: unpack(data.body), glass: unpack(data.glass), trim: unpack(data.trim) }, true); }
       };
       worker.onerror = () => worker.terminate(); // the simpler models simply stay
+    };
+    this.adopt = (name, m) => {
+      const t = SHAPES.findIndex((s) => s.name === name), sh = SHAPES[t], n = count[t]; if (t < 0 || !n) return;
+      for (const p of new Set(this.parts.map((l) => l[t]))) for (const o of [p.body, p.glass, p.trim]) { scene.remove(o); o.geometry.dispose(); o.dispose(); }
+      const more = m.pictures.map(({ geometry, material }) => { material.envMap = scene.environment; material.envMapIntensity = 0.35; material.aoNode = T.smoothstep(-0.75, 0.1, T.normalWorld.y).mul(0.8).add(0.2); material.emissiveNode = T.materialColor.rgb.mul(0.4).mul(indoors); const o = add(geometry, material, n, !material.transparent); if (m.tints && /paint|bump/i.test(material.name)) { o.userData.tinted = true; o.setColorAt(0, new THREE.Color()); } return o; });
+      const none = () => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)).setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(9), 3)).setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
+      m.lods.forEach((g, lod) => { this.parts[lod][t] = { ...meshes(t, { body: g.body ?? none(), glass: g.glass ?? none(), trim: g.trim }, true), more: lod < 2 ? more : [] }; });
+      if (m.tints) { const r = rng(33); for (const c of this.list) if (c.type === t) c.color.setHex(m.tints[(r() * m.tints.length) | 0]); }
+      const turned = m.wheelPictures.map(({ geometry, material }) => { material.envMap = scene.environment; material.envMapIntensity = 0.3; return add(geometry, material, n * 4, true); });
+      this.adopted.set(t, { track: m.hub.x, wheels: m.wheels.map((g, lod) => [...(g ? [add(g, trimMat, n * 4, lod < 2)] : []), ...(lod < 2 ? turned : [])]) });
+      // the body is a little different from ours, and has wipers, a dashboard and a steering wheel of its own
+      sh.axles = [m.hub.zr, m.hub.zf]; sh.wheel = m.hub.R; sh.half = m.length / 2;
+      WIPERS.delete(sh); this.bare.add(sh); this.eyes.set(sh, m.eye); if (this.parked[t]) this.parked[t].count = 0, this.parked[t].visible = false, delete this.parked[t];
+      for (const c of this.list) if (c.type === t) c.dirty = true;
     };
     SHAPES.forEach((s, t) => { const w = WIPERS.get(s); if (w) this.parked[t] = add(finish(w.parked), trimMat, this.list.filter((c) => c.type === t).length, false); });
     this.steering = add(finish(steeringWheel()), trimMat, this.list.length, false);
@@ -430,8 +449,12 @@ export class Cars {
   /** Under an even grey sky wet paint shows more of it. */
   gloss(k: number) { this.shiny.forEach(([m, v], i) => { m.envMapIntensity = v * (i < 2 ? k : 1); }); }
   private seated: Car | null = null;
+  /** Cars with an inside of their own: our steering wheel and instruments stay out. */
+  private bare = new Set<Shape>();
+  /** Eyes of the driver in such a car: to the left of the middle, up, forward. */
+  readonly eyes = new Map<Shape, [number, number, number]>();
   /** Whoever sits in `c` sees its instruments and mirrors; null hides them. */
-  sit(c: Car | null) { this.seated = c; this.cockpit.show(c?.shape ?? null); }
+  sit(c: Car | null) { this.seated = c; this.cockpit.show(c && !this.bare.has(c.shape) ? c.shape : null); }
   /** Moves the wipers of `c`; null lays them down. `phase` 0..1 is there and back. */
   wipe(c: Car | null, phase: number) {
     const w = c && WIPERS.get(c.shape), on = w ? c : null;
@@ -463,8 +486,9 @@ export class Cars {
       c.frame.compose(this.p.set(c.x, c.y, c.z), this.q.setFromEuler(this.e.set(c.dive, c.yaw, c.lean)), this.sc.set(1, 1, 1));
       this.m.compose(this.p.set(c.x, 0, c.z), this.q.setFromEuler(this.e.set(0, c.yaw, 0)), this.sc);
       c.shape.axles.forEach((a, k) => [-1, 1].forEach((s, j) => {
-        const r = c.shape.wheel;
-        c.wheels[k * 2 + j].compose(this.p.set(s * (c.shape.hw - 0.115), r + c.wheelY[k * 2 + j], a), this.q.setFromEuler(this.e.set(c.roll, k ? c.steer : 0, 0)), this.sc.set(r * 0.98, r, r)).premultiply(this.m);
+        const r = c.shape.wheel, own = this.adopted.get(c.type);
+        c.wheels[k * 2 + j].compose(this.p.set(s * (own?.track ?? c.shape.hw - 0.115), r + c.wheelY[k * 2 + j], a), this.q.setFromEuler(this.e.set(c.roll, k ? c.steer : 0, 0)), this.sc.set(own ? r : r * 0.98, r, r)).premultiply(this.m);
+        if (own && s < 0) c.wheels[k * 2 + j].multiply(ABOUT); // the outer side of the rim faces out
       }));
     }
     // what belongs to the car being driven moves in the same frame as the car
@@ -472,20 +496,23 @@ export class Cars {
     if (this.seated) this.cockpit.place(this.seated.frame, this.seated.x, this.seated.y, this.seated.z, this.seated.yaw, this.seated.shape.half);
     if (!any) return;
     this.steering.count = 0;
-    for (const w of [...this.wheels, ...this.parked]) if (w) w.count = 0;
-    for (const lod of [0, 1, 2]) { for (const p of this.parts[lod]) p.body.count = p.glass.count = p.trim.count = 0; }
+    const own = [...this.adopted.values()].flatMap((a) => a.wheels.flat());
+    for (const w of [...this.wheels, ...own, ...this.parked]) if (w) w.count = 0;
+    for (const lod of [0, 1, 2]) { for (const p of this.parts[lod]) { p.body.count = p.glass.count = p.trim.count = 0; for (const m of p.more ?? []) m.count = 0; } }
     for (const c of this.list) {
       const d = Math.hypot(c.x - x, c.z - z);
       if (d > 280 || !view.sees(c.x, 0.8, c.z, 4.5)) continue; // the ball also covers the car's shadow
-      const lod = d < NEXT ? 0 : d < CLOSE ? 1 : 2, p = this.parts[lod][c.type], i = p.body.count, w = this.wheels[lod === 2 ? RIMS.length * 2 : lod * RIMS.length + RIMS.indexOf(RIM_OF.get(c.shape) ?? 'plain')];
+      const lod = d < NEXT ? 0 : d < CLOSE ? 1 : 2, p = this.parts[lod][c.type], i = p.body.count, mine = this.adopted.get(c.type)?.wheels[lod], w = this.wheels[lod === 2 ? RIMS.length * 2 : lod * RIMS.length + RIMS.indexOf(RIM_OF.get(c.shape) ?? 'plain')];
       for (const m of [p.body, p.glass, p.trim]) { m.setMatrixAt(i, c.frame); m.count = i + 1; }
       p.body.setColorAt(i, c.color);
+      // two levels of detail share these, so each keeps its own count
+      for (const m of p.more ?? []) { if (m.userData.tinted) m.setColorAt(m.count, c.color); m.setMatrixAt(m.count++, c.frame); }
       const rest = this.parked[c.type];
       if (rest && lod < 2 && c !== this.wiping) rest.setMatrixAt(rest.count++, c.frame);
-      if (lod < 2 && SEAT.has(c.shape)) this.steering.setMatrixAt(this.steering.count++, column(c.shape, c.steer, c.frame));
-      for (const q of c.wheels) w.setMatrixAt(w.count++, q);
+      if (lod < 2 && SEAT.has(c.shape) && !this.bare.has(c.shape)) this.steering.setMatrixAt(this.steering.count++, column(c.shape, c.steer, c.frame));
+      for (const o of mine ?? [w]) for (const q of c.wheels) o.setMatrixAt(o.count++, q);
     }
-    for (const m of [this.steering, ...this.wheels, ...this.parked.filter(Boolean), ...this.parts.flat().flatMap((p) => [p.body, p.glass, p.trim])]) {
+    for (const m of [this.steering, ...this.wheels, ...own, ...this.parked.filter(Boolean), ...this.parts.flat().flatMap((p) => [p.body, p.glass, p.trim, ...(p.more ?? [])])]) {
       m.visible = m.count > 0;
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;

@@ -289,7 +289,7 @@ async function boot() {
         if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); }
         const s = Math.sin(c.yaw), k = Math.cos(c.yaw), h = roofOf(c.shape) - 0.26;
         // the driver's head moves with the body
-        const [x, y, z] = first === 2 ? [0.36, SEAT.get(c.shape)?.y ?? h - 0.04, (SEAT.get(c.shape)?.foot ?? 0.92) - 0.92] : [0, h + 0.05, 1.25];
+        const [x, y, z] = first === 2 ? cars.eyes.get(c.shape) ?? [0.36, SEAT.get(c.shape)?.y ?? h - 0.04, (SEAT.get(c.shape)?.foot ?? 0.92) - 0.92] : [0, h + 0.05, 1.25];
         eye.set(c.x + s * z + k * x, y + c.y - c.dive * z, c.z + k * z - s * x);
         const ahead = -Math.cos(look.yaw - c.yaw);
         target.set(eye.x - Math.sin(look.yaw), eye.y - Math.sin(look.pitch - (first === 2 ? 0.08 : 0.14) + c.dive * ahead * 0.7), eye.z - Math.cos(look.yaw));
@@ -407,6 +407,8 @@ async function boot() {
   hud.ready(start, isGPU);
   cars.refine();
   if (import.meta.env.DEV) {
+    // downloaded models lie only on this computer: the site keeps ours
+    void import('./ownmodels').then((m) => m.loadOwnModels(cars));
     const { attachDev } = await import('./dev');
     attachDev({ weather, life, spray, BEAM, AIR, WET, MIST, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
       get driving() { return driving; }, get fps() { return fps; }, get res() { return res; }, set dist(v: number) { dist = v; },
