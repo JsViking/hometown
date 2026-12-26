@@ -17,6 +17,7 @@ import { Life } from './life';
 import { Spray } from './spray';
 import { FALL, LEAN, MIRROR, MIST, WET, SEATED, SHELTER, Weather, overcast, rainfall, reflections } from './weather';
 import { buildBuildings } from './buildings';
+import { Cat, pupils } from './cat';
 import { buildProps } from './props';
 import { buildHorizon } from './horizon';
 import { EVENING, setHour } from './hour';
@@ -202,6 +203,7 @@ async function boot() {
     ground.kerbs, onAsphalt, ground.level);
   const player = new Player(), drops = rainfall(ground, KERB, headlight);
   scene.add(...drops);
+  const cat = new Cat(scene, col, stairs.at, [1.72, 0.48, 1.25], -0.5); pupils(EVENING ? 0.8 : 0.35);
   const life = new Life(scene, col, ground), spray = new Spray(scene, ground.water, ground.level);
   const weather = new Weather({ sun, haze, scene, renderer, fog: FOG, skylight: SKYLIGHT, bounce: FILL.bounce, edge: EDGE, cloudy: (k) => cars.gloss(1 + k * 1.2), meshes: drops, sky() {
     const { x, y, z } = sky.position;
@@ -215,6 +217,8 @@ async function boot() {
   /** 0 from outside, 1 from the bonnet, 2 from the driver's seat. */
   let dist = 4.2, first = 0, driving: Car | null = cars.list[0], idle = 9, playing = false;
   const look = { yaw: driving.yaw + Math.PI + 0.5, pitch: 0.16 };
+  /** Is the cat closer than the door? */
+  const byCat = () => cat.near(player.x, player.z, player.y) && (!stairs.near(player.x, player.z, player.y) || cat.away(player.x, player.z) < stairs.away(player.x, player.z));
   const enter = () => {
     if (driving) {
       const c = driving, s = Math.sin(c.yaw), k = Math.cos(c.yaw);
@@ -224,6 +228,7 @@ async function boot() {
       player.x = c.x + k * side * 1.5; player.z = c.z - s * side * 1.5; player.yaw = c.yaw; player.y = player.soft = col.height(player.x, player.z);
       c.steer = 0; driving = null; look.yaw = c.yaw + Math.PI; look.pitch = 0;
     } else {
+      if (byCat()) { cat.stroke(); sound.purr(); return; }
       if (stairs.near(player.x, player.z, player.y)) { if (!stairs.toggle(player.x, player.z)) hud.toast('Отойдите от двери'); return; }
       const c = cars.nearest(player.x, player.z, 2.6);
       if (!c) { const toy = life.near(player.x, player.z); return toy ? toy.push() : hud.toast('Рядом нет машины'); }
@@ -348,6 +353,7 @@ async function boot() {
     LAMPS.head.value = lights ? 1 : 0; LAMPS.brake.value = c ? c.brake : 0; LAMPS.reverse.value = c && c.gear < 0 ? 1 : 0;
     const at = c ?? player, pace = c ? Math.abs(cars.speed(c)) : 0;
     place(c ?? lit); if (lights) aim(c ?? lit, cars.list, col);
+    if (cat.update(dt, camera.position, !c) && playing) sound.meow();
     const wings = life.update(dt, camera.position, { x: at.x, z: at.z, far: c ? (pace > 0.8 ? 5 + pace * 0.45 : 0) : keys.has('ShiftLeft') || keys.has('ShiftRight') ? 5.5 : 3 }), wet = spray.update(dt, c);
     if (playing) { sound.wings(wings * (c ? 0.5 : 1)); sound.splash(wet); sound.birdsong(dt, (1 - FALL.value) * (c ? 0.35 : 1)); }
     LEAN.value.set(0.1 - (c?.vx ?? 0) * 0.07, 0, 0.05 - (c?.vz ?? 0) * 0.07);
@@ -390,7 +396,7 @@ async function boot() {
   const refreshHud = () => {
     const at = driving ?? player;
     hud.update({ x: at.x, z: at.z, yaw: driving ? driving.yaw : look.yaw + Math.PI, look: look.yaw + Math.PI, kmh: driving ? Math.abs(cars.speed(driving)) * 3.6 : null,
-      hint: driving ? (Math.abs(cars.speed(driving)) < 3 ? 'E — выйти' : '') : stairs.near(player.x, player.z, player.y) ? (stairs.open ? 'E — закрыть дверь' : 'E — открыть дверь') : cars.nearest(player.x, player.z, 2.6) ? 'E — сесть в машину' : life.near(player.x, player.z)?.text ?? '', fps, gpu: isGPU });
+      hint: driving ? (Math.abs(cars.speed(driving)) < 3 ? 'E — выйти' : '') : byCat() ? 'E — погладить котика' : stairs.near(player.x, player.z, player.y) ? (stairs.open ? 'E — закрыть дверь' : 'E — открыть дверь') : cars.nearest(player.x, player.z, 2.6) ? 'E — сесть в машину' : life.near(player.x, player.z)?.text ?? '', fps, gpu: isGPU });
   };
   // finish compiling before showing the start button, so the first steps do not stutter
   counting = true; compile(); report();
@@ -416,7 +422,7 @@ async function boot() {
   void import('./ownmodels').then((m) => m.loadOwnModels(cars));
   if (import.meta.env.DEV) {
     const { attachDev } = await import('./dev');
-    attachDev({ stairs, weather, life, spray, BEAM, AIR, WET, MIST, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
+    attachDev({ cat, stairs, weather, life, spray, BEAM, AIR, WET, MIST, WEAR, SKYLIGHT, AMOUNT, FILL, EDGE, FOG, haze, sun, spreadLight, sound, under, ground, scene, camera, renderer, player, cars, col, keys, look, foliage, start, frame, refreshHud, setQuality, enter,
       get driving() { return driving; }, get fps() { return fps; }, get res() { return res; }, set dist(v: number) { dist = v; },
       renderFrom(p: [number, number, number], t: [number, number, number]) { camera.position.set(...p); camera.lookAt(...t); draw(); } });
   }

@@ -326,6 +326,7 @@ export class Stairwell implements Room {
   /** Deep enough inside for the rain to stay out. */
   deep(x: number, z: number) { return this.has(x, z) && this.local(x, z).z < -0.1; }
   /** May the street door be reached from here? */
+  away(x: number, z: number) { const p = this.local(x, z); return Math.hypot(p.x - 0.6, p.z - 0.1); }
   near(x: number, z: number, y: number) { const p = this.local(x, z); return y < 0.9 && Math.hypot(p.x - 0.6, p.z - 0.1) < 1.7; }
   height(x: number, z: number, y: number) {
     const p = this.local(x, z), k = Math.max(0, Math.floor((y + 0.3 - FIRST) / FH)); let best = -1;

@@ -71,6 +71,23 @@ export class Sound {
     else { g.gain.linearRampToValueAtTime(volume, t + 0.04); g.gain.exponentialRampToValueAtTime(0.001, t + long); }
     s.start(t, Math.random()); s.stop(t + long + 0.1);
   }
+  /** A short mew: a voice that rises and falls while the mouth opens and closes. */
+  meow() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime + 0.05, L = 0.62, o = c.createOscillator(), g = this.gain(0), a = this.filter('bandpass', 900, 2.2), b = this.filter('bandpass', 2300, 3.5), k = this.gain(0.5);
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(520, t); o.frequency.linearRampToValueAtTime(760, t + 0.17); o.frequency.linearRampToValueAtTime(690, t + 0.36); o.frequency.linearRampToValueAtTime(430, t + L);
+    a.frequency.setValueAtTime(700, t); a.frequency.linearRampToValueAtTime(1500, t + 0.2); a.frequency.linearRampToValueAtTime(750, t + L);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.17, t + 0.09); g.gain.linearRampToValueAtTime(0.13, t + 0.34); g.gain.linearRampToValueAtTime(0, t + L);
+    o.connect(a).connect(g); o.connect(b).connect(k).connect(g); g.connect(this.cabin); o.start(t); o.stop(t + L + 0.05);
+  }
+  /** Purring: soft low noise beating 25 times a second, stronger on the way out than on the way in. */
+  purr() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), beat = this.gain(0.5), g = this.gain(0), o = c.createOscillator(), d = this.gain(0.5);
+    s.buffer = this.noise; s.loop = true; o.frequency.value = 25; o.connect(d).connect(beat.gain); s.connect(this.filter('lowpass', 260, 1.2)).connect(beat).connect(g).connect(this.cabin);
+    for (let i = 0; i < 4; i++) { const u = t + i * 1.4; g.gain.setTargetAtTime(0.55, u, 0.12); g.gain.setTargetAtTime(0.3, u + 0.75, 0.1); } g.gain.setTargetAtTime(0, t + 5.4, 0.18);
+    s.start(t); o.start(t); s.stop(t + 6.3); o.stop(t + 6.3);
+  }
   private splashed = 0; private sing = 4;
   wings(k: number) { if (this.ctx && k > 0.02) this.burst(0.3 * k, 'bandpass', 1500, 1.1, 13); }
   splash(k: number) { const t = this.ctx?.currentTime ?? 0; if (!this.ctx || k < 0.08 || t - this.splashed < 0.12) return; this.splashed = t; this.burst(Math.min(0.42, k * 0.42), 'lowpass', 1300 + k * 1500, 0.5); }
