@@ -17,6 +17,9 @@ export const town = data as unknown as TownMap;
   // the cut corner by the street is the open passage built in magnit.ts
   shop.outer = [[-195.9, 50.85], [-169, 73.79], [-191.2, 99.83], [-195.42, 96.23], [-197.56, 98.74], [-238.19, 64.08], [-225.37, 49.04], [-211.58, 60.8], [-202.85, 50.55], [-197.3, 55.3]];
   own('2А').style = 'pavilion'; own('2Б').style = 'lodge'; own('10 к2').style = 'nursery'; own('12 к3').style = 'campus'; own('12 к4').style = 'clinic'; own('2 к3').style = 'garden';
+  // the gas house by the street, from photos: it stands on open grass, without the fence of the map
+  town.buildings.find((b) => b.addr === 'Псковская улица, 2 к2 с1')!.style = 'gashouse';
+  town.barriers = town.barriers.filter((b) => !(b.pts[0][0] === 31.61 && b.pts[0][1] === -10.35));
   // the north: styles from panoramas; the shop at the foot of 9 к1 has one floor only
   const tower = own('9 к1'), foot: P2[] = [[-203.5, -364.4], [-203.5, -351.6], [-217.9, -335.2], [-235.5, -350.6], [-222.1, -365.8]];
   town.buildings.push({ ...tower, id: tower.id + 1, num: '', levels: 1, style: 'cafe', holes: [], outer: foot });

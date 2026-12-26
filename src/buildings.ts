@@ -58,6 +58,7 @@ const STYLES: Record<string, Style> = {
   tower: S({ endMax: 20, base: 0xc9ccca, accent: 0xa8adae, loggia: 0xb8b2a6, street: 'LWWL', yard: 'LWWL', end: 'W_LW', top: 1.6 }),
   brickYellow: S({ base: 0xe2d2a4, accent: 0xe0c48e, plinthColor: 0x7e2f27, fh: 3.2, bay: 3, seams: 0, win: [1.3, 1.75], plinth: 0.8, top: 0.5, end: 'W' }),
   school: S({ base: 0xe4e6e6, accent: 0x9dbccb, fh: 3.4, bay: 3.6, win: [2.7, 1.9], street: 'WAAW', yard: 'WAAW', end: 'WA', plinth: 0.6 }),
+  gashouse: S({ base: 0xe9e8e3, fh: 3.4, plinth: 0.25, top: 0.35 }),
   campus: S({ fh: 3.3, plinth: 0.9, top: 1.7 }),
   clinic: S({ base: 0x44658c, plinthColor: 0xc4b396, fh: 3.4, bay: 3.3, seams: 0, plinth: 0.8, top: 0.9, street: '_', yard: '_', end: '_' }),
   garden: S({ fh: 3.2, plinth: 0.5, top: 0.9 }),
@@ -379,6 +380,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
   const C = new THREE.Color(), ribs: THREE.BufferGeometry[] = [];
 
   for (const b of town.buildings) {
+    if (b.style === 'gashouse') continue; // made by hand in gashouse.ts
     const st = styleOf(b), [cx, cz] = centroid(b.outer), near = inPlay(cx, cz, st.free && b.levels > 9 ? 75 : st.free || b.addr.startsWith('Зональная') ? 110 : 40), H = heightOf(b), rand = rng(b.id);
     const out = near ? attrs : farAttrs;
     let baseHex = st.base;

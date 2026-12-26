@@ -7,6 +7,7 @@ import { leafTexture, leafy, pine, shrub, spruce, thuja, type Tree } from './tre
 import { OVERCAST } from './weather';
 import { EVENING, SUN } from './hour';
 import { SHOP_GROUND } from './frontshops';
+import { byGasHouse } from './gashouse';
 import { HEDGE_7, TREE_7, onTerrace } from './house7';
 import { YARD, yardTrees } from './yard';
 import { FORECOURTS } from './places';
@@ -152,7 +153,7 @@ export class Foliage {
     let r = rng(99);
     const woods = town.areas.filter((a) => a.kind === 'wood' && !a.north);
     const add = (s: number, x: number, z: number, k: number, own = false) => {
-      if (!own && FORECOURTS.clear.some((p) => inside(x, z, p))) { r(); r(); r(); return; }
+      if (!own && ((s !== 5 && byGasHouse(x, z)) || FORECOURTS.clear.some((p) => inside(x, z, p)))) { r(); r(); r(); return; }
       this.lists[s].push({ s, x, z, h: HEIGHT[s] * k, d: 0, m: place(x, 0, z, r() * 6.3, k * (0.9 + r() * 0.2), k, k * (0.9 + r() * 0.2)) });
       if (s !== 5 && inPlay(x, z, 60)) col.disc(x, z, 0.24 * k);
     };

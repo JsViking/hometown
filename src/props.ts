@@ -12,6 +12,7 @@ import { buildFrontShops } from './frontshops';
 import { buildHouse7 } from './house7';
 import { buildSchool } from './school';
 import { buildGarden } from './garden';
+import { buildGasHouse } from './gashouse';
 import { buildBusStops } from './busstop';
 import { buildStreet, type Post } from './street';
 
@@ -134,6 +135,6 @@ function playgrounds(scene: THREE.Scene, col: Collision) {
 
 export function buildProps(scene: THREE.Scene, col: Collision) {
   const mat = painted();
-  fences(scene, col, mat); const posts = lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col); buildBusStops(scene, col); buildYard(scene, col); buildPlaces(scene, col); buildCorner(scene, col); buildMagnit(scene, col); buildFrontShops(scene, col); buildHouse7(scene, col); buildSchool(scene, col); buildGarden(scene, col);
+  fences(scene, col, mat); const posts = lamps(scene, col, mat); rails(scene, mat); playgrounds(scene, col); buildBusStops(scene, col); buildGasHouse(scene, col); buildYard(scene, col); buildPlaces(scene, col); buildCorner(scene, col); buildMagnit(scene, col); buildFrontShops(scene, col); buildHouse7(scene, col); buildSchool(scene, col); buildGarden(scene, col);
   buildStreet(scene, col, posts.rows, posts.others);
 }
