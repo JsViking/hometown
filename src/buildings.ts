@@ -8,7 +8,7 @@ import type { Collision } from './collision';
 import { RECESS } from './places';
 import { walls10, LOBBY_DEPTH, OFFICE_10 } from './house10';
 import { walls7, boxLoggia, roundBalcony, taken7, foot7, DEEP_7, ROUND_FROM } from './house7';
-import { SIDE_DOORS, entranceAt } from './yard';
+import { SIDE_DOORS, backDoor, entranceAt } from './yard';
 import { buildLobbies, type Lobby } from './lobby';
 import { buildEntrances } from './entrance';
 import { DOORWAY, Stairwell } from './stairwell';
@@ -509,6 +509,7 @@ export function buildBuildings(scene: THREE.Scene, col: Collision) {
           }
           if (white && f === 0 && yard && entranceAt(mx, mz)) continue; // the entrance is here
           if (office && f === 0) continue;
+          if (blue && f === 0 && backDoor(mx, mz)) { if (balconies) balconies.cooler(mx, y, mz, yaw, false); continue; } // a service door of 12 к1
           if (blue && !front && f === 0 && (ten?.side === 'street' ? pat[k + 1] === 'S' : k > 0 && pat[(k - 1) % pat.length] === 'S')) continue; // the lobby stands here
           const ww = ch === 'D' ? 2.4 : ch === 'N' ? (blue ? 0.7 : 1.3) : Math.min(st.win[0], w - 0.7);
           if (ww < 0.5) continue;

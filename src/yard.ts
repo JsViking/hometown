@@ -78,11 +78,46 @@ const WALKS_12: P2[][] = [
 ];
 const WALKS_121: P2[][] = [...DOORS_121.filter(([t]) => t !== CORNER_121).map(([t, s]) => t.quad(s - (t === WING_121 ? 4.8 : 3.5), s + 4.4, 0.5, t === WING_121 ? 9.5 : 9.95)), CORNER_121.quad(-0.7, 7, 0.5, 8.3), [CORNER_121.at(-3.4, 8.4), CORNER_121.at(-0.7, 7.6), CORNER_121.at(7, 7.6), CORNER_121.at(9.5, 13.5), CORNER_121.at(9, 18.2), CORNER_121.at(-6, 18.2)]];
 const door121 = (x: number, z: number) => DOORS_121.some(([t, s]) => t.has(x, z, s - 5.6, s + 5.6, -1, 10.4)) || CORNER_121.has(x, z, -7, 10, -1, 18.4);
+/**
+ * Yard side of 12 к1 from the inner corner, metres from the wall: a strip of concrete, lawn with trees, the drive (its middle is `mid121`),
+ * cars along its far side, then the grove and 12 к4 behind low fences. The short wing closes the yard in the north.
+ */
+export const BACK_121 = strip([-118.15, -344.76], [-203.01, -246.74], true);
+const INNER_121 = strip([-91.95, -322.08], [-118.15, -344.76], true);
+export const CELL_121 = 129.65 / 41;
+/** The atelier and the steel door; both take the place of a window. */
+export const DOORS_BACK_121 = [9.5 * CELL_121, 30.5 * CELL_121];
+/** The wall above the plinth is taken by one of these doors here. */
+export const backDoor = (x: number, z: number) => { const [s, o] = BACK_121.of(x, z); return Math.abs(o) < 0.3 && DOORS_BACK_121.some((d) => Math.abs(d - s) < 0.4); };
+const mid121 = (s: number) => (s < 48.9 ? 12.85 - (s - 14.35) * 0.0333 : 11.7 - (s - 48.9) * 0.0249);
+const far121 = (s: number) => mid121(s) + 3.2;
+const back = (s: number, over: number) => BACK_121.at(s, far121(s) + over);
+export const FENCES_121: [P2, P2][] = [[back(33, 0.6), back(43.2, 0.6)], [back(47.8, 0.6), back(55.4, 0.6)], [back(76, 0.6), back(86.5, 0.6)], [back(89, 0.6), back(100, 0.6)], [back(76, 0.6), back(76, 3.6)], [back(100, 0.6), back(100, 3.6)]];
+/** By the path through the grove: x, z, where they look. */
+export const BENCHES_121: [number, number, number][] = [[-120, -300.7, 0.05], [-126.5, -297.3, Math.PI + 0.05]];
+export const LAMPS_121 = ([[BACK_121, 31, far121(31) + 1], [BACK_121, 67, far121(67) + 1], [BACK_121, 104, far121(104) + 1], [INNER_121, 16.6, 16.2]] as [Strip, number, number][]).map(([t, s, o]) => { const [x, z] = t.at(s, o); return { x, z, yaw: Math.atan2(-t.n[0], -t.n[1]) }; });
+/** Cars along the far side of the drive; types are those of cars.ts. */
+export const CARS_121 = [[23.5, 0, 1], [38, 4, 0], [44, 1, 0], [57, 2, 1], [63.5, 0, 0], [79, 6, 1], [85, 5, 0], [107, 1, 1], [113, 0, 0]].map(([s, type, turn]) => { const [x, z] = BACK_121.at(s, mid121(s) + 2.1); return { x, z, yaw: BACK_121.yaw + turn * Math.PI + Math.sin(s * 7) * 0.02, type }; });
+/** The yard whose cars and lamps are set by hand. */
+export const own121 = (x: number, z: number) => BACK_121.has(x, z, 8, 126, 3, 18) || INNER_121.has(x, z, -1, 34, 3, 16);
+/** Lawn under the windows and along the drive: only the trees listed below. */
+const lawn121 = (x: number, z: number) => BACK_121.has(x, z, -2, 131, -1, 16.5) || INNER_121.has(x, z, -2, 35, -1, 14.8);
+/** Bushes grow under the windows in a few places only. */
+const bare121 = (x: number, z: number) => BACK_121.has(x, z, -1, 131, -1, 9.5) && ![[14, 21], [36, 45], [58, 64], [80, 88], [108, 116]].some(([a, b]) => BACK_121.has(x, z, a, b, 2.6, 9.5));
+/** x, z, kind and size: broad trees and birches on the lawn, birches in the grove, one by the wing. */
+export const TREES_121: [number, number, number, number][] = [
+  ...([[9, 6.2, 3, 0.72], [18, 4.9, 2, 0.75], [39, 5.6, 3, 0.74], [46.5, 6.8, 0, 0.8], [54, 5.2, 2, 0.8], [61, 6.4, 3, 0.7], [72.5, 5.4, 0, 0.85], [79, 6.2, 2, 0.75], [86.5, 5.4, 3, 0.7], [106, 5.2, 2, 0.78], [112.5, 5.8, 3, 0.74], [119, 4.8, 3, 0.7], [126, 5.2, 2, 0.8],
+    [20.5, 19.5, 0, 0.95], [23.5, 23.5, 0, 1.05], [28.5, 18.8, 0, 0.9], [21.5, 28, 0, 1], [31, 25, 0, 1.1], [37, 19, 3, 0.8]] as const).map(([s, o, kind, k]): [number, number, number, number] => [...BACK_121.at(s, o), kind, k]),
+  ...([[7, 5.2, 3, 0.72], [17, 5.6, 2, 0.72], [27.5, 4.8, 3, 0.7]] as const).map(([s, o, kind, k]): [number, number, number, number] => [...INNER_121.at(s, o), kind, k]),
+];
+const WALKS_BACK_121: P2[][] = [BACK_121.quad(0.2, 130.4, 0.3, 1.7), INNER_121.quad(-0.6, 34.4, 0.3, 1.7), BACK_121.quad(DOORS_BACK_121[1] - 3.4, DOORS_BACK_121[1] + 1.2, 1.6, 2.1)];
+/** Slabs from the drive to the stair of the atelier. */
+const PAVED_121: P2[][] = [BACK_121.quad(DOORS_BACK_121[0] - 1.05, DOORS_BACK_121[0] + 0.2, 1.6, mid121(30) - 3.1)];
 /** In front of 12 к2 and 12 к1: ways to the doors with porches and benches, kept free of bushes, and a wider place kept free of trees, whose crowns would hide the doors. */
 export const front12 = {
-  door: (x: number, z: number) => door121(x, z) || DOORS_12.some((s) => TWELVE.has(x, z, s - 4.6, s + 6, -1, 11)),
-  open: (x: number, z: number) => { if (door121(x, z) || DOORS_121.some(([t, s]) => t.has(x, z, s - 6.5, s + 6.5, -1, 17))) return true; const [s, o] = TWELVE.of(x, z); return o > -1 && o < 13 && s > -2 && s < 96 && (o > kerb12(s) - 3.2 || DOORS_12.some((d) => Math.abs(d - s) < 7.5)); },
-  walk: (x: number, z: number) => [...WALKS_12, ...WALKS_121].some((p) => inside(x, z, p)),
+  door: (x: number, z: number) => door121(x, z) || bare121(x, z) || DOORS_12.some((s) => TWELVE.has(x, z, s - 4.6, s + 6, -1, 11)),
+  open: (x: number, z: number) => { if (door121(x, z) || lawn121(x, z) || DOORS_121.some(([t, s]) => t.has(x, z, s - 6.5, s + 6.5, -1, 17))) return true; const [s, o] = TWELVE.of(x, z); return o > -1 && o < 13 && s > -2 && s < 96 && (o > kerb12(s) - 3.2 || DOORS_12.some((d) => Math.abs(d - s) < 7.5)); },
+  walk: (x: number, z: number) => [...WALKS_12, ...WALKS_121].some((p) => inside(x, z, p)) || lawn121(x, z),
 };
 /** Drive behind 2 к2, metres from its middle, away from the house. */
 const EAST = strip([8.51, -51.42], [49.41, 86.44], true);
@@ -152,13 +187,15 @@ const nearOwn = (x: number, z: number) => BLUE_YARD.has(x, z, -13, 126, 3, 32) |
 const between = [-12, ...ISLANDS.flat(), 131];
 export const YARD = {
   asphalt: [HOUSE.quad(-12, 134, KERB, BAY), ...[0, 2, 4, 6, 8].map((i) => HOUSE.quad(between[i], between[i + 1], KERB, BACK)), SOUTH.quad(7, 65, 1, 8.6), ...NEAR_ASPHALT, ...FORECOURTS.asphalt, ...MAGNIT_GROUND.asphalt],
+  /** Paths of slabs. */
+  paved: PAVED_121,
   /** Drives painted over the pavements they cross. */
   drives: GARDEN_GROUND.drives,
   /** Grass where the map would put a pavement beside the street. */
   lawns: [...GATE_GROUND.lawns, ...MAGNIT_GROUND.lawns],
   /** Asphalt pavement along the kerb and the paths to the entrances, behind a kerb. */
   walks: [...GATE_GROUND.walks, HOUSE.quad(55.6, 57.6, BAY, FENCE + 0.6), ...GARDEN_GROUND.walks, NORTH_WALK, LANE_WALK, ...PASS_WALKS, HOUSE.quad(-6.2, 129, 8.4, KERB + 0.1), ...ENTRANCES.map((e) => HOUSE.quad(e.s - 3.1, e.s + 3.1, 1, KERB)),
-    BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.6, s + 4.3, 1, 6.2)), ...WING_DOORS.map((s) => BLUE_WING.quad(s - 2.6, s + 4.3, 1, 8.7)), ...SIDE_DOORS.map((d) => BLUE_YARD.quad(d.s - 0.9, d.s + 0.9, 1, 4)), BLUE_BACK.quad(0, 134, 0.6, 2.2), CORNER.quad(-1.4, 7.9, 0.3, 5), ...FORECOURTS.walks, ...CORNER_WALKS, ...WALKS_12, ...WALKS_121, ...MAGNIT_GROUND.walks, ...SCHOOL_GROUND.walks, ...GROUND_10.walks, ...SHOP_GROUND.walks],
+    BLUE_YARD.quad(-2, 124, 3.8, 6.3), ...BLUE_DOORS.map((s) => BLUE_YARD.quad(s - 2.6, s + 4.3, 1, 6.2)), ...WING_DOORS.map((s) => BLUE_WING.quad(s - 2.6, s + 4.3, 1, 8.7)), ...SIDE_DOORS.map((d) => BLUE_YARD.quad(d.s - 0.9, d.s + 0.9, 1, 4)), BLUE_BACK.quad(0, 134, 0.6, 2.2), CORNER.quad(-1.4, 7.9, 0.3, 5), ...FORECOURTS.walks, ...CORNER_WALKS, ...WALKS_12, ...WALKS_121, ...WALKS_BACK_121, ...MAGNIT_GROUND.walks, ...SCHOOL_GROUND.walks, ...GROUND_10.walks, ...SHOP_GROUND.walks],
   /** No kerbs here: paths and drives go through on the level. */
   flush: [HOUSE.quad(55.7, 57.5, BAY, FENCE + 1), ...GARDEN_GROUND.flush, ...MAGNIT_GROUND.flush],
   /** Kept free of random trees; the lawn and the islands are planted by hand. */

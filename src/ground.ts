@@ -67,7 +67,7 @@ export function buildGround(scene: THREE.Scene): Ground {
   for (const p of YARD.drives) { trace(g, p, true); g.fill(); }
   // paved places at the bus stops
   g.fillStyle = '#0f0';
-  for (const p of stopPads()) { trace(g, p, true); g.fill(); }
+  for (const p of [...stopPads(), ...YARD.paved]) { trace(g, p, true); g.fill(); }
   // a paved apron under and around every building
   g.fillStyle = g.strokeStyle = '#0f0'; g.lineJoin = 'miter';
   g.globalCompositeOperation = 'lighten';
